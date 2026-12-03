@@ -2,71 +2,142 @@
 
 **Protect what matters. Preserve what remains.**
 
-DigitalEstate is a full-stack secure digital legacy and conditional asset management platform built with **Next.js (App Router)**, **React**, **TypeScript**, **Tailwind CSS**, **Node.js Cryptography (`AES-256-GCM`)**, and **Supabase (PostgreSQL + Auth + RLS + Private Storage)** with a zero-config **Local Evaluation Mode** (`node:sqlite`).
+DigitalEstate is a full-stack secure digital legacy and conditional asset management platform built with **Next.js (App Router)**, **React**, **TypeScript**, **Tailwind CSS**, **Node.js Cryptography (`AES-256-GCM`)**, and **Supabase (PostgreSQL + Auth + Row-Level Security + Private Storage)**, alongside a zero-config **Local Evaluation Mode** (`node:sqlite`).
 
-> **Important Scope Notice:** DigitalEstate facilitates authorized information sharing and organizational readiness for families. It is **not** a legally binding will and does **not** automatically transfer legal ownership of assets.
+> **Important Scope Notice:** DigitalEstate facilitates authorized information sharing and family organizational readiness. It is **not** a legally binding will, does **not** transfer legal ownership of assets, and does **not** automatically authenticate government-issued documents without an external verification integration.
 
 ---
 
 ## Key Capabilities
 
-- **AES-256-GCM Encrypted Digital Vault:** Upload documents across 11 asset categories with extension/MIME/magic-byte validation, unique per-item IVs, HKDF-SHA256 derived keys, and sandboxed previews.
-- **Granular Beneficiary Isolation:** Assign per-asset `view`, `download`, or `view_and_download` rules. Beneficiaries can never view or request another beneficiary's assets.
-- **Dead Man's Switch (Safety Check-ins):** Configurable `7`, `15`, `30`, `60`, `90`, or custom intervals. Missed check-ins escalate to *Verification Required* after the grace period and **never automatically release documents**.
-- **Multi-Person Verification Engine:** Transactional quorum approvals (default 2 independent verifiers), private encrypted supporting evidence, anti-self-approval, anti-duplicate voting, owner cancellation, and configurable waiting periods before time-limited release.
-- **Interactive DigitalEstate Trust Graph:** Permission-scoped `@xyflow/react` node graph mapping owners, assets, beneficiaries, verifiers, and active requests.
-- **Estate Readiness Score (0–100):** Transparent rule-based breakdown across assets, beneficiaries, verifiers, check-ins, and account security.
-- **Personal Legacy Messages & QR Emergency Card:** Encrypted conditional letters and revocable random-token public emergency contact cards.
-- **Append-Only Audit Logs:** Trigger-protected activity trail across all security and access actions.
-- **University Demonstration Control Panel (`/demo`):** Isolated 5-minute interactive evaluation environment (disabled in production).
+- **AES-256-GCM Encrypted Digital Vault:** Store references and encrypted file attachments across 11 asset categories using unique 12-byte random IVs, per-context `HKDF-SHA256` derived keys, GCM authentication tags, SHA-256 integrity digests, and magic-byte/MIME upload validation.
+- **Granular Beneficiary Isolation:** Assign per-asset `view`, `download`, or `view_and_download` rules. Beneficiaries only see assets explicitly granted and released to them—never another beneficiary's records.
+- **Dead Man's Switch (Periodic Safety Check-Ins):** Supports `7`, `15`, `30`, `60`, `90`, or custom intervals. Missed check-ins escalate to *Verification Required* after the grace period and **never automatically release private documents**.
+- **Multi-Person Verification Engine:** Enforces transactional quorum approvals (default: 2 independent trusted verifiers), private encrypted supporting evidence, anti-self-approval, anti-duplicate voting, configurable waiting periods, owner cancellation before release, and grant revocation.
+- **Interactive DigitalEstate Trust Graph:** Permission-scoped `@xyflow/react` relationship graph connecting estate owners, assets, beneficiaries, verifiers, and active emergency requests.
+- **Estate Readiness Score (0–100):** Rule-based breakdown across asset coverage, assigned beneficiaries, appointed verifiers, check-in configuration, and account security posture.
+- **Encrypted Personal Legacy Messages & Revocable QR Emergency Cards:** Conditional personal messages encrypted at rest, plus random-token public emergency contact cards (`/emergency-card/[token]`) that owners can revoke at any time.
+- **Append-Only Audit Logs:** Protected activity trail recording authentication, vault operations, check-ins, verification votes, grant releases, and misuse reports.
+- **Isolated Demonstration Mode (`/demo`):** Interactive development evaluation panel for testing multi-role workflows (hard-disabled whenever `NODE_ENV=production` or Supabase is configured).
 
 ---
 
-## Quick Start (Local Evaluation Mode — Zero External Keys Required)
+## User Roles
 
-1. **Install dependencies:**
+| Role | Primary Routes | Scope & Boundaries |
+| :--- | :--- | :--- |
+| **Estate Owner** | `/dashboard`, `/dashboard/vault`, `/dashboard/beneficiaries`, `/dashboard/verifiers`, `/dashboard/checkins`, `/dashboard/requests`, `/dashboard/trust-graph`, `/dashboard/legacy-messages`, `/dashboard/emergency-card`, `/dashboard/activity`, `/dashboard/notifications`, `/dashboard/settings` | Full estate lifecycle management, encryption uploads, permission grants/revocations, check-ins, and request cancellation. |
+| **Beneficiary** | `/beneficiary`, `/invitations/accept` | Accepts invitations, submits emergency access requests with private evidence, tracks status, and accesses only authorized released assets. |
+| **Trusted Verifier** | `/verifier`, `/invitations/accept` | Reviews emergency requests and private supporting evidence, casts approve/reject/request-info votes, and views verification history without gaining vault contents access. |
+| **System Administrator** | `/admin` | Monitors platform operational statistics, account status, and misuse reports with no standard UI path to read decrypted user documents. |
+
+---
+
+## Technology Stack
+
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Radix UI Primitives, Framer Motion, Lucide Icons, Recharts, React Flow (`@xyflow/react`)
+- **Backend & Validation:** Next.js API Route Handlers, Zod v4, Node.js `node:crypto` (`AES-256-GCM`, `HKDF-SHA256`, `scrypt`, HMAC-SHA256)
+- **Database & Auth:**
+  - **Cloud Mode:** Supabase (PostgreSQL, Auth, Row-Level Security, Private Storage buckets)
+  - **Local Evaluation Mode:** Zero-config `node:sqlite` + local `AES-256-GCM` encrypted private disk storage (`.digitalestate/`)
+- **Testing:** Vitest (unit & integration), Playwright (end-to-end browser verification)
+
+---
+
+## Security & Trust Model
+
+- **Server-Side Encryption:** `VAULT_ENCRYPTION_KEY` (64-character hex master secret) is stored solely in server environment variables, never persisted in PostgreSQL/SQLite or exposed to client bundles. Context-specific keys are derived via `HKDF-SHA256` in [`src/lib/security/crypto.ts`](src/lib/security/crypto.ts).
+- **Workflow & RPC Hardening:** In Supabase Cloud deployments, `supabase/migrations/004_secure_workflow.sql` restricts `cast_verification_vote` and `finalize_waiting_period_release` execution to `service_role` and revokes direct client mutations on `verification_votes` and `access_requests`.
+- **Credential Hygiene Warning:** DigitalEstate is designed to store asset references, masked account identifiers, policies, and recovery instructions—not banking passwords, payment PINs, OTPs, or cryptocurrency seed phrases.
+- **Secret Exclusion:** Real credentials belong only in `.env.local` (already gitignored). Never commit `.env.local` or `.digitalestate/`.
+
+---
+
+## Quick Start (Local Evaluation Mode)
+
+Local Evaluation Mode requires no external cloud services and runs entirely on local `node:sqlite` + encrypted disk storage.
+
+1. **Clone the repository and install dependencies:**
    ```bash
+   git clone https://github.com/vasishtaaa/Digital-Estate.git
+   cd Digital-Estate
    npm install
    ```
 
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env.local` (already generated for local dev if present) and set strong random 64-character hex secrets for `VAULT_ENCRYPTION_KEY` and `AUTH_SESSION_SECRET`:
+2. **Create `.env.local` from `.env.example`:**
+   - macOS / Linux:
+     ```bash
+     cp .env.example .env.local
+     ```
+   - Windows PowerShell:
+     ```powershell
+     Copy-Item .env.example .env.local
+     ```
+
+3. **Generate strong 64-character hex secrets** for `VAULT_ENCRYPTION_KEY` and `AUTH_SESSION_SECRET` in `.env.local`:
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
+   *(Optional)* Set `ENABLE_DEMO_MODE=true` and `NEXT_PUBLIC_ENABLE_DEMO_MODE=true` in `.env.local` if you want to explore `/demo` locally in development.
 
-3. **Run the development server:**
+4. **Start the development server:**
    ```bash
    npm run dev
    ```
-   Open `http://localhost:3000`.
+   Open [http://localhost:3000](http://localhost:3000).
 
-4. **Launch the 5-Minute University Demonstration:**
-   Visit `http://localhost:3000/demo` to initialize the isolated fictional Vance Family estate, switch between Owner, Beneficiary 1, Beneficiary 2, Verifier 1, Verifier 2, and System Administrator personas, run an unauthorized access probe, simulate Dead Man's Switch transitions, and inspect append-only audit logs.
+5. **Explore Interactive Demo Mode (Optional, Dev Only):**
+   Visit [http://localhost:3000/demo](http://localhost:3000/demo) (or run `npm run db:seed-demo`) to explore multi-role estate workflows, unauthorized access probes, Dead Man's Switch transitions, and append-only audit logs.
 
 ---
 
-## Connecting Supabase Cloud (Production / PostgreSQL + RLS + Private Storage)
+## Connecting Supabase Cloud (Production)
 
-1. Create a free Supabase project at https://supabase.com.
-2. Execute the three SQL migration files in order inside the Supabase SQL Editor:
-   - `supabase/migrations/001_schema.sql` (20 normalized tables, constraints, triggers)
-   - `supabase/migrations/002_storage_and_rls.sql` (private buckets & Row-Level Security)
-   - `supabase/migrations/003_verification_engine.sql` (atomic verification RPCs)
-3. Populate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (or Vercel Environment Variables).
-4. Set `ENABLE_DEMO_MODE=false` and `NEXT_PUBLIC_ENABLE_DEMO_MODE=false` before deploying to production.
+1. Create a Supabase project at [https://supabase.com](https://supabase.com).
+2. Run all four SQL migrations in order inside the Supabase SQL Editor:
+   1. `supabase/migrations/001_schema.sql` — 20 relational tables, constraints, and triggers
+   2. `supabase/migrations/002_storage_and_rls.sql` — Private storage buckets (`vault-files`, `evidence-files`, `legacy-attachments`) and Row-Level Security policies
+   3. `supabase/migrations/003_verification_engine.sql` — Transactional verification and waiting-period release RPC functions
+   4. `supabase/migrations/004_secure_workflow.sql` — Restricts workflow RPCs to `service_role` and locks down direct table writes
+3. Populate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAULT_ENCRYPTION_KEY`, and `AUTH_SESSION_SECRET` in `.env.local` (or Vercel Environment Variables).
+4. Ensure `ENABLE_DEMO_MODE=false` and `NEXT_PUBLIC_ENABLE_DEMO_MODE=false` in production environments.
+
+---
+
+## Repository Structure
+
+```text
+├── docs/                  # Architecture, ER diagrams, module specs, security & test docs
+├── public/brand/          # Brand SVG mark and wordmark assets
+├── src/
+│   ├── app/               # Next.js App Router pages, portals, and API route handlers
+│   ├── components/        # UI primitives, shell layouts, Trust Graph, and demo components
+│   ├── lib/
+│   │   ├── db/            # Repository abstraction + Supabase & node:sqlite adapters
+│   │   ├── security/      # AES-256-GCM / HKDF crypto, TOTP MFA, rate limiting, upload checks
+│   │   ├── services/      # Vault, check-ins, verification engine, graph, legacy, emergency card
+│   │   ├── storage/       # Private encrypted storage adapter
+│   │   ├── supabase/      # Supabase browser, server, and proxy clients
+│   │   └── validation/    # Zod request/input schemas
+│   ├── scripts/           # Local evaluation demo seed script
+│   └── types/             # TypeScript database and domain types
+├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–004)
+└── tests/                 # Vitest unit/integration tests and Playwright E2E test suite
+```
 
 ---
 
 ## Scripts & Verification Commands
 
 ```bash
-npm run dev         # Start Next.js development server
-npm run typecheck   # Run TypeScript compiler verification
-npm run lint        # Run ESLint checks
-npm test            # Run Vitest unit & integration suite
-npm run test:e2e    # Run Playwright end-to-end browser tests
-npm run build       # Build production bundle
+npm run dev          # Start Next.js dev server (Turbopack)
+npm run build        # Create production build
+npm run start        # Run production server
+npm run typecheck    # Run TypeScript compiler checks (tsc --noEmit)
+npm run lint         # Run ESLint across the repository
+npm test             # Run Vitest unit & integration test suite
+npm run test:e2e     # Run Playwright end-to-end browser suite
+npm run db:seed-demo # Seed local evaluation demonstration dataset
 ```
 
 ---
@@ -78,3 +149,4 @@ npm run build       # Build production bundle
 - [03 — Database Design & ER Diagram](docs/03-database-design.md)
 - [04 — Modules & Implementation Details](docs/04-modules-and-implementation.md)
 - [05 — Security, Testing, Limitations & References](docs/05-security-testing-and-conclusions.md)
+- [Project Status Summary](PROJECT_STATUS.md)
