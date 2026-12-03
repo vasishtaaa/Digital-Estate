@@ -1,0 +1,26 @@
+# DigitalEstate — Project Status
+
+> Status: **Complete & Verified**
+
+## Active Runtime Architecture
+- **Production / Cloud Target:** Supabase (`supabase/migrations/001_schema.sql`, `002_storage_and_rls.sql`, `003_verification_engine.sql`) + Next.js App Router + Vercel.
+- **Zero-Config Evaluation Mode:** Automatically uses Node.js `node:sqlite` (`.digitalestate/digitalestate.db`), `scrypt` salted authentication, HMAC-SHA256 signed HTTP-only cookies, and AES-256-GCM encrypted private disk storage (`.digitalestate/storage/`) when Supabase environment variables are unset.
+
+## Completed Phases
+- [x] **Phase 1 — Foundation:** Next.js 16.4.6 + React 19.3.1 + TypeScript + Tailwind CSS v4 + original non-copyright SVG brand logo (`public/brand/`, `src/app/icon.svg`, `src/components/brand/logo.tsx`) + `.env.example`.
+- [x] **Phase 2 — Database & Auth:** 20-table PostgreSQL migrations with RLS + atomic RPCs, mirrored relational SQLite schema, registration, login, email verification, password recovery, TOTP MFA, session management, and rate limiting.
+- [x] **Phase 3 — Core Functionality:** Digital Vault across 11 asset categories, AES-256-GCM encrypted file upload/preview/download with magic-byte validation, beneficiary & verifier invitations, and per-asset View/Download permissions.
+- [x] **Phase 4 — Emergency Workflow:** Dead Man's Switch (`7/15/30/60/90/custom` intervals, grace periods, zero auto-release), private encrypted evidence, transactional Multi-Person Verification Engine, waiting period enforcement, owner cancellation, grant revocation, and trigger-protected append-only `audit_logs`.
+- [x] **Phase 5 — Advanced Features:** Scoped `@xyflow/react` DigitalEstate Trust Graph, rule-based 0–100 Estate Readiness Score, encrypted Personal Legacy Messages, Notifications + Dev Email Simulator, revocable QR Emergency Information Cards, and isolated University Demo Control Panel (`/demo`).
+- [x] **Phase 6 — UI Refinement:** Dark (`#09090B` / `#18181B` / `#10B981`) and Light theme support, responsive mobile navigation, loading skeletons, empty states, and inline confirmation feedback.
+- [x] **Phase 7 — Testing:**
+  - `npm test` (Vitest): **2 test files passed, 10/10 tests passed**.
+  - `npx tsc --noEmit`: **0 errors**.
+  - `npm run lint`: **0 errors, 0 warnings**.
+  - `npm run build`: **Succeeded (Next.js 16.4.6 production build)**.
+  - `npm run test:e2e` (Playwright Chrome): **1/1 full E2E spec passed (14.9s)**.
+- [x] **Phase 8 — Documentation:** Full documentation suite (`docs/01` through `docs/05`) with Mermaid diagrams and `README.md`.
+
+## Known Constraints & Operational Notes
+- Demonstration Mode (`/demo`, `/api/demo`) is explicitly blocked whenever `NODE_ENV === "production"` (`ENABLE_DEMO_MODE` evaluated strictly in non-production).
+- Email delivery uses a clearly labeled Development Notification Simulator unless `EMAIL_PROVIDER` (`resend` / `smtp`) credentials are configured.

@@ -1,0 +1,63 @@
+import { NextRequest } from "next/server";
+import {
+  enforceRateLimit,
+  jsonError,
+  jsonOk,
+  mapServiceErrorToStatus,
+  requireApiAuth,
+} from "@/lib/api/http";
+import { uploadVerificationEvidence } from "@/lib/services/verification";
+import type { EvidenceDocumentType } from "@/types/database";
+
+const VALID_DOC_TYPES = new Set<EvidenceDocumentType>([
+  "death_certificate",
+  "medical_record",
+  "legal_affidavit",
+  "other",
+]);
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ requestId: string }> }
+) {
+  const limited = enforceRateLimit(req, "evidence:upload", 15, 60_000);
+  if (limited) return limited;
+
+  const auth = await requireApiAuth();
+  if (auth instanceof Response) return auth;
+
+  const { requestId } = await context.params;
+  const formData = await req.formData().catch(() => null);
+  const file = formData?.get("file");
+  const rawType = String(formData?.get("documentType") || "other");
+  const description = String(formData?.get("description") || "").slice(0, 500);
+
+  if (!(file instanceof File)) {
+    return jsonError("Supporting evidence file is required.", 400);
+  }
+
+  const documentType: EvidenceDocumentType = VALID_DOC_TYPES.has(
+    rawType as EvidenceDocumentType
+  )
+    ? (rawType as EvidenceDocumentType)
+    : "other";
+
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const evidence = await uploadVerificationEvidence({
+      user: auth.user,
+      requestId,
+      documentType,
+      description,
+      originalFilename: file.name,
+      mimeType: file.type,
+      plaintextBuffer: buffer,
+    });
+    return jsonOk({ evidence }, 201);
+  } catch (err) {
+    return jsonError(
+      err instanceof Error ? err.message : "Failed to upload evidence.",
+      mapServiceErrorToStatus(err)
+    );
+  }
+}

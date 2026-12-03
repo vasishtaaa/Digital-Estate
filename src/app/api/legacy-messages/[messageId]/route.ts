@@ -1,0 +1,107 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  jsonError,
+  jsonOk,
+  mapServiceErrorToStatus,
+  parseBodyWithSchema,
+  requireApiAuth,
+} from "@/lib/api/http";
+import { getDbRepo } from "@/lib/db/repository";
+import { requireEstateOwner } from "@/lib/services/access-control";
+import {
+  decryptLegacyMessageForUser,
+  deleteLegacyMessageForOwner,
+  downloadLegacyAttachment,
+} from "@/lib/services/legacy";
+
+const patchSchema = z.object({
+  status: z.enum(["draft", "sealed", "revoked"]),
+});
+
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ messageId: string }> }
+) {
+  const auth = await requireApiAuth();
+  if (auth instanceof Response) return auth;
+
+  const { messageId } = await context.params;
+  const download = req.nextUrl.searchParams.get("attachment") === "1";
+
+  try {
+    if (download) {
+      const att = await downloadLegacyAttachment(auth.user, messageId);
+      return new NextResponse(new Uint8Array(att.buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": att.mimeType,
+          "Content-Disposition": `attachment; filename="${att.filename}"`,
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox; default-src 'none';",
+        },
+      });
+    }
+    const res = await decryptLegacyMessageForUser(auth.user, messageId);
+    return jsonOk({
+      id: res.message.id,
+      title: res.message.title,
+      body: res.plaintextBody,
+      status: res.message.status,
+    });
+  } catch (err) {
+    return jsonError(
+      err instanceof Error ? err.message : "Forbidden.",
+      mapServiceErrorToStatus(err)
+    );
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ messageId: string }> }
+) {
+  const auth = await requireApiAuth();
+  if (auth instanceof Response) return auth;
+
+  const { messageId } = await context.params;
+  const msg = await getDbRepo().getLegacyMessageById(messageId);
+  if (!msg) return jsonError("Legacy message not found.", 404);
+
+  try {
+    await requireEstateOwner(msg.estate_id, auth.user);
+  } catch (err) {
+    return jsonError(
+      err instanceof Error ? err.message : "Forbidden.",
+      mapServiceErrorToStatus(err)
+    );
+  }
+
+  const parsed = await parseBodyWithSchema(req, patchSchema);
+  if (!parsed.ok) return parsed.response;
+
+  const updated = await getDbRepo().updateLegacyMessageStatus(
+    messageId,
+    parsed.data.status
+  );
+  return jsonOk({ message: updated });
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ messageId: string }> }
+) {
+  const auth = await requireApiAuth();
+  if (auth instanceof Response) return auth;
+
+  const { messageId } = await context.params;
+  try {
+    await deleteLegacyMessageForOwner(auth.user, messageId);
+    return jsonOk({ ok: true });
+  } catch (err) {
+    return jsonError(
+      err instanceof Error ? err.message : "Delete failed.",
+      mapServiceErrorToStatus(err)
+    );
+  }
+}

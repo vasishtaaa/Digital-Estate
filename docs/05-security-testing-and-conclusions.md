@@ -1,0 +1,80 @@
+# DigitalEstate — Security Architecture, Testing, Limitations & References
+
+## 1. Security Architecture
+
+DigitalEstate integrates defense-in-depth protections across transport, API validation, authentication, file handling, cryptography, database access, and audit logging:
+
+| Threat Category | Mitigation Implemented | Primary Source File(s) |
+| :--- | :--- | :--- |
+| **SQL Injection** | Parameterized SQL queries (`?` placeholders) in SQLite; Supabase PostgREST parameterized queries and typed PL/pgSQL RPCs | `src/lib/db/repository-local.ts`, `supabase/migrations/003_verification_engine.sql` |
+| **XSS & Unsafe Previews** | Extension allowlist, magic-byte validation blocking `.html`/`.svg`/`.exe`, sandboxed preview headers (`Content-Security-Policy: sandbox; default-src 'none'`, `X-Content-Type-Options: nosniff`) | `src/lib/security/file-validation.ts`, `src/app/api/vault/files/[fileId]/route.ts` |
+| **Broken Access Control & IDOR** | Server-side session & role guards on every protected route; per-asset grant checks; cross-beneficiary isolation | `src/lib/services/access-control.ts`, `supabase/migrations/002_storage_and_rls.sql` |
+| **Brute-Force Attacks** | Sliding-window IP rate limiter (`checkRateLimit`) + 5-attempt / 15-minute account lockout + security alert notification | `src/lib/security/rate-limit.ts`, `src/lib/services/auth.ts` |
+| **Duplicate / Self-Verification** | `UNIQUE(access_request_id, verifier_id)` constraint, transactional row locking (`BEGIN IMMEDIATE` / `FOR UPDATE`), explicit `requester_user_id === verifierUserId` rejection | `src/lib/db/repository-local.ts`, `supabase/migrations/003_verification_engine.sql` |
+| **Key & Credential Leakage** | Master key (`VAULT_ENCRYPTION_KEY`) and session secret (`AUTH_SESSION_SECRET`) read strictly server-side; HKDF per-context subkeys; `scrypt` salted password hashes; `service_role` never imported client-side | `src/lib/security/crypto.ts`, `src/lib/supabase/server.ts` |
+| **Audit Tampering** | Database triggers forbid `UPDATE` and `DELETE` on `audit_logs`; metadata sanitizer strips secrets/passwords | `supabase/migrations/001_schema.sql`, `src/lib/services/audit.ts` |
+
+---
+
+## 2. Testing Methodology & Verified Test Cases
+
+Testing combines **Vitest** unit & workflow integration suites (`npm test`) and **Playwright** full-stack browser tests (`npm run test:e2e`), complemented by static verification (`tsc --noEmit`, `eslint`, and `next build`).
+
+### Verified Test Matrix
+
+| Test ID | Scenario Verified | Test File / Suite | Observed Outcome |
+| :--- | :--- | :--- | :--- |
+| **TC-01** | AES-256-GCM encryption with unique random IVs and HKDF wrong-context rejection | `tests/unit/security-and-crypto.test.ts` | Passed |
+| **TC-02** | Legacy text encryption/decryption round-trip | `tests/unit/security-and-crypto.test.ts` | Passed |
+| **TC-03** | `scrypt` password hashing & mismatch rejection | `tests/unit/security-and-crypto.test.ts` | Passed |
+| **TC-04** | HMAC-SHA256 session cookie signing & tamper detection | `tests/unit/security-and-crypto.test.ts` | Passed |
+| **TC-05** | RFC 6238 TOTP generation & code verification | `tests/unit/security-and-crypto.test.ts` | Passed |
+| **TC-06** | File signature validation (blocks `.html` & spoofed `.pdf`; allows valid `%PDF-`) | `tests/unit/security-and-crypto.test.ts` | Passed |
+| **TC-07** | Credential policy warning detection for seed phrases & ATM PINs | `tests/unit/security-and-crypto.test.ts` | Passed |
+| **TC-08** | Sliding-window rate limiting enforcement | `tests/unit/security-and-crypto.test.ts` | Passed |
+| **TC-09** | Full 17-step workflow: encryption on disk, invite accept/ownership check, cross-beneficiary block, missed check-in + grace expiration zero auto-release, owner cancel, private evidence isolation, anti-duplicate vote, 2-of-2 quorum + waiting period block + release, grant revocation, QR card revocation, append-only audit trigger | `tests/integration/workflow-engine.test.ts` | Passed |
+| **TC-10** | Isolated demo seeding and clean reset without violating append-only `audit_logs` | `tests/integration/workflow-engine.test.ts` | Passed |
+| **TC-11** | Browser E2E: landing/security pages, real user registration, new asset save, demo reset (HTTP 200), owner dashboard & Trust Graph, QR Emergency Card, unauthorized probe (403), missed check-in & grace simulation, Beneficiary 1 request -> Verifier 1 & 2 approvals -> waiting period release -> Beneficiary 1 unlocked / Beneficiary 2 isolated, Admin console, and 375px mobile navigation | `tests/e2e/full-workflow.spec.ts` | Passed (14.9s test run) |
+
+### Static & Build Verification Observed
+- `npx tsc --noEmit`: Exited with code `0` (0 errors).
+- `npm run lint`: Exited with code `0` (0 errors, 0 warnings).
+- `npm run build`: Exited with code `0` (Next.js 16.4.6 Turbopack optimized production build succeeded).
+
+---
+
+## 3. Documented Limitations
+
+1. **Server-Side Encryption Trust Model:** Files are encrypted and decrypted on the Next.js server so the platform can enforce conditional time-limited grants, file validation, and browser previews. Consequently, the server runtime and `VAULT_ENCRYPTION_KEY` environment configuration are trusted components; DigitalEstate is not a zero-knowledge client-only encryption system.
+2. **Post-Download Revocation Boundary:** Once an authorized beneficiary downloads a decrypted file onto their personal device, revoking their `access_grant` immediately blocks future server downloads and previews, but cannot remotely delete copies already saved locally.
+3. **Document Authenticity:** Uploaded supporting evidence (such as medical records or death certificates) is reviewed manually by appointed human Trusted Verifiers. DigitalEstate does not automatically verify government-issued documents because no official registry integration is connected.
+4. **Legal Scope:** DigitalEstate does not constitute legal advice, a statutory will, or an automated transfer of legal title or banking custody.
+5. **Security Testing Scope:** Automated unit, integration, and browser E2E checks validate application logic, but production deployment requires external penetration testing and managed environment hardening.
+
+---
+
+## 4. Future Enhancements
+
+- Optional client-side envelope encryption (WebCrypto / Shamir secret sharing among verifiers) to reduce server trust assumptions.
+- Automated scheduled background cron execution (`Vercel Cron` or Supabase `pg_cron`) for periodic check-in reminders and expired-waiting-period sweeps.
+- Hardware security key (WebAuthn / Passkey) authentication alongside TOTP MFA.
+- Authorized e-notary or vital-records registry webhook adapters where legally supported.
+
+---
+
+## 5. Conclusion
+
+DigitalEstate demonstrates a complete, database-backed, security-focused architecture for managing digital legacy awareness and conditional emergency disclosure. By combining AES-256-GCM encryption, strict per-asset beneficiary isolation, non-destructive Dead Man's Switch escalation, and transactional multi-person verification, the platform avoids the fragility of naive auto-release timers while keeping the experience intuitive for families.
+
+---
+
+## 6. References
+
+1. National Institute of Standards and Technology (NIST), *SP 800-38D: Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC*, https://csrc.nist.gov/publications/detail/sp/800-38d/final
+2. Internet Engineering Task Force (IETF), *RFC 5869: HMAC-based Extract-and-Expand Key Derivation Function (HKDF)*, https://datatracker.ietf.org/doc/html/rfc5869
+3. Internet Engineering Task Force (IETF), *RFC 6238: TOTP: Time-Based One-Time Password Algorithm*, https://datatracker.ietf.org/doc/html/rfc6238
+4. Internet Engineering Task Force (IETF), *RFC 7914: The scrypt Password-Based Key Derivation Function*, https://datatracker.ietf.org/doc/html/rfc7914
+5. OWASP Foundation, *OWASP Top 10 Web Application Security Risks & Application Security Verification Standard (ASVS)*, https://owasp.org/
+6. Supabase Documentation, *Row Level Security, Auth SSR, and Storage Access Control*, https://supabase.com/docs
+7. PostgreSQL Global Development Group, *PostgreSQL Documentation: Row Security Policies and Explicit Locking*, https://www.postgresql.org/docs/
+8. Vercel / Next.js Documentation, *App Router, Route Handlers, and Proxy Middleware*, https://nextjs.org/docs

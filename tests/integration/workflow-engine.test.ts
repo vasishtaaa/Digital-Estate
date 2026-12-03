@@ -1,0 +1,469 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getLocalDb, resetLocalDbConnectionForTests } from "@/lib/db/local-db";
+import { getDbRepo } from "@/lib/db/repository";
+import { authorizeAssetFileAccess, getPrimaryEstateForOwner } from "@/lib/services/access-control";
+import { loginWithPassword, registerUser } from "@/lib/services/auth";
+import {
+  triggerVerificationWorkflowFromMissedCheckin,
+  updateCheckinConfiguration,
+} from "@/lib/services/checkins";
+import {
+  getSanitizedPublicEmergencyCard,
+  upsertOwnerEmergencyCard,
+} from "@/lib/services/emergency-card";
+import {
+  createEncryptedLegacyMessage,
+  decryptLegacyMessageForUser,
+} from "@/lib/services/legacy";
+import {
+  assignAssetPermission,
+  inviteBeneficiary,
+  inviteTrustedVerifier,
+  respondToInvitation,
+} from "@/lib/services/people";
+import { calculateEstateReadiness } from "@/lib/services/readiness";
+import {
+  createVaultAsset,
+  decryptAuthorizedAssetFile,
+  uploadEncryptedAssetFile,
+} from "@/lib/services/vault";
+import {
+  decryptAuthorizedEvidence,
+  ownerCancelAccessRequest,
+  releaseApprovedAccessRequest,
+  revokeActiveAccessGrant,
+  submitEmergencyAccessRequest,
+  submitVerifierDecision,
+  uploadVerificationEvidence,
+} from "@/lib/services/verification";
+
+let tempDir = "";
+
+beforeAll(() => {
+  vi.stubEnv("ENABLE_DEMO_MODE", "true");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "digitalestate-test-"));
+  process.env.DIGITALESTATE_DB_PATH = path.join(tempDir, "test.db");
+  process.env.DIGITALESTATE_STORAGE_PATH = path.join(tempDir, "storage");
+  process.env.VAULT_ENCRYPTION_KEY =
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  process.env.AUTH_SESSION_SECRET =
+    "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+  resetLocalDbConnectionForTests();
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+  resetLocalDbConnectionForTests();
+  if (tempDir && fs.existsSync(tempDir)) {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+describe("End-to-End Conditional Access & Security Workflow", () => {
+  it("enforces encryption, isolation, missed check-in safety, quorum voting, waiting period, cancellation, revocation, and append-only audit logs", async () => {
+    const repo = getDbRepo();
+
+    // 1. Register users
+    const ownerReg = await registerUser({
+      fullName: "Eleanor Owner",
+      email: "owner@test.local",
+      password: "Password1234",
+      estateName: "Test Family Estate",
+    });
+    const ben1Reg = await registerUser({
+      fullName: "Marcus Spouse",
+      email: "spouse@test.local",
+      password: "Password1234",
+    });
+    const ben2Reg = await registerUser({
+      fullName: "Claire Sibling",
+      email: "sibling@test.local",
+      password: "Password1234",
+    });
+    const ver1Reg = await registerUser({
+      fullName: "Arthur Counsel",
+      email: "ver1@test.local",
+      password: "Password1234",
+    });
+    const ver2Reg = await registerUser({
+      fullName: "Priya Physician",
+      email: "ver2@test.local",
+      password: "Password1234",
+    });
+
+    const owner = ownerReg.profile;
+    const ben1User = ben1Reg.profile;
+    const ben2User = ben2Reg.profile;
+    const ver1User = ver1Reg.profile;
+    const ver2User = ver2Reg.profile;
+
+    // Verify login works with real scrypt verification
+    const loginAttempt = await loginWithPassword({
+      email: "owner@test.local",
+      password: "Password1234",
+    });
+    expect(loginAttempt.status).toBe("authenticated");
+
+    const estate = await getPrimaryEstateForOwner(owner.id);
+
+    // 2. Create two distinct assets & upload encrypted PDF
+    const insuranceAsset = await createVaultAsset(owner, {
+      estateId: estate.id,
+      name: "Life Insurance Policy",
+      category: "insurance_policy",
+      description: "Term policy details",
+      institutionName: "Horizon Mutual",
+      maskedReference: "POL-****-1111",
+      estimatedValue: 500000,
+      currency: "USD",
+      accessConditions: "Verified emergency only",
+      sensitivityLevel: "critical",
+      isEssential: true,
+    });
+    const propertyAsset = await createVaultAsset(owner, {
+      estateId: estate.id,
+      name: "Oakridge Property Deed",
+      category: "property_document",
+      description: "Residential deed",
+      institutionName: "County Registry",
+      maskedReference: "DEED-****-2222",
+      estimatedValue: 400000,
+      currency: "USD",
+      accessConditions: "Verified emergency only",
+      sensitivityLevel: "high",
+      isEssential: true,
+    });
+
+    const pdfBytes = Buffer.from("%PDF-1.4\nSecret Policy Content\n%%EOF", "utf8");
+    const insFile = await uploadEncryptedAssetFile({
+      user: owner,
+      assetId: insuranceAsset.id,
+      originalFilename: "horizon_policy.pdf",
+      mimeType: "application/pdf",
+      plaintextBuffer: pdfBytes,
+    });
+
+    // Verify encrypted payload on disk does NOT equal plaintext
+    const encryptedDiskPath = path.join(
+      process.env.DIGITALESTATE_STORAGE_PATH!,
+      insFile.storage_bucket,
+      ...insFile.storage_path.split("/")
+    );
+    const onDiskBytes = fs.readFileSync(encryptedDiskPath);
+    expect(onDiskBytes.toString("utf8")).not.toContain("Secret Policy Content");
+
+    // 3. Invite & accept beneficiaries and verifiers
+    const ben1Inv = await inviteBeneficiary(owner, {
+      estateId: estate.id,
+      fullName: "Marcus Spouse",
+      email: ben1User.email,
+      relationship: "Spouse",
+    });
+    const ben2Inv = await inviteBeneficiary(owner, {
+      estateId: estate.id,
+      fullName: "Claire Sibling",
+      email: ben2User.email,
+      relationship: "Sibling",
+    });
+    const ver1Inv = await inviteTrustedVerifier(owner, {
+      estateId: estate.id,
+      fullName: "Arthur Counsel",
+      email: ver1User.email,
+      relationship: "Attorney",
+    });
+    const ver2Inv = await inviteTrustedVerifier(owner, {
+      estateId: estate.id,
+      fullName: "Priya Physician",
+      email: ver2User.email,
+      relationship: "Physician",
+    });
+
+    const tokenOf = (url: string) =>
+      decodeURIComponent(url.split("token=")[1] ?? "");
+
+    // Wrong user cannot accept ben1's invitation
+    await expect(
+      respondToInvitation({
+        user: ben2User,
+        rawToken: tokenOf(ben1Inv.invitationUrl),
+        decision: "accept",
+      })
+    ).rejects.toThrow(/Forbidden/);
+
+    await respondToInvitation({
+      user: ben1User,
+      rawToken: tokenOf(ben1Inv.invitationUrl),
+      decision: "accept",
+    });
+    await respondToInvitation({
+      user: ben2User,
+      rawToken: tokenOf(ben2Inv.invitationUrl),
+      decision: "accept",
+    });
+    await respondToInvitation({
+      user: ver1User,
+      rawToken: tokenOf(ver1Inv.invitationUrl),
+      decision: "accept",
+    });
+    await respondToInvitation({
+      user: ver2User,
+      rawToken: tokenOf(ver2Inv.invitationUrl),
+      decision: "accept",
+    });
+
+    // 4. Assign Insurance -> Spouse (ben1), Property -> Sibling (ben2)
+    await assignAssetPermission(owner, {
+      estateId: estate.id,
+      assetId: insuranceAsset.id,
+      beneficiaryId: ben1Inv.beneficiary.id,
+      permissionLevel: "view_and_download",
+    });
+    await assignAssetPermission(owner, {
+      estateId: estate.id,
+      assetId: propertyAsset.id,
+      beneficiaryId: ben2Inv.beneficiary.id,
+      permissionLevel: "view",
+    });
+
+    // Sealed legacy message for Spouse
+    const legacyMsg = await createEncryptedLegacyMessage(owner, {
+      estateId: estate.id,
+      beneficiaryId: ben1Inv.beneficiary.id,
+      title: "For Marcus",
+      body: "Private heartfelt guidance.",
+      releaseCondition: "upon_emergency_grant",
+      status: "sealed",
+    });
+
+    // Beneficiary cannot decrypt sealed legacy message prematurely
+    await expect(decryptLegacyMessageForUser(ben1User, legacyMsg.id)).rejects.toThrow();
+
+    // 5. Unauthorized asset request blocked
+    await expect(
+      submitEmergencyAccessRequest(ben2User, {
+        estateId: estate.id,
+        reason: "incapacitated",
+        explanation: "Attempting to request unassigned insurance asset.",
+        assetIds: [insuranceAsset.id],
+      })
+    ).rejects.toThrow(/not assigned to you/);
+
+    // 6. Configure check-in with 2 approvals and 24h waiting period
+    await updateCheckinConfiguration(owner, {
+      estateId: estate.id,
+      intervalPreset: "30",
+      gracePeriodDays: 7,
+      requiredVerifierApprovals: 2,
+      waitingPeriodHours: 24,
+    });
+
+    // Simulate missed check-in and grace expiration -> NEVER auto-releases!
+    await triggerVerificationWorkflowFromMissedCheckin({
+      estateId: estate.id,
+      actor: owner,
+      stage: "missed",
+    });
+    await triggerVerificationWorkflowFromMissedCheckin({
+      estateId: estate.id,
+      actor: owner,
+      stage: "grace_expired",
+    });
+
+    const estateAfterGrace = await repo.getEstateById(estate.id);
+    expect(estateAfterGrace?.status).toBe("verification_required");
+
+    const preReleaseCheck = await authorizeAssetFileAccess({
+      fileId: insFile.id,
+      user: ben1User,
+      mode: "download",
+    });
+    expect(preReleaseCheck.allowed).toBe(false);
+
+    // 7. Fraudulent request can be cancelled by owner
+    const fraudulentReq = await submitEmergencyAccessRequest(ben1User, {
+      estateId: estate.id,
+      reason: "other",
+      explanation: "Premature request while owner is responsive.",
+      assetIds: [insuranceAsset.id],
+    });
+    await ownerCancelAccessRequest({
+      owner,
+      requestId: fraudulentReq.id,
+      reason: "Owner alive and cancelled unauthorized request.",
+    });
+    await expect(
+      submitVerifierDecision({
+        verifierUser: ver1User,
+        requestId: fraudulentReq.id,
+        decision: "approve",
+        comment: "Trying to vote on cancelled request",
+      })
+    ).rejects.toThrow(/cancelled/);
+
+    // 8. Legitimate emergency request + private evidence upload
+    const validReq = await submitEmergencyAccessRequest(ben1User, {
+      estateId: estate.id,
+      reason: "incapacitated",
+      explanation: "Hospitalized and unable to manage family insurance claims.",
+      assetIds: [insuranceAsset.id],
+    });
+    const ev = await uploadVerificationEvidence({
+      user: ben1User,
+      requestId: validReq.id,
+      documentType: "medical_record",
+      description: "Attending hospital verification letter.",
+      originalFilename: "hospital_letter.pdf",
+      mimeType: "application/pdf",
+      plaintextBuffer: Buffer.from("%PDF-1.4\nMedical Record\n%%EOF", "utf8"),
+    });
+
+    // Unrelated beneficiary cannot inspect evidence; trusted verifier CAN
+    await expect(
+      decryptAuthorizedEvidence({ evidenceId: ev.id, user: ben2User })
+    ).rejects.toThrow(/Unauthorized/);
+    const verEv = await decryptAuthorizedEvidence({
+      evidenceId: ev.id,
+      user: ver1User,
+    });
+    expect(verEv.plaintext.toString("utf8")).toContain("Medical Record");
+
+    // 9. Multi-person verification: Verifier 1 approves -> duplicate blocked -> still locked
+    await submitVerifierDecision({
+      verifierUser: ver1User,
+      requestId: validReq.id,
+      decision: "approve",
+      comment: "Confirmed with hospital.",
+    });
+    await expect(
+      submitVerifierDecision({
+        verifierUser: ver1User,
+        requestId: validReq.id,
+        decision: "approve",
+        comment: "Duplicate vote attempt.",
+      })
+    ).rejects.toThrow(/Duplicate/);
+
+    const afterOneVote = await authorizeAssetFileAccess({
+      fileId: insFile.id,
+      user: ben1User,
+      mode: "download",
+    });
+    expect(afterOneVote.allowed).toBe(false);
+
+    // 10. Verifier 2 approves -> approved with 24h waiting period -> premature release blocked
+    const vote2 = await submitVerifierDecision({
+      verifierUser: ver2User,
+      requestId: validReq.id,
+      decision: "approve",
+      comment: "Medical status independently confirmed.",
+    });
+    expect(vote2.request.status).toBe("approved");
+
+    await expect(
+      releaseApprovedAccessRequest({
+        actor: ben1User,
+        requestId: validReq.id,
+      })
+    ).rejects.toThrow(/Waiting period/);
+
+    // 11. Complete waiting period -> Beneficiary 1 downloads Insurance PDF; Beneficiary 2 STILL blocked!
+    await releaseApprovedAccessRequest({
+      actor: owner,
+      requestId: validReq.id,
+      forceExpireWaitingPeriodForDemo: true,
+    });
+
+    const decryptedBySpouse = await decryptAuthorizedAssetFile({
+      fileId: insFile.id,
+      user: ben1User,
+      mode: "download",
+    });
+    expect(decryptedBySpouse.plaintext.equals(pdfBytes)).toBe(true);
+
+    await expect(
+      decryptAuthorizedAssetFile({
+        fileId: insFile.id,
+        user: ben2User,
+        mode: "download",
+      })
+    ).rejects.toThrow(/Unauthorized/);
+
+    // Sealed legacy message is now released to Spouse
+    const releasedMsg = await decryptLegacyMessageForUser(ben1User, legacyMsg.id);
+    expect(releasedMsg.plaintextBody).toBe("Private heartfelt guidance.");
+
+    // 12. Revocation immediately stops future downloads
+    const grants = await repo.listAccessGrantsByEstate(estate.id);
+    expect(grants.length).toBe(1);
+    await revokeActiveAccessGrant(owner, grants[0].id);
+
+    await expect(
+      decryptAuthorizedAssetFile({
+        fileId: insFile.id,
+        user: ben1User,
+        mode: "download",
+      })
+    ).rejects.toThrow(/Locked/);
+
+    // 13. Emergency Card public view & revocation
+    const cardRes = await upsertOwnerEmergencyCard(owner, {
+      estateId: estate.id,
+      preferredName: "Eleanor",
+      emergencyContactName: "Marcus",
+      emergencyContactPhone: "+1-555-0100",
+      bloodGroup: "O+",
+      medicalNotes: "None",
+      generalInstructions: "Call Marcus",
+      isActive: true,
+    });
+    const publicCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
+    expect(publicCard?.active).toBe(true);
+    expect(publicCard?.preferredName).toBe("Eleanor");
+    expect(Object.keys(publicCard || {})).not.toContain("assets");
+
+    await upsertOwnerEmergencyCard(owner, {
+      estateId: estate.id,
+      preferredName: "Eleanor",
+      emergencyContactName: "Marcus",
+      emergencyContactPhone: "+1-555-0100",
+      bloodGroup: "O+",
+      medicalNotes: "None",
+      generalInstructions: "Call Marcus",
+      isActive: false,
+    });
+    const revokedCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
+    expect(revokedCard?.active).toBe(false);
+
+    // 14. Readiness score & append-only audit log enforcement
+    const readiness = calculateEstateReadiness({
+      owner,
+      assets: [insuranceAsset, propertyAsset],
+      beneficiaries: [ben1Inv.beneficiary, ben2Inv.beneficiary],
+      permissions: await repo.listAssetPermissionsByEstate(estate.id),
+      verifiers: [ver1Inv.verifier, ver2Inv.verifier],
+      checkinSettings: await repo.getCheckinSettingsByEstate(estate.id),
+      emergencyCard: cardRes.card,
+    });
+    expect(readiness.score).toBeGreaterThan(50);
+
+    const logs = await repo.listAuditLogs({ estateId: estate.id });
+    expect(logs.length).toBeGreaterThan(5);
+    expect(() =>
+      getLocalDb().prepare("DELETE FROM audit_logs").run()
+    ).toThrow(/append-only/);
+  });
+
+  it("seeds and cleanly resets isolated demo data without violating append-only audit logs", async () => {
+    const { ensureDemoEnvironmentSeeded, resetAndSeedDemoEnvironment } =
+      await import("@/lib/services/demo");
+    const first = await ensureDemoEnvironmentSeeded();
+    expect(first.estateId).toBeTruthy();
+    const second = await resetAndSeedDemoEnvironment();
+    expect(second.estateId).toBeTruthy();
+    expect(second.estateId).not.toBe(first.estateId);
+  });
+});

@@ -1,0 +1,945 @@
+import crypto from "node:crypto";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import {
+  mapAccessGrant,
+  mapAccessRequest,
+  mapAsset,
+  mapAssetFile,
+  mapAssetPermission,
+  mapAuditLog,
+  mapBeneficiary,
+  mapCheckinHistory,
+  mapCheckinSettings,
+  mapEmergencyCard,
+  mapEstate,
+  mapInvitation,
+  mapLegacyMessage,
+  mapMisuseReport,
+  mapNotification,
+  mapProfile,
+  mapVerificationEvidence,
+  mapVerificationVote,
+  mapVerifier,
+} from "./mappers";
+import type {
+  AccessGrant,
+  AccessRequest,
+  Asset,
+  AssetFile,
+  AssetPermission,
+  AuditLogEntry,
+  Beneficiary,
+  CheckinHistoryItem,
+  CheckinSettings,
+  EmergencyCard,
+  Estate,
+  Invitation,
+  LegacyMessage,
+  MisuseReport,
+  NotificationItem,
+  Profile,
+  TrustedVerifier,
+  VerificationDecision,
+  VerificationEvidence,
+  VerificationVote,
+} from "@/types/database";
+
+const admin = () => createSupabaseAdminClient();
+
+function unwrap<T>(data: T | null, error: { message: string } | null, msg: string): T {
+  if (error || data == null) {
+    throw new Error(`${msg}: ${error?.message ?? "No data returned"}`);
+  }
+  return data;
+}
+
+export const supabaseRepo = {
+  async getProfileById(id: string): Promise<Profile | null> {
+    const { data } = await admin().from("profiles").select("*").eq("id", id).maybeSingle();
+    return data ? mapProfile(data) : null;
+  },
+  async getProfileByEmail(email: string): Promise<Profile | null> {
+    const { data } = await admin()
+      .from("profiles")
+      .select("*")
+      .ilike("email", email)
+      .maybeSingle();
+    return data ? mapProfile(data) : null;
+  },
+  async listProfiles(): Promise<Profile[]> {
+    const { data } = await admin()
+      .from("profiles")
+      .select("*")
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapProfile);
+  },
+  async createProfile(input: {
+    id: string;
+    email: string;
+    full_name: string;
+    preferred_name?: string | null;
+    phone?: string | null;
+    platform_role?: "user" | "admin";
+    email_verified?: boolean;
+    is_demo_account?: boolean;
+  }): Promise<Profile> {
+    const { data, error } = await admin()
+      .from("profiles")
+      .insert({
+        id: input.id,
+        email: input.email.toLowerCase(),
+        full_name: input.full_name,
+        preferred_name: input.preferred_name ?? null,
+        phone: input.phone ?? null,
+        platform_role: input.platform_role ?? "user",
+        email_verified: input.email_verified ?? false,
+        is_demo_account: input.is_demo_account ?? false,
+      })
+      .select("*")
+      .single();
+    return mapProfile(unwrap(data, error, "Failed to create profile"));
+  },
+  async updateProfile(
+    id: string,
+    patch: Partial<{
+      full_name: string;
+      preferred_name: string | null;
+      phone: string | null;
+      account_status: "active" | "suspended" | "locked";
+      email_verified: boolean;
+      mfa_enabled: boolean;
+      mfa_secret_encrypted: string | null;
+      failed_login_attempts: number;
+      locked_until: string | null;
+    }>
+  ): Promise<Profile | null> {
+    const { data, error } = await admin()
+      .from("profiles")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? mapProfile(data) : null;
+  },
+
+  async listEstatesByOwner(ownerId: string): Promise<Estate[]> {
+    const { data } = await admin()
+      .from("estates")
+      .select("*")
+      .eq("owner_id", ownerId)
+      .order("created_at", { ascending: true });
+    return (data ?? []).map(mapEstate);
+  },
+  async listAllEstates(): Promise<Estate[]> {
+    const { data } = await admin()
+      .from("estates")
+      .select("*")
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapEstate);
+  },
+  async getEstateById(id: string): Promise<Estate | null> {
+    const { data } = await admin().from("estates").select("*").eq("id", id).maybeSingle();
+    return data ? mapEstate(data) : null;
+  },
+  async createEstate(input: {
+    id?: string;
+    owner_id: string;
+    name: string;
+    description?: string;
+    is_demo?: boolean;
+  }): Promise<Estate> {
+    const { data, error } = await admin()
+      .from("estates")
+      .insert({
+        id: input.id ?? crypto.randomUUID(),
+        owner_id: input.owner_id,
+        name: input.name,
+        description: input.description ?? "",
+        is_demo: input.is_demo ?? false,
+      })
+      .select("*")
+      .single();
+    return mapEstate(unwrap(data, error, "Failed to create estate"));
+  },
+  async updateEstate(
+    id: string,
+    patch: Partial<{
+      name: string;
+      description: string;
+      status: Estate["status"];
+      storage_used_bytes: number;
+    }>
+  ): Promise<Estate | null> {
+    const { data, error } = await admin()
+      .from("estates")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? mapEstate(data) : null;
+  },
+
+  async listAssetsByEstate(estateId: string): Promise<Asset[]> {
+    const { data } = await admin()
+      .from("assets")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapAsset);
+  },
+  async getAssetById(id: string): Promise<Asset | null> {
+    const { data } = await admin().from("assets").select("*").eq("id", id).maybeSingle();
+    return data ? mapAsset(data) : null;
+  },
+  async createAsset(
+    input: Omit<Asset, "id" | "created_at" | "updated_at"> & { id?: string }
+  ): Promise<Asset> {
+    const { data, error } = await admin()
+      .from("assets")
+      .insert({ ...input, id: input.id ?? crypto.randomUUID() })
+      .select("*")
+      .single();
+    return mapAsset(unwrap(data, error, "Failed to create asset"));
+  },
+  async updateAsset(
+    id: string,
+    patch: Partial<Omit<Asset, "id" | "estate_id" | "owner_id" | "created_at" | "updated_at">>
+  ): Promise<Asset | null> {
+    const { data, error } = await admin()
+      .from("assets")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? mapAsset(data) : null;
+  },
+  async deleteAsset(id: string): Promise<void> {
+    const { error } = await admin().from("assets").delete().eq("id", id);
+    if (error) throw new Error(error.message);
+  },
+
+  async listAssetFilesByAsset(assetId: string): Promise<AssetFile[]> {
+    const { data } = await admin()
+      .from("asset_files")
+      .select("*")
+      .eq("asset_id", assetId)
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapAssetFile);
+  },
+  async listAssetFilesByEstate(estateId: string): Promise<AssetFile[]> {
+    const { data } = await admin()
+      .from("asset_files")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapAssetFile);
+  },
+  async getAssetFileById(id: string): Promise<AssetFile | null> {
+    const { data } = await admin()
+      .from("asset_files")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    return data ? mapAssetFile(data) : null;
+  },
+  async createAssetFile(
+    input: Omit<AssetFile, "id" | "created_at" | "updated_at"> & { id?: string }
+  ): Promise<AssetFile> {
+    const { data, error } = await admin()
+      .from("asset_files")
+      .insert({ ...input, id: input.id ?? crypto.randomUUID() })
+      .select("*")
+      .single();
+    return mapAssetFile(unwrap(data, error, "Failed to save asset file metadata"));
+  },
+  async deleteAssetFile(id: string): Promise<void> {
+    await admin().from("asset_files").delete().eq("id", id);
+  },
+
+  async listBeneficiariesByEstate(estateId: string): Promise<Beneficiary[]> {
+    const { data } = await admin()
+      .from("beneficiaries")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("created_at", { ascending: true });
+    return (data ?? []).map(mapBeneficiary);
+  },
+  async listBeneficiariesByUser(userId: string, email: string): Promise<Beneficiary[]> {
+    const { data } = await admin()
+      .from("beneficiaries")
+      .select("*")
+      .or(`user_id.eq.${userId},email.ilike.${email}`);
+    return (data ?? []).map(mapBeneficiary);
+  },
+  async getBeneficiaryById(id: string): Promise<Beneficiary | null> {
+    const { data } = await admin()
+      .from("beneficiaries")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    return data ? mapBeneficiary(data) : null;
+  },
+  async createBeneficiary(
+    input: Omit<
+      Beneficiary,
+      "id" | "invited_at" | "accepted_at" | "revoked_at" | "created_at" | "updated_at"
+    > & { id?: string; accepted_at?: string | null }
+  ): Promise<Beneficiary> {
+    const { data, error } = await admin()
+      .from("beneficiaries")
+      .insert({
+        ...input,
+        id: input.id ?? crypto.randomUUID(),
+        email: input.email.toLowerCase(),
+      })
+      .select("*")
+      .single();
+    return mapBeneficiary(unwrap(data, error, "Failed to create beneficiary"));
+  },
+  async updateBeneficiary(
+    id: string,
+    patch: Partial<{
+      user_id: string | null;
+      status: Beneficiary["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>
+  ): Promise<Beneficiary | null> {
+    const { data } = await admin()
+      .from("beneficiaries")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    return data ? mapBeneficiary(data) : null;
+  },
+
+  async listVerifiersByEstate(estateId: string): Promise<TrustedVerifier[]> {
+    const { data } = await admin()
+      .from("trusted_verifiers")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("created_at", { ascending: true });
+    return (data ?? []).map(mapVerifier);
+  },
+  async listVerifiersByUser(userId: string, email: string): Promise<TrustedVerifier[]> {
+    const { data } = await admin()
+      .from("trusted_verifiers")
+      .select("*")
+      .or(`user_id.eq.${userId},email.ilike.${email}`);
+    return (data ?? []).map(mapVerifier);
+  },
+  async getVerifierById(id: string): Promise<TrustedVerifier | null> {
+    const { data } = await admin()
+      .from("trusted_verifiers")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    return data ? mapVerifier(data) : null;
+  },
+  async createVerifier(
+    input: Omit<
+      TrustedVerifier,
+      "id" | "invited_at" | "accepted_at" | "revoked_at" | "created_at" | "updated_at"
+    > & { id?: string; accepted_at?: string | null }
+  ): Promise<TrustedVerifier> {
+    const { data, error } = await admin()
+      .from("trusted_verifiers")
+      .insert({
+        ...input,
+        id: input.id ?? crypto.randomUUID(),
+        email: input.email.toLowerCase(),
+      })
+      .select("*")
+      .single();
+    return mapVerifier(unwrap(data, error, "Failed to appoint verifier"));
+  },
+  async updateVerifier(
+    id: string,
+    patch: Partial<{
+      user_id: string | null;
+      status: TrustedVerifier["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>
+  ): Promise<TrustedVerifier | null> {
+    const { data } = await admin()
+      .from("trusted_verifiers")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    return data ? mapVerifier(data) : null;
+  },
+
+  async listInvitationsByEmail(email: string): Promise<Invitation[]> {
+    const { data } = await admin()
+      .from("invitations")
+      .select("*")
+      .ilike("invitee_email", email)
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapInvitation);
+  },
+  async listInvitationsByEstate(estateId: string): Promise<Invitation[]> {
+    const { data } = await admin()
+      .from("invitations")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapInvitation);
+  },
+  async getInvitationByTokenHash(hash: string): Promise<Invitation | null> {
+    const { data } = await admin()
+      .from("invitations")
+      .select("*")
+      .eq("token_hash", hash)
+      .maybeSingle();
+    return data ? mapInvitation(data) : null;
+  },
+  async getInvitationById(id: string): Promise<Invitation | null> {
+    const { data } = await admin()
+      .from("invitations")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    return data ? mapInvitation(data) : null;
+  },
+  async createInvitation(
+    input: Omit<Invitation, "id" | "responded_at" | "created_at" | "updated_at">
+  ): Promise<Invitation> {
+    const { data, error } = await admin()
+      .from("invitations")
+      .insert({
+        ...input,
+        invitee_email: input.invitee_email.toLowerCase(),
+      })
+      .select("*")
+      .single();
+    return mapInvitation(unwrap(data, error, "Failed to create invitation"));
+  },
+  async updateInvitation(
+    id: string,
+    patch: Partial<{ status: Invitation["status"]; responded_at: string | null }>
+  ): Promise<Invitation | null> {
+    const { data } = await admin()
+      .from("invitations")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    return data ? mapInvitation(data) : null;
+  },
+
+  async listAssetPermissionsByEstate(estateId: string): Promise<AssetPermission[]> {
+    const { data } = await admin()
+      .from("asset_permissions")
+      .select("*")
+      .eq("estate_id", estateId)
+      .is("revoked_at", null);
+    return (data ?? []).map(mapAssetPermission);
+  },
+  async listAssetPermissionsByBeneficiary(
+    beneficiaryId: string
+  ): Promise<AssetPermission[]> {
+    const { data } = await admin()
+      .from("asset_permissions")
+      .select("*")
+      .eq("beneficiary_id", beneficiaryId)
+      .is("revoked_at", null);
+    return (data ?? []).map(mapAssetPermission);
+  },
+  async upsertAssetPermission(input: {
+    estate_id: string;
+    asset_id: string;
+    beneficiary_id: string;
+    permission_level: AssetPermission["permission_level"];
+    granted_by: string;
+  }): Promise<AssetPermission> {
+    const { data, error } = await admin()
+      .from("asset_permissions")
+      .upsert(
+        {
+          ...input,
+          revoked_at: null,
+        },
+        { onConflict: "asset_id,beneficiary_id" }
+      )
+      .select("*")
+      .single();
+    return mapAssetPermission(unwrap(data, error, "Failed to update permission"));
+  },
+  async revokeAssetPermission(id: string): Promise<void> {
+    await admin()
+      .from("asset_permissions")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", id);
+  },
+
+  async getCheckinSettingsByEstate(estateId: string): Promise<CheckinSettings | null> {
+    const { data } = await admin()
+      .from("checkin_settings")
+      .select("*")
+      .eq("estate_id", estateId)
+      .maybeSingle();
+    return data ? mapCheckinSettings(data) : null;
+  },
+  async upsertCheckinSettings(
+    input: Omit<CheckinSettings, "id" | "created_at" | "updated_at">
+  ): Promise<CheckinSettings> {
+    const { data, error } = await admin()
+      .from("checkin_settings")
+      .upsert(input, { onConflict: "estate_id" })
+      .select("*")
+      .single();
+    return mapCheckinSettings(unwrap(data, error, "Failed to update check-in settings"));
+  },
+  async listCheckinHistoryByEstate(estateId: string): Promise<CheckinHistoryItem[]> {
+    const { data } = await admin()
+      .from("checkin_history")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return (data ?? []).map(mapCheckinHistory);
+  },
+  async createCheckinHistory(
+    input: Omit<CheckinHistoryItem, "id" | "created_at">
+  ): Promise<void> {
+    await admin().from("checkin_history").insert(input);
+  },
+
+  async listAccessRequestsByEstate(estateId: string): Promise<AccessRequest[]> {
+    const { data } = await admin()
+      .from("access_requests")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("submitted_at", { ascending: false });
+    return (data ?? []).map(mapAccessRequest);
+  },
+  async listAccessRequestsByRequester(userId: string): Promise<AccessRequest[]> {
+    const { data } = await admin()
+      .from("access_requests")
+      .select("*")
+      .eq("requester_user_id", userId)
+      .order("submitted_at", { ascending: false });
+    return (data ?? []).map(mapAccessRequest);
+  },
+  async listAllAccessRequests(): Promise<AccessRequest[]> {
+    const { data } = await admin()
+      .from("access_requests")
+      .select("*")
+      .order("submitted_at", { ascending: false });
+    return (data ?? []).map(mapAccessRequest);
+  },
+  async getAccessRequestById(id: string): Promise<AccessRequest | null> {
+    const { data } = await admin()
+      .from("access_requests")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    return data ? mapAccessRequest(data) : null;
+  },
+  async createAccessRequestWithAssets(
+    input: Omit<
+      AccessRequest,
+      | "id"
+      | "approved_at"
+      | "waiting_period_ends_at"
+      | "access_granted_at"
+      | "cancelled_by_owner_at"
+      | "cancellation_reason"
+      | "created_at"
+      | "updated_at"
+    >,
+    assetIds: string[]
+  ): Promise<AccessRequest> {
+    const { data, error } = await admin()
+      .from("access_requests")
+      .insert(input)
+      .select("*")
+      .single();
+    const created = mapAccessRequest(unwrap(data, error, "Failed to submit access request"));
+    if (assetIds.length > 0) {
+      await admin()
+        .from("request_assets")
+        .insert(assetIds.map((assetId) => ({ access_request_id: created.id, asset_id: assetId })));
+    }
+    return created;
+  },
+  async updateAccessRequest(
+    id: string,
+    patch: Partial<{
+      status: AccessRequest["status"];
+      approved_at: string | null;
+      waiting_period_ends_at: string | null;
+      access_granted_at: string | null;
+      cancelled_by_owner_at: string | null;
+      cancellation_reason: string | null;
+    }>
+  ): Promise<AccessRequest | null> {
+    const { data } = await admin()
+      .from("access_requests")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    return data ? mapAccessRequest(data) : null;
+  },
+  async listRequestAssetIds(requestId: string): Promise<string[]> {
+    const { data } = await admin()
+      .from("request_assets")
+      .select("asset_id")
+      .eq("access_request_id", requestId);
+    return (data ?? []).map((r) => String(r.asset_id));
+  },
+
+  async listVerificationVotesByRequest(requestId: string): Promise<VerificationVote[]> {
+    const { data } = await admin()
+      .from("verification_votes")
+      .select("*")
+      .eq("access_request_id", requestId)
+      .order("voted_at", { ascending: true });
+    return (data ?? []).map(mapVerificationVote);
+  },
+  async listVerificationVotesByVerifierUser(
+    verifierUserId: string
+  ): Promise<VerificationVote[]> {
+    const { data } = await admin()
+      .from("verification_votes")
+      .select("*")
+      .eq("verifier_user_id", verifierUserId)
+      .order("voted_at", { ascending: false });
+    return (data ?? []).map(mapVerificationVote);
+  },
+  async castVerificationVoteAtomic(input: {
+    requestId: string;
+    verifierUserId: string;
+    decision: VerificationDecision;
+    comment: string;
+  }): Promise<{
+    request: AccessRequest;
+    approveCount: number;
+    rejectCount: number;
+  }> {
+    const { data, error } = await admin().rpc("cast_verification_vote", {
+      p_request_id: input.requestId,
+      p_verifier_user_id: input.verifierUserId,
+      p_decision: input.decision,
+      p_comment: input.comment,
+    });
+    if (error || !data) {
+      throw new Error(error?.message ?? "Failed to record verification vote.");
+    }
+    const req = await this.getAccessRequestById(input.requestId);
+    if (!req) throw new Error("Access request missing after vote.");
+    return {
+      request: req,
+      approveCount: Number((data as Record<string, unknown>).approve_count ?? 0),
+      rejectCount: Number((data as Record<string, unknown>).reject_count ?? 0),
+    };
+  },
+  async finalizeWaitingPeriodReleaseAtomic(input: {
+    requestId: string;
+    grantDurationDays?: number;
+  }): Promise<{ request: AccessRequest; grantedCount: number }> {
+    const { data, error } = await admin().rpc("finalize_waiting_period_release", {
+      p_request_id: input.requestId,
+      p_grant_duration_days: input.grantDurationDays ?? 30,
+    });
+    if (error || !data) {
+      throw new Error(error?.message ?? "Failed to finalize access grant.");
+    }
+    const req = await this.getAccessRequestById(input.requestId);
+    if (!req) throw new Error("Access request missing after release.");
+    return {
+      request: req,
+      grantedCount: Number((data as Record<string, unknown>).granted_asset_count ?? 0),
+    };
+  },
+
+  async listVerificationEvidenceByRequest(
+    requestId: string
+  ): Promise<VerificationEvidence[]> {
+    const { data } = await admin()
+      .from("verification_evidence")
+      .select("*")
+      .eq("access_request_id", requestId)
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapVerificationEvidence);
+  },
+  async getVerificationEvidenceById(id: string): Promise<VerificationEvidence | null> {
+    const { data } = await admin()
+      .from("verification_evidence")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    return data ? mapVerificationEvidence(data) : null;
+  },
+  async createVerificationEvidence(
+    input: Omit<VerificationEvidence, "id" | "created_at">
+  ): Promise<VerificationEvidence> {
+    const { data, error } = await admin()
+      .from("verification_evidence")
+      .insert(input)
+      .select("*")
+      .single();
+    return mapVerificationEvidence(unwrap(data, error, "Failed to save evidence metadata"));
+  },
+
+  async listAccessGrantsByEstate(estateId: string): Promise<AccessGrant[]> {
+    const { data } = await admin()
+      .from("access_grants")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("granted_at", { ascending: false });
+    return (data ?? []).map(mapAccessGrant);
+  },
+  async listAccessGrantsByBeneficiary(beneficiaryId: string): Promise<AccessGrant[]> {
+    const { data } = await admin()
+      .from("access_grants")
+      .select("*")
+      .eq("beneficiary_id", beneficiaryId)
+      .order("granted_at", { ascending: false });
+    return (data ?? []).map(mapAccessGrant);
+  },
+  async getActiveAccessGrantForAsset(
+    beneficiaryId: string,
+    assetId: string
+  ): Promise<AccessGrant | null> {
+    const { data } = await admin()
+      .from("access_grants")
+      .select("*")
+      .eq("beneficiary_id", beneficiaryId)
+      .eq("asset_id", assetId)
+      .eq("status", "active")
+      .is("revoked_at", null)
+      .order("granted_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!data) return null;
+    const grant = mapAccessGrant(data);
+    if (new Date(grant.expires_at).getTime() <= Date.now()) {
+      await this.updateAccessGrant(grant.id, { status: "expired" });
+      return null;
+    }
+    return grant;
+  },
+  async updateAccessGrant(
+    id: string,
+    patch: Partial<{
+      status: AccessGrant["status"];
+      revoked_at: string | null;
+      revoked_by: string | null;
+    }>
+  ): Promise<void> {
+    await admin().from("access_grants").update(patch).eq("id", id);
+  },
+
+  async listNotificationsByUser(userId: string): Promise<NotificationItem[]> {
+    const { data } = await admin()
+      .from("notifications")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(60);
+    return (data ?? []).map(mapNotification);
+  },
+  async createNotification(
+    input: Omit<NotificationItem, "id" | "is_read" | "read_at" | "created_at">
+  ): Promise<NotificationItem> {
+    const { data, error } = await admin()
+      .from("notifications")
+      .insert(input)
+      .select("*")
+      .single();
+    return mapNotification(unwrap(data, error, "Failed to create notification"));
+  },
+  async markNotificationRead(id: string, userId: string): Promise<void> {
+    await admin()
+      .from("notifications")
+      .update({ is_read: true, read_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("user_id", userId);
+  },
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    await admin()
+      .from("notifications")
+      .update({ is_read: true, read_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .eq("is_read", false);
+  },
+
+  async listAuditLogs(filter: {
+    estateId?: string;
+    actorId?: string;
+    limit?: number;
+  }): Promise<AuditLogEntry[]> {
+    let q = admin()
+      .from("audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(Math.min(200, filter.limit ?? 100));
+    if (filter.estateId) q = q.eq("estate_id", filter.estateId);
+    if (filter.actorId) q = q.eq("actor_id", filter.actorId);
+    const { data } = await q;
+    return (data ?? []).map(mapAuditLog);
+  },
+  async appendAuditLog(
+    input: Omit<AuditLogEntry, "id" | "created_at">
+  ): Promise<void> {
+    await admin().from("audit_logs").insert(input);
+  },
+
+  async listLegacyMessagesByEstate(estateId: string): Promise<LegacyMessage[]> {
+    const { data } = await admin()
+      .from("legacy_messages")
+      .select("*")
+      .eq("estate_id", estateId)
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapLegacyMessage);
+  },
+  async listLegacyMessagesForBeneficiary(
+    beneficiaryId: string
+  ): Promise<LegacyMessage[]> {
+    const { data } = await admin()
+      .from("legacy_messages")
+      .select("*")
+      .eq("beneficiary_id", beneficiaryId)
+      .eq("status", "released")
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapLegacyMessage);
+  },
+  async getLegacyMessageById(id: string): Promise<LegacyMessage | null> {
+    const { data } = await admin()
+      .from("legacy_messages")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    return data ? mapLegacyMessage(data) : null;
+  },
+  async createLegacyMessage(
+    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at">
+  ): Promise<LegacyMessage> {
+    const { data, error } = await admin()
+      .from("legacy_messages")
+      .insert(input)
+      .select("*")
+      .single();
+    return mapLegacyMessage(unwrap(data, error, "Failed to create legacy message"));
+  },
+  async updateLegacyMessageStatus(
+    id: string,
+    status: LegacyMessage["status"]
+  ): Promise<LegacyMessage | null> {
+    const { data } = await admin()
+      .from("legacy_messages")
+      .update({ status })
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    return data ? mapLegacyMessage(data) : null;
+  },
+  async deleteLegacyMessage(id: string): Promise<void> {
+    await admin().from("legacy_messages").delete().eq("id", id);
+  },
+
+  async getEmergencyCardByEstate(estateId: string): Promise<EmergencyCard | null> {
+    const { data } = await admin()
+      .from("emergency_cards")
+      .select("*")
+      .eq("estate_id", estateId)
+      .maybeSingle();
+    return data ? mapEmergencyCard(data) : null;
+  },
+  async getEmergencyCardByToken(token: string): Promise<EmergencyCard | null> {
+    const { data } = await admin()
+      .from("emergency_cards")
+      .select("*")
+      .eq("public_token", token)
+      .maybeSingle();
+    return data ? mapEmergencyCard(data) : null;
+  },
+  async upsertEmergencyCard(
+    input: Omit<EmergencyCard, "id" | "created_at" | "updated_at">
+  ): Promise<EmergencyCard> {
+    const { data, error } = await admin()
+      .from("emergency_cards")
+      .upsert(input, { onConflict: "estate_id" })
+      .select("*")
+      .single();
+    return mapEmergencyCard(unwrap(data, error, "Failed to save emergency card"));
+  },
+
+  async listMisuseReports(): Promise<MisuseReport[]> {
+    const { data } = await admin()
+      .from("misuse_reports")
+      .select("*")
+      .order("created_at", { ascending: false });
+    return (data ?? []).map(mapMisuseReport);
+  },
+  async createMisuseReport(
+    input: Omit<MisuseReport, "id" | "admin_notes" | "resolved_by" | "created_at" | "updated_at">
+  ): Promise<MisuseReport> {
+    const { data, error } = await admin()
+      .from("misuse_reports")
+      .insert(input)
+      .select("*")
+      .single();
+    return mapMisuseReport(unwrap(data, error, "Failed to submit misuse report"));
+  },
+  async updateMisuseReport(
+    id: string,
+    patch: Partial<{
+      status: MisuseReport["status"];
+      admin_notes: string;
+      resolved_by: string | null;
+    }>
+  ): Promise<MisuseReport | null> {
+    const { data } = await admin()
+      .from("misuse_reports")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    return data ? mapMisuseReport(data) : null;
+  },
+
+  async purgeDemoData(): Promise<{
+    assetPaths: string[];
+    evidencePaths: string[];
+    legacyPaths: string[];
+  }> {
+    const { data: estates } = await admin()
+      .from("estates")
+      .select("id")
+      .eq("is_demo", true);
+    const estateIds = (estates ?? []).map((e) => String(e.id));
+    const assetPaths: string[] = [];
+    const evidencePaths: string[] = [];
+    const legacyPaths: string[] = [];
+    if (estateIds.length > 0) {
+      const { data: af } = await admin()
+        .from("asset_files")
+        .select("storage_path")
+        .in("estate_id", estateIds);
+      (af ?? []).forEach((r) => assetPaths.push(String(r.storage_path)));
+      const { data: ev } = await admin()
+        .from("verification_evidence")
+        .select("storage_path")
+        .in("estate_id", estateIds);
+      (ev ?? []).forEach((r) => evidencePaths.push(String(r.storage_path)));
+      const { data: lm } = await admin()
+        .from("legacy_messages")
+        .select("attachment_storage_path")
+        .in("estate_id", estateIds)
+        .not("attachment_storage_path", "is", null);
+      (lm ?? []).forEach((r) => legacyPaths.push(String(r.attachment_storage_path)));
+    }
+    await admin().from("estates").delete().eq("is_demo", true);
+    await admin().from("profiles").delete().eq("is_demo_account", true);
+    return { assetPaths, evidencePaths, legacyPaths };
+  },
+};
