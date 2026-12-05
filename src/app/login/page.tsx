@@ -31,7 +31,12 @@ export default function LoginPage() {
         password,
         totpCode: mfaStep ? totpCode : undefined,
       }),
-    });
+    }).catch(() => null);
+    if (!res) {
+      setLoading(false);
+      setError("Couldn’t reach DigitalEstate. Check your connection and try again.");
+      return;
+    }
     const data = await res.json().catch(() => ({}));
     setLoading(false);
 
@@ -51,7 +56,9 @@ export default function LoginPage() {
     }
 
     toast({ kind: "success", title: "Signed in securely" });
-    if (data.user?.platform_role === "admin") {
+    if (data.hostedDemo) {
+      router.push("/demo-estate");
+    } else if (data.user?.platform_role === "admin") {
       router.push("/admin");
     } else {
       router.push("/dashboard");
@@ -77,7 +84,7 @@ export default function LoginPage() {
         <Card>
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
+              <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
                 {error}
               </div>
             )}

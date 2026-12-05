@@ -26,6 +26,21 @@
 .folder { inset: 49% 9% 11% 12%; padding: 6%; transform: rotate(-8deg); color: #f5efda; background: #315341; border-top: 3px double #819275; border-radius: 3px; }
 .seal { position: absolute; bottom: 10%; right: 6%; border: 3px double #c1c9a8; border-radius: 50%; padding: 1.5%; color: #e2e6c9; font: italic 4cqw Georgia,serif; }
 .example,.start { border-top: 1px solid var(--border); padding-block: clamp(3rem,6vw,5rem); scroll-margin-top: 4rem; }
+.chapters { border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem,8vw,7rem); padding-block: clamp(3rem,7vw,6rem); }
+.chapterHeading h2 { position: sticky; top: 6rem; font: 400 clamp(2.35rem,4.5vw,4.4rem)/1.02 var(--font-serif); letter-spacing: -.05em; text-wrap: balance; }
+.steps { list-style: none; counter-reset: chapter; }
+.steps li { position: relative; padding: 1.8rem 0 2rem 3rem; border-top: 1px solid var(--border); counter-increment: chapter; }
+.steps li::before { content: counter(chapter, decimal-leading-zero); position: absolute; left: 0; top: 2.05rem; font: .8rem monospace; color: var(--accent-ink); }
+.steps h3 { font: 400 clamp(1.6rem,3vw,2.2rem)/1.1 var(--font-serif); }
+.steps p { margin-top: .7rem; line-height: 1.65; color: var(--text-secondary); }
+@media (max-width: 750px) { .chapters { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .steps li { animation: settle linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+    .folderBack,.folder { animation: drift linear both; animation-timeline: view(); animation-range: contain 0% exit 100%; }
+  }
+}
+@keyframes drift { to { translate: 0 7%; } }
 .intro,.start { display: flex; justify-content: space-between; align-items: center; gap: 2rem; }
 .intro { margin-bottom: 2rem; }
 .intro h2,.start h2 { font-size: clamp(2.35rem,4.4vw,4rem); line-height: 1.05; }

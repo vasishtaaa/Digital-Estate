@@ -113,7 +113,8 @@ export default function OwnerDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div role="status" className="space-y-6">
+        <span className="sr-only">Loading estate overview</span>
         <Skeleton className="h-24 w-full" />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Skeleton className="h-28" />
@@ -132,6 +133,7 @@ export default function OwnerDashboardPage() {
         <p className="text-sm text-[var(--text-secondary)]">
           Unable to load estate overview.
         </p>
+        <Button onClick={() => { setLoading(true); load(); }}>Try again</Button>
       </Card>
     );
   }

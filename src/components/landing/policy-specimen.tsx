@@ -93,7 +93,7 @@ export function PolicySpecimen() {
             <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
               Vance Estate Policy State
             </p>
-            <p className="text-base font-semibold mt-0.5 font-mono text-emerald-500">
+            <p className="text-base font-semibold mt-0.5 font-mono text-[var(--accent-ink)]">
               {current.estateState}
             </p>
           </div>
@@ -127,7 +127,7 @@ export function PolicySpecimen() {
                 <td
                   className={`py-3 text-right font-mono font-medium ${
                     current.spouseAssetState.startsWith("Unlocked")
-                      ? "text-emerald-500"
+                      ? "text-[var(--accent-ink)]"
                       : "text-[var(--text-secondary)]"
                   }`}
                 >

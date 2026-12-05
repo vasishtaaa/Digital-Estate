@@ -88,9 +88,9 @@ export async function getCurrentSession(): Promise<{
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return null;
+      if (!user || user.app_metadata.demo_role) return null;
       const profile = await getDbRepo().getProfileById(user.id);
-      if (!profile || (profile.is_demo_account && !isDemoModeEnabled()) || profile.account_status !== "active") return null;
+      if (!profile || profile.is_demo_account || profile.account_status !== "active") return null;
       return { user: profile, sessionId: `supa:${user.id}` };
     } catch {
       return null;
@@ -229,6 +229,7 @@ export async function loginWithPassword(input: {
   totpCode?: string;
 }): Promise<
   | { status: "authenticated"; user: Profile; sessionId: string }
+  | { status: "hosted_demo" }
   | { status: "mfa_required" }
 > {
   const email = input.email.toLowerCase();
@@ -253,8 +254,12 @@ export async function loginWithPassword(input: {
       });
       throw new Error("Invalid email or password.");
     }
+    if (["owner", "reviewer"].includes(data.user.app_metadata.demo_role)) {
+      return { status: "hosted_demo" };
+    }
     const profile = await getDbRepo().getProfileById(data.user.id);
-    if (!profile || (profile.is_demo_account && !isDemoModeEnabled()) || profile.account_status !== "active") {
+    if (!profile || profile.is_demo_account || profile.account_status !== "active") {
+      await supabase.auth.signOut();
       throw new Error("Account is suspended or locked.");
     }
     await recordAuditEvent({

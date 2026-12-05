@@ -28,6 +28,16 @@ export default function LandingPage() {
             <div className={s.folder} aria-hidden="true"><small>Private collection</small><strong>Family archive</strong><div className={s.seal}>DE</div></div>
           </figure>
         </section>
+        <section className={s.chapters} aria-labelledby="plan-heading">
+          <div className={s.chapterHeading}>
+            <h2 id="plan-heading">From your filing cabinet to the right hands.</h2>
+          </div>
+          <ol className={s.steps}>
+            <li><h3>Gather the essentials</h3><p>Start with the policy, deed or set of instructions someone would need to find first.</p></li>
+            <li><h3>Name the people</h3><p>Choose a beneficiary for each record. Invite trusted verifiers to review an emergency request.</p></li>
+            <li><h3>Set the conditions</h3><p>A missed check-in starts a review. Approvals and a waiting period come before access.</p></li>
+          </ol>
+        </section>
         <section id="example" className={s.example}>
           <div className={s.intro}>
             <h2>Who gets the policy?</h2>

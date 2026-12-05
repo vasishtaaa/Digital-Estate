@@ -1,6 +1,19 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
+@media (prefers-reduced-motion: no-preference) {
+  html:has(#plan-heading) { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 3px; }
+
 @layer base {
   :root {
     --bg: #fafafa;
