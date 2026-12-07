@@ -1,3 +1,4 @@
+import { contentSecurityPolicy } from "@/lib/security/csp";
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSupabaseSession } from "@/lib/supabase/proxy";
 import { isSupabaseConfigured } from "@/lib/config";
@@ -11,6 +12,21 @@ const PROTECTED_PREFIXES = [
 ];
 
 export async function proxy(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const policy = contentSecurityPolicy(nonce);
+  // The Supabase cookie refresh path rebuilds its response from this request.
+  request.headers.set("x-nonce", nonce);
+  request.headers.set("Content-Security-Policy", policy);
+  const response = await routeRequest(request);
+  response.headers.set("Content-Security-Policy", policy);
+  if (request.nextUrl.pathname.startsWith("/emergency-card/")) {
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return response;
+}
+
+async function routeRequest(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (isSupabaseConfigured()) {
@@ -29,7 +45,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return NextResponse.next({ request: { headers: request.headers } });
 }
 
 export const config = {

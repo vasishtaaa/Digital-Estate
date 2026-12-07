@@ -37,3 +37,21 @@ test("sign in is always visible and the landing menu opens and closes", async ({
   await page.getByRole("link", { name: "Sign in to your vault" }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("per-request script policy allows landing and sign-in hydration", async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      document.documentElement.dataset.cspViolation = event.violatedDirective;
+    });
+  });
+  for (const path of ["/", "/login"]) {
+    const response = await page.goto(path);
+    expect(response?.headers()["content-security-policy"]).toContain("'nonce-");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (path === "/") {
+      await page.getByRole("button", { name: /Released to Spouse/ }).click();
+      await expect(page.getByText("Unlocked (30d Grant)")).toBeVisible();
+    }
+    expect(await page.locator("html").getAttribute("data-csp-violation")).toBeNull();
+  }
+});

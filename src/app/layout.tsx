@@ -4,6 +4,9 @@ import { PageMotion } from "@/components/layout/page-motion";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { ToastProvider } from "@/components/providers/toast-provider";
 
+// Each document must use the nonce generated for its own request.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: {
     default: "DigitalEstate — Protect what matters. Preserve what remains.",
