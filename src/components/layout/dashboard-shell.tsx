@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -40,25 +40,32 @@ export interface ShellUser {
   is_demo_account: boolean;
 }
 
-const OWNER_NAV = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/dashboard/vault", label: "Digital Vault", icon: Vault },
-  { href: "/dashboard/beneficiaries", label: "Beneficiaries", icon: Users },
-  { href: "/dashboard/verifiers", label: "Trusted Verifiers", icon: UserCheck },
-  { href: "/dashboard/trust-graph", label: "Trust Graph", icon: Network },
-  { href: "/dashboard/checkins", label: "Safety Check-ins", icon: Clock },
-  { href: "/dashboard/requests", label: "Emergency Requests", icon: ShieldAlert },
-  { href: "/dashboard/legacy-messages", label: "Legacy Messages", icon: FileHeart },
-  { href: "/dashboard/emergency-card", label: "Emergency Card", icon: QrCode },
-  { href: "/dashboard/activity", label: "Activity Logs", icon: Activity },
-  { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
-  { href: "/dashboard/settings", label: "Security Settings", icon: Settings },
-];
-
-const PORTAL_LINKS = [
-  { href: "/beneficiary", label: "Beneficiary Portal", icon: FolderKey },
-  { href: "/verifier", label: "Verifier Console", icon: ShieldCheck },
-  { href: "/invitations/accept", label: "Invitations", icon: Lock },
+const NAV_GROUPS = [
+  { label: "My estate", links: [
+    { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+    { href: "/dashboard/vault", label: "Digital Vault", icon: Vault },
+    { href: "/dashboard/legacy-messages", label: "Legacy Messages", icon: FileHeart },
+  ] },
+  { label: "People & access", links: [
+    { href: "/dashboard/beneficiaries", label: "Beneficiaries", icon: Users },
+    { href: "/dashboard/verifiers", label: "Trusted Verifiers", icon: UserCheck },
+    { href: "/dashboard/trust-graph", label: "Trust Graph", icon: Network },
+  ] },
+  { label: "Safety", links: [
+    { href: "/dashboard/checkins", label: "Safety Check-ins", icon: Clock },
+    { href: "/dashboard/requests", label: "Emergency Requests", icon: ShieldAlert },
+    { href: "/dashboard/emergency-card", label: "Emergency Card", icon: QrCode },
+  ] },
+  { label: "Account", links: [
+    { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
+    { href: "/dashboard/activity", label: "Activity Logs", icon: Activity },
+    { href: "/dashboard/settings", label: "Security Settings", icon: Settings },
+  ] },
+  { label: "Other estates", links: [
+    { href: "/beneficiary", label: "Beneficiary Portal", icon: FolderKey },
+    { href: "/verifier", label: "Verifier Console", icon: ShieldCheck },
+    { href: "/invitations/accept", label: "Invitations", icon: Lock },
+  ] },
 ];
 
 export function DashboardShell({
@@ -78,6 +85,14 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => { if (desktop.matches) setMobileOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, [mobileOpen]);
+
   const handleLogout = async () => {
     setSigningOut(true);
     await fetch("/api/auth/logout", { method: "POST" });
@@ -87,7 +102,7 @@ export function DashboardShell({
 
   const navContent = (
     <div className="flex flex-col h-full">
-      <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border)] shrink-0">
+      <div className="h-16 px-4 pr-12 lg:pr-4 flex items-center justify-between border-b border-[var(--border)] shrink-0">
         <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
           <DigitalEstateLogo size={28} />
         </Link>
@@ -98,13 +113,13 @@ export function DashboardShell({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-        <div>
-          <p className="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            Estate Owner
-          </p>
-          <nav className="space-y-0.5">
-            {OWNER_NAV.map((item) => {
+      <div className="flex-1 overflow-y-auto px-3 py-5 space-y-5">
+        {NAV_GROUPS.map((group) => (
+          <nav key={group.label} aria-label={group.label} className="space-y-1">
+            <p className="px-3 mb-2 text-xs font-semibold text-[var(--text-secondary)]">
+              {group.label}
+            </p>
+            {group.links.map((item) => {
               const Icon = item.icon;
               const active =
                 item.href === "/dashboard"
@@ -113,12 +128,13 @@ export function DashboardShell({
               return (
                 <Link
                   key={item.href}
+                  aria-current={active ? "page" : undefined}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    "flex items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors",
+                    "flex items-center justify-between min-h-11 rounded-lg px-3 py-2 text-sm transition-colors",
                     active
-                      ? "bg-emerald-500/12 text-emerald-400 font-medium border border-emerald-500/20"
+                      ? "bg-[var(--accent-soft)] text-[var(--text-primary)] font-semibold border border-emerald-500/20"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-zinc-500/10"
                   )}
                 >
@@ -135,41 +151,17 @@ export function DashboardShell({
               );
             })}
           </nav>
-        </div>
-
+        ))}
         <div>
-          <p className="px-2.5 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            Cross-Estate Roles
-          </p>
-          <nav className="space-y-0.5">
-            {PORTAL_LINKS.map((item) => {
-              const Icon = item.icon;
-              const active = pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
-                    active
-                      ? "bg-emerald-500/12 text-emerald-400 font-medium border border-emerald-500/20"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-zinc-500/10"
-                  )}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {item.label}
-                </Link>
-              );
-            })}
             {user.platform_role === "admin" && (
               <Link
                 href="/admin"
+                aria-current={pathname.startsWith("/admin") ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
                   "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
                   pathname.startsWith("/admin")
-                    ? "bg-emerald-500/12 text-emerald-400 font-medium border border-emerald-500/20"
+                    ? "bg-[var(--accent-soft)] text-[var(--text-primary)] font-semibold border border-emerald-500/20"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-zinc-500/10"
                 )}
               >
@@ -177,7 +169,6 @@ export function DashboardShell({
                 System Admin
               </Link>
             )}
-          </nav>
         </div>
 
         {demoEnabled && (
@@ -240,7 +231,7 @@ export function DashboardShell({
 
   return (
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text-primary)]">
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] sticky top-0 h-screen">
+      <aside className="hidden lg:block w-66 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] sticky top-0 h-dvh">
         {navContent}
       </aside>
 
@@ -251,7 +242,7 @@ export function DashboardShell({
           </Link>
           <div className="flex items-center gap-2">
             {demoEnabled && (
-              <Link href="/demo">
+              <Link href="/demo" aria-label="Demo control panel">
                 <Button variant="outline" size="sm">
                   <FlaskConical className="w-3.5 h-3.5" />
                 </Button>
@@ -260,7 +251,7 @@ export function DashboardShell({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="h-9 w-9 rounded-lg border border-[var(--border)] flex items-center justify-center"
+              className="h-11 w-11 rounded-lg border border-[var(--border)] flex items-center justify-center"
               aria-label="Open menu"
             >
               <Menu className="w-4 h-4" />
@@ -269,23 +260,28 @@ export function DashboardShell({
         </header>
 
         {mobileOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
+          <dialog
+            ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal(); }}
+            aria-label="Navigation"
+            onCancel={() => setMobileOpen(false)}
+            className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none bg-transparent text-inherit lg:hidden"
+          >
             <div
               className="fixed inset-0 bg-black/60"
               onClick={() => setMobileOpen(false)}
             />
-            <div className="relative w-72 max-w-[85vw] bg-[var(--surface)] border-r border-[var(--border)] h-full z-10">
+            <div className="relative w-80 max-w-[85vw] bg-[var(--surface)] border-r border-[var(--border)] h-full z-10">
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="absolute top-4 right-3 h-8 w-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)]"
+                className="absolute top-2 right-1 h-11 w-11 rounded-lg flex items-center justify-center text-[var(--text-secondary)]"
                 aria-label="Close menu"
               >
                 <X className="w-4 h-4" />
               </button>
               {navContent}
             </div>
-          </div>
+          </dialog>
         )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">

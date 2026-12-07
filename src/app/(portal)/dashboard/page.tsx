@@ -3,23 +3,14 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Cell,
-} from "recharts";
-import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Plus,
-  UserCheck,
+  UserCheck, Vault, Users, Clock, Network,
 } from "lucide-react";
-import { Badge, Button, Card, Skeleton } from "@/components/ui/primitives";
-import { TrustGraphCanvas } from "@/components/trust-graph/trust-graph-canvas";
+import { Badge, Button, Card } from "@/components/ui/primitives";
+import { WorkspaceLoader } from "@/components/layout/workspace-loader";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatBytes, formatDateTime, formatRelativeDays } from "@/lib/utils";
 import type { ReadinessReport } from "@/lib/services/readiness";
@@ -103,7 +94,7 @@ export default function OwnerDashboardPage() {
       toast({
         kind: "success",
         title: "Safety check-in confirmed",
-        description: "Your next Dead Man's Switch schedule has been reset.",
+        description: "Your next safety check-in has been scheduled.",
       });
       await load();
     } else {
@@ -111,21 +102,7 @@ export default function OwnerDashboardPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div role="status" className="space-y-6">
-        <span className="sr-only">Loading estate overview</span>
-        <Skeleton className="h-24 w-full" />
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-        <Skeleton className="h-96 w-full" />
-      </div>
-    );
-  }
+  if (loading) return <WorkspaceLoader label="Loading your estate" />;
 
   if (!data) {
     return (
@@ -140,13 +117,24 @@ export default function OwnerDashboardPage() {
 
   const firstName = data.user.preferred_name || data.user.full_name.split(" ")[0];
 
+  const reminders = [...data.pendingActions].sort(
+    (a, b) => Number(b.severity === "critical") - Number(a.severity === "critical")
+  );
+  const next = data.readiness.breakdown.find((item) => !item.completed);
+  const shortcuts = [
+    { label: "Digital Vault", icon: Vault, href: "vault", value: data.metrics.totalAssets, detail: "Assets" },
+    { label: "Beneficiaries", icon: Users, href: "beneficiaries", value: data.metrics.totalBeneficiaries, detail: "People listed" },
+    { label: "Trusted Verifiers", icon: UserCheck, href: "verifiers", value: data.metrics.acceptedVerifiers, detail: "Active verifiers" },
+    { label: "Safety Check-ins", icon: Clock, href: "checkins", value: formatRelativeDays(data.checkinSettings?.next_checkin_due_at), detail: "Next check-in" },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="estate-arrival space-y-7 sm:space-y-9 [overflow-wrap:anywhere]">
       {/* Header Greeting */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
               Welcome back, {firstName}
             </h1>
             <Badge
@@ -167,250 +155,129 @@ export default function OwnerDashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-[380px]:[&>*]:w-full">
           <Button
             variant="secondary"
-            size="sm"
+            size="lg"
             onClick={confirmCheckin}
             disabled={checkingIn}
           >
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
             {checkingIn ? "Confirming..." : "Confirm Check-in"}
           </Button>
-          <Link href="/dashboard/vault/new">
-            <Button size="sm">
+          <Link href="/dashboard/vault/new" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-500 px-5 text-sm font-medium text-zinc-950 hover:bg-emerald-400">
               <Plus className="w-4 h-4" />
               Add Asset
-            </Button>
           </Link>
         </div>
       </div>
 
-      {/* Unified KPI Metric Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[var(--border)] rounded-xl bg-[var(--surface)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
-        <div className="p-5 space-y-1">
-          <p className="text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
-            Estate Readiness
-          </p>
-          <p className="text-2xl font-semibold tabular-nums">
-            {data.readiness.score}
-            <span className="text-sm font-normal text-[var(--text-secondary)]">/100</span>
-          </p>
-          <p className="text-xs text-emerald-500">{data.readiness.tier} Readiness</p>
-        </div>
+      <nav aria-label="Quick access" className="grid grid-cols-2 gap-3 xl:grid-cols-4 sm:gap-4">
+        {shortcuts.map(({ label, icon: Icon, href, value, detail }) => (
+          <Link key={href} href={`/dashboard/${href}`} className="de-card group flex flex-col gap-4 p-4 sm:p-5 transition-colors hover:border-emerald-500/60">
+            <span className="flex items-center justify-between">
+              <Icon className="size-5 text-[var(--accent-hover)]" />
+              <ArrowRight className="size-4 text-[var(--text-secondary)] motion-safe:transition-transform group-hover:translate-x-1" />
+            </span>
+            <span className="text-sm font-medium">{label}</span>
+            <span className="mt-auto flex flex-wrap items-baseline gap-x-2">
+              <strong className="text-xl font-semibold">{value}</strong>
+              <span className="text-xs text-[var(--text-secondary)]">{detail}</span>
+            </span>
+          </Link>
+        ))}
+      </nav>
 
-        <div className="p-5 space-y-1">
-          <p className="text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
-            Encrypted Assets
-          </p>
-          <p className="text-2xl font-semibold tabular-nums">
-            {data.metrics.totalAssets}
-          </p>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {data.metrics.totalEncryptedFiles} AES-256-GCM files
-          </p>
-        </div>
-
-        <div className="p-5 space-y-1">
-          <p className="text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
-            Beneficiaries
-          </p>
-          <p className="text-2xl font-semibold tabular-nums">
-            {data.metrics.totalBeneficiaries}
-          </p>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {data.metrics.acceptedBeneficiaries} accepted
-          </p>
-        </div>
-
-        <div className="p-5 space-y-1">
-          <p className="text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
-            Next Safety Check-in
-          </p>
-          <p className="text-2xl font-semibold tabular-nums">
-            {formatRelativeDays(data.checkinSettings?.next_checkin_due_at)}
-          </p>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {data.metrics.acceptedVerifiers} active verifiers
-          </p>
-        </div>
-      </div>
-
-      {/* Readiness Breakdown & Category Distribution */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <Card className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold">Estate Readiness Score</h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Transparent rule-based organizational indicator
-              </p>
+      <div className="grid items-start gap-5 xl:grid-cols-[1.4fr_1fr]">
+        <Card className="space-y-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Estate Readiness Score</h2>
+            <Badge tone="emerald">{data.readiness.tier}</Badge>
+          </div>
+          <div className="flex items-center gap-5">
+            <p className="text-3xl font-semibold tabular-nums">{data.readiness.score}<span className="text-base font-normal text-[var(--text-secondary)]"> / 100</span></p>
+            <div className="h-2 flex-1 rounded-full bg-[var(--surface-muted)]">
+              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${data.readiness.score}%` }} />
             </div>
-            <Badge tone="emerald">{data.readiness.score} / 100</Badge>
           </div>
-
-          <div className="h-2.5 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden border border-[var(--border)]">
-            <div
-              className="h-full bg-emerald-500 transition-all duration-500"
-              style={{ width: `${data.readiness.score}%` }}
-            />
-          </div>
-
-          <div className="space-y-2.5">
+          {next ? (
+            <Link href={next.href} className="flex items-center justify-between gap-4 rounded-xl bg-[var(--accent-soft)] p-4 hover:underline">
+              <span className="space-y-1">
+                <span className="block text-xs font-semibold">Suggested next step</span>
+                <span className="block text-sm">{next.suggestion}</span>
+              </span>
+              <ArrowRight className="size-4 shrink-0" />
+            </Link>
+          ) : <p>All setup steps are complete.</p>}
+          <details>
+            <summary className="cursor-pointer py-2 text-sm font-medium">Full setup checklist</summary>
             {data.readiness.breakdown.map((item) => (
-              <Link
-                key={item.id}
-                href={item.href}
-                className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 hover:border-emerald-500/40 transition-colors"
-              >
-                <div className="min-w-0 pr-3">
-                  <p className="text-sm font-medium text-[var(--text-primary)]">
-                    {item.label}
-                  </p>
-                  <p className="text-xs text-[var(--text-secondary)] truncate">
-                    {item.suggestion}
-                  </p>
-                </div>
-                <span className="text-xs font-mono font-semibold text-emerald-400 shrink-0">
-                  {item.points}/{item.maxPoints}
-                </span>
+              <Link key={item.id} href={item.href} className="flex justify-between gap-3 border-t border-[var(--border)] py-3 text-sm hover:underline">
+                <span>{item.label}<span className="block text-[var(--text-secondary)]">{item.suggestion}</span></span>
+                <span>{item.points}/{item.maxPoints}</span>
               </Link>
             ))}
-          </div>
-          <p className="text-[11px] text-[var(--text-secondary)]">
-            {data.readiness.disclaimer}
-          </p>
+          </details>
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{data.readiness.disclaimer}</p>
         </Card>
 
-        <Card className="space-y-4 flex flex-col justify-between">
-          <div className="space-y-3">
-            <h2 className="text-base font-semibold">Asset Category Distribution</h2>
-            {data.categoryDistribution.length === 0 ? (
-              <p className="text-xs text-[var(--text-secondary)] py-10 text-center">
-                No assets added yet. Add insurance, financial, or property records to
-                visualize distribution.
-              </p>
-            ) : (
-              <div className="h-52 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={data.categoryDistribution}
-                    layout="vertical"
-                    margin={{ left: 4, right: 12, top: 4, bottom: 4 }}
-                  >
-                    <XAxis type="number" allowDecimals={false} hide />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={130}
-                      tick={{ fill: "#a1a1aa", fontSize: 11 }}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#18181b",
-                        borderColor: "#27272a",
-                        borderRadius: "0.5rem",
-                        fontSize: "12px",
-                      }}
-                    />
-                    <Bar dataKey="count" radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                      {data.categoryDistribution.map((_, idx) => (
-                        <Cell
-                          key={idx}
-                          fill={idx % 2 === 0 ? "#10b981" : "#38bdf8"}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-
-          {/* Pending Security Actions */}
-          <div className="space-y-2 border-t border-[var(--border)] pt-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              Pending Security Actions
-            </p>
-            {data.pendingActions.length === 0 ? (
-              <p className="text-xs text-emerald-400">
-                All recommended security controls are active.
-              </p>
-            ) : (
-              data.pendingActions.map((act) => (
-                <Link
-                  key={act.id}
-                  href={act.href}
-                  className="flex items-center justify-between gap-2 text-xs rounded-lg border border-[var(--border)] p-2 hover:bg-zinc-500/10"
-                >
-                  <span className="flex items-center gap-2">
-                    <AlertTriangle
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        act.severity === "critical"
-                          ? "text-rose-400"
-                          : "text-amber-400"
-                      }`}
-                    />
-                    {act.title}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
-                </Link>
-              ))
-            )}
-          </div>
-        </Card>
-      </div>
-
-      {/* Trust Graph Preview */}
-      <Card className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold">Estate Trust Graph Preview</h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Interactive permission relationships across assets, beneficiaries, and verifiers
-            </p>
-          </div>
-          <Link href="/dashboard/trust-graph">
-            <Button variant="secondary" size="sm">
-              Expand Full Graph
-            </Button>
+        <div className="space-y-5">
+          <Card className="space-y-3 sm:p-6">
+            <h2 className="text-lg font-semibold">Security reminders</h2>
+            {data.pendingActions.length === 0 && <p className="text-sm text-[var(--text-secondary)]">No pending security actions.</p>}
+            {reminders.map((act) => (
+              <Link key={act.id} href={act.href} className="flex min-h-11 items-center gap-3 text-sm hover:underline">
+                <AlertTriangle aria-hidden className={act.severity === "critical" ? "size-4 shrink-0 text-rose-500" : "size-4 shrink-0 text-amber-500"} />
+                <span className="sr-only">{act.severity}</span>{act.id === "mfa" ? "Set up two-step sign-in"
+                  : act.id === "verifiers" ? "Invite more trusted verifiers" : act.title}
+                <ArrowRight className="ml-auto size-4 shrink-0" />
+              </Link>
+            ))}
+          </Card>
+          <Link href="/dashboard/trust-graph" className="de-card flex items-center gap-4 p-5 hover:border-emerald-500/60">
+            <Network className="size-5 shrink-0 text-[var(--accent-hover)]" />
+            <span className="text-sm font-semibold">Trust Graph<span className="mt-1 block font-normal text-[var(--text-secondary)]">See who has access to each asset.</span></span>
+            <ArrowRight className="ml-auto size-4 shrink-0" />
           </Link>
+          {data.categoryDistribution.length > 0 && (
+            <details className="de-card px-5 py-4 text-sm">
+              <summary className="cursor-pointer font-medium">Assets by category</summary>
+              {data.categoryDistribution.map(({name, count}) => (
+                <div key={name} className="mt-3 flex justify-between gap-3"><span>{name}</span><strong>{count}</strong></div>
+              ))}
+            </details>
+          )}
         </div>
-        <TrustGraphCanvas
-          graph={data.trustGraph}
-          heightClass="h-[380px]"
-          showMiniMap={false}
-        />
-      </Card>
+      </div>
 
       {/* Recent Activity */}
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold flex items-center gap-2">
+          <h2 className="text-base font-semibold flex flex-wrap items-center gap-2">
             <UserCheck className="w-4 h-4 text-emerald-500" />
-            Recent Security &amp; Vault Activity
+            Recent activity
           </h2>
           <Link
             href="/dashboard/activity"
-            className="text-xs text-emerald-500 hover:underline"
+            className="text-sm text-[var(--accent-hover)] hover:underline"
           >
-            View full audit log
+            View all
           </Link>
         </div>
         {data.recentActivity.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)]">No recorded activity yet.</p>
         ) : (
           <div className="divide-y divide-[var(--border)]">
-            {data.recentActivity.slice(0, 6).map((log) => (
+            {data.recentActivity.slice(0, 3).map((log) => (
               <div
                 key={log.id}
                 className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={log.status === "success" ? "emerald" : "rose"}>
                     {log.status}
                   </Badge>
-                  <span className="font-mono">{log.action}</span>
+                  <span className="font-medium">{log.action.replaceAll("_", " ").toLowerCase()}</span>
                   <span className="text-[var(--text-secondary)]">by {log.actor_email}</span>
                 </div>
                 <span className="text-[var(--text-secondary)]">
