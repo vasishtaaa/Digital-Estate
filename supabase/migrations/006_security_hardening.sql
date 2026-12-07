@@ -98,4 +98,234 @@ GRANT EXECUTE ON FUNCTION public.respond_pending_invitation TO service_role;
 ALTER TABLE public.profiles
   ADD COLUMN mfa_pending_secret_encrypted text,
   ADD COLUMN mfa_last_used_step bigint;
+
+CREATE OR REPLACE FUNCTION public.cast_verification_vote(
+  p_request_id UUID,
+  p_verifier_user_id UUID,
+  p_decision TEXT,
+  p_comment TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_req RECORD;
+  v_verifier RECORD;
+  v_approve_count INTEGER;
+  v_reject_count INTEGER;
+  v_active INTEGER;
+  v_new_status TEXT;
+  v_waiting_ends TIMESTAMPTZ;
+BEGIN
+  IF p_decision NOT IN ('approve', 'reject', 'request_more_evidence') THEN
+    RAISE EXCEPTION 'Invalid verification decision';
+  END IF;
+
+  -- Lock the request row to serialize concurrent verification votes
+  SELECT * INTO v_req
+  FROM public.access_requests
+  WHERE id = p_request_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Access request not found';
+  END IF;
+
+  IF v_req.status IN ('approved', 'cancelled', 'rejected', 'expired', 'revoked', 'access_granted') THEN
+    RAISE EXCEPTION 'Access request is already in terminal or released state: %', v_req.status;
+  END IF;
+
+  -- Prevent self-approval by a beneficiary who is also registered as a verifier
+  IF v_req.requester_user_id = p_verifier_user_id THEN
+    RAISE EXCEPTION 'Self-verification is strictly forbidden';
+  END IF;
+
+  SELECT * INTO v_verifier
+  FROM public.trusted_verifiers
+  WHERE estate_id = v_req.estate_id
+    AND user_id = p_verifier_user_id
+    AND status = 'accepted' FOR SHARE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'User is not an accepted trusted verifier for this estate';
+  END IF;
+
+  -- Unique constraint (access_request_id, verifier_id) prevents duplicate votes
+  INSERT INTO public.verification_votes (
+    access_request_id, estate_id, verifier_id, verifier_user_id, decision, comment
+  ) VALUES (
+    p_request_id, v_req.estate_id, v_verifier.id, p_verifier_user_id, p_decision, p_comment
+  );
+
+  SELECT COUNT(DISTINCT tv.user_id) FILTER (WHERE v.decision='approve'),
+         COUNT(DISTINCT tv.user_id) FILTER (WHERE v.decision='reject')
+    INTO v_approve_count, v_reject_count
+    FROM public.verification_votes v
+    JOIN public.trusted_verifiers tv ON tv.id=v.verifier_id AND tv.user_id=v.verifier_user_id
+      AND tv.estate_id=v_req.estate_id AND tv.status='accepted'
+    WHERE v.access_request_id=p_request_id AND tv.user_id<>v_req.requester_user_id;
+  SELECT COUNT(DISTINCT user_id) INTO v_active FROM public.trusted_verifiers
+    WHERE estate_id=v_req.estate_id AND status='accepted' AND user_id<>v_req.requester_user_id;
+
+  IF p_decision = 'request_more_evidence' THEN
+    v_new_status := 'additional_evidence_required';
+    UPDATE public.access_requests
+    SET status = v_new_status
+    WHERE id = p_request_id;
+  ELSIF v_approve_count >= v_req.required_approvals_snapshot THEN
+    v_new_status := 'approved';
+    v_waiting_ends := NOW() + make_interval(hours => v_req.waiting_period_hours_snapshot);
+    UPDATE public.access_requests
+    SET status = v_new_status,
+        approved_at = NOW(),
+        waiting_period_ends_at = v_waiting_ends
+    WHERE id = p_request_id;
+  ELSIF v_active - v_reject_count < v_req.required_approvals_snapshot THEN
+    v_new_status := 'rejected';
+    UPDATE public.access_requests SET status=v_new_status WHERE id=p_request_id;
+  ELSE
+    v_new_status := 'under_review';
+    UPDATE public.access_requests
+    SET status = v_new_status
+    WHERE id = p_request_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'request_id', p_request_id,
+    'status', v_new_status,
+    'approve_count', v_approve_count,
+    'reject_count', v_reject_count,
+    'required_approvals', v_req.required_approvals_snapshot,
+    'waiting_period_ends_at', v_waiting_ends
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.finalize_waiting_period_release(
+  p_request_id UUID,
+  p_grant_duration_days INTEGER DEFAULT 30
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_req RECORD;
+  v_beneficiary RECORD;
+  v_granted_count INTEGER := 0;
+  v_inserted INTEGER;
+  v_asset_row RECORD;
+BEGIN
+  SELECT * INTO v_req
+  FROM public.access_requests
+  WHERE id = p_request_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Access request not found';
+  END IF;
+
+  IF v_req.status <> 'approved' THEN
+    RAISE EXCEPTION 'Request must be in approved state before release (current: %)', v_req.status;
+  END IF;
+
+  IF v_req.cancelled_by_owner_at IS NOT NULL THEN
+    RAISE EXCEPTION 'Request was cancelled by estate owner';
+  END IF;
+
+  IF v_req.waiting_period_ends_at IS NULL OR v_req.waiting_period_ends_at > NOW() THEN
+    RAISE EXCEPTION 'Waiting period has not expired yet';
+  END IF;
+
+  PERFORM 1 FROM public.trusted_verifiers WHERE estate_id=v_req.estate_id FOR SHARE;
+  IF (SELECT COUNT(DISTINCT tv.user_id) FROM public.verification_votes v
+      JOIN public.trusted_verifiers tv ON tv.id=v.verifier_id AND tv.user_id=v.verifier_user_id
+      WHERE v.access_request_id=p_request_id AND tv.estate_id=v_req.estate_id AND tv.status='accepted'
+        AND tv.user_id<>v_req.requester_user_id AND v.decision='approve') < v_req.required_approvals_snapshot
+  THEN RAISE EXCEPTION 'Active quorum required'; END IF;
+
+  SELECT * INTO v_beneficiary
+  FROM public.beneficiaries
+  WHERE id = v_req.beneficiary_id AND status = 'accepted' AND estate_id=v_req.estate_id
+    AND user_id=v_req.requester_user_id FOR SHARE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Beneficiary is no longer active';
+  END IF;
+
+  FOR v_asset_row IN
+    SELECT ra.asset_id, ap.permission_level
+    FROM public.request_assets ra
+    JOIN public.asset_permissions ap
+      ON ap.asset_id = ra.asset_id
+     AND ap.beneficiary_id = v_req.beneficiary_id
+     AND ap.revoked_at IS NULL
+    WHERE ra.access_request_id = p_request_id
+  LOOP
+    INSERT INTO public.access_grants (
+      access_request_id, estate_id, beneficiary_id, asset_id, permission_level,
+      status, granted_at, expires_at
+    ) VALUES (
+      p_request_id, v_req.estate_id, v_req.beneficiary_id, v_asset_row.asset_id,
+      v_asset_row.permission_level, 'active', NOW(),
+      NOW() + make_interval(days => p_grant_duration_days)
+    )
+    ON CONFLICT (access_request_id, beneficiary_id, asset_id) DO NOTHING;
+
+    GET DIAGNOSTICS v_inserted = ROW_COUNT;
+    v_granted_count := v_granted_count + v_inserted;
+  END LOOP;
+
+  IF v_granted_count = 0 THEN
+    RAISE EXCEPTION 'No authorized assets remain assigned to this beneficiary';
+  END IF;
+
+  UPDATE public.access_requests
+  SET status = 'access_granted',
+      access_granted_at = NOW()
+  WHERE id = p_request_id;
+
+  UPDATE public.estates
+  SET status = 'access_released'
+  WHERE id = v_req.estate_id;
+
+  UPDATE public.legacy_messages
+  SET status = 'released'
+  WHERE estate_id = v_req.estate_id
+    AND beneficiary_id = v_req.beneficiary_id
+    AND status = 'sealed'
+    AND (release_condition='upon_emergency_grant' OR v_req.reason IN ('deceased','incapacitated'));
+
+  RETURN jsonb_build_object(
+    'request_id', p_request_id,
+    'status', 'access_granted',
+    'granted_asset_count', v_granted_count
+  );
+END;
+$$;
+
+CREATE FUNCTION public.cancel_access_request(p_request_id uuid,p_owner_id uuid,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_req public.access_requests%ROWTYPE;
+BEGIN
+  SELECT * INTO v_req FROM public.access_requests WHERE id=p_request_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Access request not found'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.estates WHERE id=v_req.estate_id AND owner_id=p_owner_id)
+    THEN RAISE EXCEPTION 'Forbidden: estate owner permissions required'; END IF;
+  IF v_req.status IN ('cancelled','rejected','access_granted','expired','revoked')
+    THEN RAISE EXCEPTION 'Cannot cancel request in current state'; END IF;
+  UPDATE public.access_requests SET status='cancelled', cancelled_by_owner_at=now(),
+    cancellation_reason=p_reason WHERE id=p_request_id RETURNING * INTO v_req;
+  UPDATE public.access_grants SET status='revoked', revoked_at=now(), revoked_by=p_owner_id
+    WHERE access_request_id=p_request_id AND status='active';
+  RETURN to_jsonb(v_req);
+END $$;
+
+REVOKE EXECUTE ON FUNCTION public.cancel_access_request(uuid,uuid,text),
+  public.cast_verification_vote(uuid,uuid,text,text), public.finalize_waiting_period_release(uuid,integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cancel_access_request(uuid,uuid,text),
+  public.cast_verification_vote(uuid,uuid,text,text), public.finalize_waiting_period_release(uuid,integer)
+  TO service_role;
 COMMIT;

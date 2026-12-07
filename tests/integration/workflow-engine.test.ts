@@ -309,10 +309,37 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       })
     ).rejects.toThrow(/cancelled/);
 
+    const third = (await registerUser({ fullName: "Third Verifier", email: "third@test.local", password: "Password1234" })).profile;
+    third.email_verified = true;
+    await repo.updateProfile(third.id, { email_verified: true });
+    const appointment = await repo.createVerifier({
+      estate_id: estate.id, owner_id: owner.id, full_name: third.full_name,
+      user_id: third.id, email: third.email, relationship: "friend", status: "accepted",
+    });
+    const request = () => submitEmergencyAccessRequest(ben1User, {
+      estateId: estate.id, reason: "medical_emergency", explanation: "Hospital care needed.",
+      assetIds: [insuranceAsset.id],
+    });
+    const vote = (requestId: string, verifierUser: typeof third, decision: "approve" | "reject") =>
+      submitVerifierDecision({ requestId, verifierUser, decision, comment: "Independent review." });
+    const rejected = await request();
+    expect((await vote(rejected.id, ver1User, "reject")).request.status).toBe("under_review");
+    expect((await vote(rejected.id, ver2User, "reject")).request.status).toBe("rejected");
+    const stale = await request();
+    await vote(stale.id, third, "approve");
+    await repo.updateVerifier(appointment.id, { status: "revoked", revoked_at: new Date().toISOString() });
+    expect((await vote(stale.id, ver1User, "approve")).approveCount).toBe(1);
+    await ownerCancelAccessRequest({ owner, requestId: stale.id, reason: "Review cancelled" });
+    await repo.updateVerifier(appointment.id, { status: "accepted", revoked_at: null });
+    const restrictedMessage = await createEncryptedLegacyMessage(owner, {
+      estateId: estate.id, beneficiaryId: ben1Inv.beneficiary.id, title: "Later",
+      body: "Restricted private message", releaseCondition: "upon_incapacity_or_death", status: "sealed",
+    });
+
     // 8. Legitimate emergency request + private evidence upload
     const validReq = await submitEmergencyAccessRequest(ben1User, {
       estateId: estate.id,
-      reason: "incapacitated",
+      reason: "medical_emergency",
       explanation: "Hospitalized and unable to manage family insurance claims.",
       assetIds: [insuranceAsset.id],
     });
@@ -367,6 +394,8 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       comment: "Medical status independently confirmed.",
     });
     expect(vote2.request.status).toBe("approved");
+    await expect(vote(validReq.id, third, "approve")).rejects.toThrow(/approved/);
+    expect((await repo.getAccessRequestById(validReq.id))?.waiting_period_ends_at).toBe(vote2.request.waiting_period_ends_at);
 
     await expect(
       releaseApprovedAccessRequest({
@@ -403,6 +432,8 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     // Sealed legacy message is now released to Spouse
     const releasedMsg = await decryptLegacyMessageForUser(ben1User, legacyMsg.id);
     expect(releasedMsg.plaintextBody).toBe("Private heartfelt guidance.");
+
+    expect((await repo.getLegacyMessageById(restrictedMessage.id))?.status).toBe("sealed");
 
     // 12. Revocation immediately stops future downloads
     const grants = await repo.listAccessGrantsByEstate(estate.id);
@@ -445,6 +476,21 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     });
     const revokedCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
     expect(revokedCard?.active).toBe(false);
+
+    const race = await request();
+    await vote(race.id, ver1User, "approve");
+    await vote(race.id, ver2User, "approve");
+    await repo.updateAccessRequest(race.id, { waiting_period_ends_at: new Date(0).toISOString() });
+    const results = await Promise.allSettled([
+      ownerCancelAccessRequest({ owner, requestId: race.id, reason: "Owner cancelled" }),
+      releaseApprovedAccessRequest({ actor: owner, requestId: race.id }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const final = await repo.getAccessRequestById(race.id);
+    const active = (await repo.listAccessGrantsByEstate(estate.id)).filter((g) =>
+      g.access_request_id === race.id && g.status === "active");
+    expect(["cancelled", "access_granted"]).toContain(final?.status);
+    expect(active.length).toBe(final?.status === "cancelled" ? 0 : 1);
 
     // 14. Readiness score & append-only audit log enforcement
     const readiness = calculateEstateReadiness({

@@ -28,6 +28,12 @@ export async function updateCheckinConfiguration(
   const repo = getDbRepo();
   const existing = await repo.getCheckinSettingsByEstate(estate.id);
 
+  const eligible = (await repo.listVerifiersByEstate(estate.id))
+    .filter((v) => v.status === "invited" || v.status === "accepted");
+  if (input.requiredVerifierApprovals > eligible.length) {
+    throw new Error("Invite enough trusted verifiers before choosing this approval count.");
+  }
+
   const intervalDays =
     input.intervalPreset === "custom"
       ? (input.customIntervalDays ?? 30)

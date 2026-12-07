@@ -662,6 +662,13 @@ export const supabaseRepo = {
       .order("voted_at", { ascending: false });
     return (data ?? []).map(mapVerificationVote);
   },
+  async cancelAccessRequestAtomic(id: string, owner: string, reason: string) {
+    const { data, error } = await admin().rpc("cancel_access_request", {
+      p_request_id: id, p_owner_id: owner, p_reason: reason,
+    });
+    if (error || !data) throw new Error("Cannot cancel request in its current state.");
+    return mapAccessRequest(data);
+  },
   async castVerificationVoteAtomic(input: {
     requestId: string;
     verifierUserId: string;

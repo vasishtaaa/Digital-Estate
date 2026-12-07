@@ -327,15 +327,7 @@ export async function ownerCancelAccessRequest(params: {
   if (!req) throw new Error("Access request not found.");
   await requireEstateOwner(req.estate_id, params.owner);
 
-  if (["cancelled", "rejected", "access_granted"].includes(req.status)) {
-    throw new Error(`Cannot cancel request in '${req.status}' state.`);
-  }
-
-  const updated = (await repo.updateAccessRequest(req.id, {
-    status: "cancelled",
-    cancelled_by_owner_at: new Date().toISOString(),
-    cancellation_reason: params.reason,
-  }))!;
+  const updated = await repo.cancelAccessRequestAtomic(req.id, params.owner.id, params.reason);
 
   await dispatchNotification({
     userId: req.requester_user_id,

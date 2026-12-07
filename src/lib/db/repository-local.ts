@@ -1050,6 +1050,20 @@ export const localRepo = {
       [verifierUserId]
     ).map(mapVerificationVote);
   },
+  async cancelAccessRequestAtomic(id: string, owner: string, reason: string) {
+    return runInTransaction((db) => {
+      const now = nowIso();
+      const row = queryOne(`UPDATE access_requests SET status='cancelled', cancelled_by_owner_at=?,
+        cancellation_reason=?, updated_at=? WHERE id=?
+        AND status NOT IN ('cancelled','rejected','access_granted','expired','revoked')
+        AND estate_id IN (SELECT id FROM estates WHERE owner_id=?) RETURNING *`,
+        [now, reason, now, id, owner]);
+      if (!row) throw new Error("Cannot cancel request in its current state.");
+      db.prepare(`UPDATE access_grants SET status='revoked', revoked_at=?, revoked_by=?, updated_at=?
+        WHERE access_request_id=? AND status='active'`).run(now, owner, now, id);
+      return mapAccessRequest(row);
+    });
+  },
   async castVerificationVoteAtomic(input: {
     requestId: string;
     verifierUserId: string;
@@ -1069,7 +1083,7 @@ export const localRepo = {
       }
       const req = mapAccessRequest(reqRow);
       if (
-        ["cancelled", "rejected", "expired", "revoked", "access_granted"].includes(
+        ["approved", "cancelled", "rejected", "expired", "revoked", "access_granted"].includes(
           req.status
         )
       ) {
@@ -1117,9 +1131,11 @@ export const localRepo = {
       const countsRow = db
         .prepare(
           `SELECT
-            SUM(CASE WHEN decision = 'approve' THEN 1 ELSE 0 END) AS approvals,
-            SUM(CASE WHEN decision = 'reject' THEN 1 ELSE 0 END) AS rejections
-           FROM verification_votes WHERE access_request_id = ?`
+            COUNT(DISTINCT CASE WHEN decision = 'approve' THEN tv.user_id END) AS approvals,
+            COUNT(DISTINCT CASE WHEN decision = 'reject' THEN tv.user_id END) AS rejections
+           FROM verification_votes v JOIN trusted_verifiers tv ON tv.id=v.verifier_id
+             AND tv.estate_id=v.estate_id AND tv.user_id=v.verifier_user_id AND tv.status='accepted'
+           WHERE v.access_request_id = ?`
         )
         .get(input.requestId) as Row;
       const approveCount = Number(countsRow.approvals ?? 0);
@@ -1129,9 +1145,9 @@ export const localRepo = {
       let approvedAt: string | null = req.approved_at;
       let waitingEndsAt: string | null = req.waiting_period_ends_at;
 
-      if (input.decision === "reject") {
-        newStatus = "rejected";
-      } else if (input.decision === "request_more_evidence") {
+      const active = Number(queryOne(`SELECT COUNT(DISTINCT user_id) AS n FROM trusted_verifiers
+        WHERE estate_id=? AND status='accepted' AND user_id<>?`, [req.estate_id, req.requester_user_id])?.n);
+      if (input.decision === "request_more_evidence") {
         newStatus = "additional_evidence_required";
       } else if (approveCount >= req.required_approvals_snapshot) {
         newStatus = "approved";
@@ -1139,6 +1155,8 @@ export const localRepo = {
         waitingEndsAt = new Date(
           Date.now() + req.waiting_period_hours_snapshot * 3600 * 1000
         ).toISOString();
+      } else if (active - rejectCount < req.required_approvals_snapshot) {
+        newStatus = "rejected";
       }
 
       db.prepare(
@@ -1172,15 +1190,20 @@ export const localRepo = {
         throw new Error("Request was cancelled by the estate owner.");
       }
       if (
-        req.waiting_period_ends_at &&
+        !req.waiting_period_ends_at || !Number.isFinite(Date.parse(req.waiting_period_ends_at)) ||
         new Date(req.waiting_period_ends_at).getTime() > Date.now()
       ) {
         throw new Error("Waiting period has not expired yet.");
       }
 
+      const approvals = queryOne(`SELECT COUNT(DISTINCT tv.user_id) AS n FROM verification_votes v
+        JOIN trusted_verifiers tv ON tv.id=v.verifier_id AND tv.user_id=v.verifier_user_id
+        WHERE v.access_request_id=? AND tv.estate_id=? AND tv.status='accepted' AND v.decision='approve'
+          AND tv.user_id<>?`, [req.id, req.estate_id, req.requester_user_id]);
+      if (Number(approvals?.n ?? 0) < req.required_approvals_snapshot) throw new Error("Active quorum required.");
       const benRow = db
-        .prepare("SELECT * FROM beneficiaries WHERE id = ? AND status = 'accepted'")
-        .get(req.beneficiary_id) as Row | undefined;
+        .prepare("SELECT * FROM beneficiaries WHERE id = ? AND estate_id=? AND user_id=? AND status = 'accepted'")
+        .get(req.beneficiary_id, req.estate_id, req.requester_user_id) as Row | undefined;
       if (!benRow) {
         throw new Error("Beneficiary is no longer accepted or active.");
       }
@@ -1206,7 +1229,7 @@ export const localRepo = {
       let grantedCount = 0;
 
       for (const p of permRows) {
-        db.prepare(
+        const inserted = db.prepare(
           `INSERT OR IGNORE INTO access_grants (
             id, access_request_id, estate_id, beneficiary_id, asset_id,
             permission_level, status, granted_at, expires_at, created_at, updated_at
@@ -1223,8 +1246,9 @@ export const localRepo = {
           now,
           now
         );
-        grantedCount += 1;
+        grantedCount += Number(inserted.changes);
       }
+      if (!grantedCount) throw new Error("No new grants created.");
 
       db.prepare(
         `UPDATE access_requests SET status = 'access_granted', access_granted_at = ?, updated_at = ? WHERE id = ?`
@@ -1235,8 +1259,9 @@ export const localRepo = {
       );
       db.prepare(
         `UPDATE legacy_messages SET status = 'released', updated_at = ?
-         WHERE estate_id = ? AND beneficiary_id = ? AND status = 'sealed'`
-      ).run(now, req.estate_id, req.beneficiary_id);
+         WHERE estate_id = ? AND beneficiary_id = ? AND status = 'sealed'
+           AND (release_condition='upon_emergency_grant' OR ? IN ('deceased','incapacitated'))`
+      ).run(now, req.estate_id, req.beneficiary_id, req.reason);
 
       const updated = mapAccessRequest(
         db.prepare("SELECT * FROM access_requests WHERE id = ?").get(req.id) as Row
