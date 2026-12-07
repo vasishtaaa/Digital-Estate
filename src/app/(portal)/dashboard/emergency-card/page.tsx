@@ -20,6 +20,11 @@ export default function EmergencyCardPage() {
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [savedActive, setSavedActive] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const [preferredName, setPreferredName] = useState("");
   const [contactName, setContactName] = useState("");
@@ -31,11 +36,16 @@ export default function EmergencyCardPage() {
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(false);
+    setSaveError(false);
     fetch("/api/emergency-card")
       .then(async (res) => {
         if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
+          if (cancelled) return;
+          setSavedActive(data.card ? Boolean(data.card.is_active && !data.card.revoked_at) : null);
           setEstateId(data.estate.id);
           setQrDataUrl(data.qrDataUrl);
           setPublicUrl(data.publicUrl);
@@ -48,18 +58,27 @@ export default function EmergencyCardPage() {
             setInstructions(data.card.general_instructions);
             setIsActive(data.card.is_active);
           }
+        } else {
+          setLoadError(true);
         }
         setLoading(false);
       })
       .catch(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoadError(true);
+          setLoading(false);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   const save = async (rotateToken = false) => {
+    if (saving || !estateId || loadError) return;
+    setSaving(true);
+    setSaveError(false);
+    try {
     const res = await fetch("/api/emergency-card", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -77,9 +96,12 @@ export default function EmergencyCardPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Save failed", description: data.error });
+      setSaveError(true);
+      toast({ kind: "error", title: "Save failed", description: "Could not confirm the card was saved. Refresh to check its live status before sharing." });
       return;
     }
+    if (!data.card) throw new Error("Missing saved card");
+    setSavedActive(Boolean(data.card.is_active && !data.card.revoked_at));
     setQrDataUrl(data.qrDataUrl);
     setPublicUrl(data.publicUrl);
     toast({
@@ -88,9 +110,25 @@ export default function EmergencyCardPage() {
         ? "QR token rotated (previous QR invalidated)"
         : "Emergency Information Card updated",
     });
+    } catch {
+      setSaveError(true);
+      toast({ kind: "error", title: "Save not confirmed", description: "Check your connection and refresh before sharing the QR." });
+    } finally {
+      setSaving(false);
+    }
   };
 
+  const canShare = savedActive === true && !!qrDataUrl && !!publicUrl && !saveError && !saving;
+  const statusLabel = saving ? "Saving…" : saveError ? "Save not confirmed" : savedActive === null ? "Not generated" : savedActive === false ? "Revoked" : canShare ? "Active & Scannable" : "QR unavailable";
+
   if (loading) return <Skeleton className="h-96 w-full" />;
+  if (loadError) return (
+    <Card className="space-y-3" role="alert">
+      <h1 className="text-lg font-semibold">Unable to load emergency card</h1>
+      <p className="text-sm text-[var(--text-secondary)]">Your saved card could not be checked. Retry before sharing a QR.</p>
+      <Button onClick={() => setLoadAttempt((n) => n + 1)}>Try again</Button>
+    </Card>
+  );
 
   return (
     <div className="space-y-6">
@@ -113,6 +151,7 @@ export default function EmergencyCardPage() {
             }}
             className="space-y-4"
           >
+            <fieldset disabled={saving} className="space-y-4 min-w-0">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <FieldLabel htmlFor="prefName">Preferred Name</FieldLabel>
@@ -187,16 +226,17 @@ export default function EmergencyCardPage() {
                 className="accent-emerald-500"
               />
               <label htmlFor="cardActive" className="text-sm">
-                Card QR link is active (uncheck to revoke public display)
+                Enable public QR access (uncheck and save to revoke)
               </label>
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2">
-              <Button type="submit">Save &amp; Generate QR</Button>
+              <Button type="submit" disabled={saving || !estateId}>{saving ? "Saving…" : "Save & Generate QR"}</Button>
               {publicUrl && (
                 <Button
                   type="button"
                   variant="secondary"
+                  disabled={saving || !estateId}
                   onClick={() => save(true)}
                 >
                   <RefreshCw className="w-4 h-4" />
@@ -204,6 +244,7 @@ export default function EmergencyCardPage() {
                 </Button>
               )}
             </div>
+            </fieldset>
           </form>
         </Card>
 
@@ -213,12 +254,18 @@ export default function EmergencyCardPage() {
               <QrCode className="w-4 h-4 text-emerald-500" />
               <h2 className="text-base font-semibold">Live QR Pass</h2>
             </div>
-            <Badge tone={isActive ? "emerald" : "rose"}>
-              {isActive ? "Active & Scannable" : "Revoked"}
-            </Badge>
+            <div role="status">
+              <Badge tone={canShare ? "emerald" : "rose"}>{statusLabel}</Badge>
+            </div>
+            {saveError && (
+              <Button variant="secondary" onClick={() => setLoadAttempt((n) => n + 1)}>Refresh saved status</Button>
+            )}
+            {!saveError && savedActive !== null && isActive !== savedActive && (
+              <p className="text-xs text-[var(--text-secondary)]">Visibility changes take effect after saving.</p>
+            )}
           </div>
 
-          {qrDataUrl ? (
+          {canShare && qrDataUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrDataUrl}
@@ -227,14 +274,15 @@ export default function EmergencyCardPage() {
             />
           ) : (
             <div className="w-52 h-52 rounded-xl border border-dashed border-[var(--border)] flex items-center justify-center text-xs text-[var(--text-secondary)] px-4">
-              Save the form to generate a revocable QR code.
+              {saving ? "Saving your card…" : saveError ? "Refresh to verify the saved QR before sharing." : savedActive === false ? "Public access is revoked. Enable and save to reactivate." : "Save the form to generate a revocable QR code."}
             </div>
           )}
 
-          {publicUrl && (
+          {canShare && publicUrl && (
             <Link
-              href={publicUrl.replace(/^https?:\/\/[^/]+/, "")}
+              href={publicUrl}
               target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline"
             >
               Open Public Card View <ExternalLink className="w-3.5 h-3.5" />
