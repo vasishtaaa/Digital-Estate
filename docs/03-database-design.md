@@ -61,3 +61,16 @@ erDiagram
   ESTATES ||--|| EMERGENCY_CARDS : "publishes"
   PROFILES ||--o{ MISUSE_REPORTS : "files"
 ```
+
+## Required Supabase migrations
+
+Apply in order from `supabase/migrations/`. Never skip the service-role restrictions in 004.
+
+1. `001_schema.sql`
+2. `002_storage_and_rls.sql`
+3. `003_verification_engine.sql`
+4. `004_secure_workflow.sql`
+5. `005_scoped_demo.sql`
+6. `006_security_hardening.sql`
+
+Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.

@@ -78,3 +78,16 @@ DigitalEstate demonstrates a complete, database-backed, security-focused archite
 6. Supabase Documentation, *Row Level Security, Auth SSR, and Storage Access Control*, https://supabase.com/docs
 7. PostgreSQL Global Development Group, *PostgreSQL Documentation: Row Security Policies and Explicit Locking*, https://www.postgresql.org/docs/
 8. Vercel / Next.js Documentation, *App Router, Route Handlers, and Proxy Middleware*, https://nextjs.org/docs
+
+## Required Supabase migrations
+
+Apply in order from `supabase/migrations/`. Never skip the service-role restrictions in 004.
+
+1. `001_schema.sql`
+2. `002_storage_and_rls.sql`
+3. `003_verification_engine.sql`
+4. `004_secure_workflow.sql`
+5. `005_scoped_demo.sql`
+6. `006_security_hardening.sql`
+
+Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.

@@ -3,7 +3,7 @@
 > Status: **Complete & Verified**
 
 ## Active Runtime Architecture
-- **Production / Cloud Target:** Supabase (`supabase/migrations/001_schema.sql`, `002_storage_and_rls.sql`, `003_verification_engine.sql`) + Next.js App Router + Vercel.
+- **Production / Cloud Target:** Supabase (all required migrations below) + Next.js App Router + Vercel.
 - **Zero-Config Evaluation Mode:** Automatically uses Node.js `node:sqlite` (`.digitalestate/digitalestate.db`), `scrypt` salted authentication, HMAC-SHA256 signed HTTP-only cookies, and AES-256-GCM encrypted private disk storage (`.digitalestate/storage/`) when Supabase environment variables are unset.
 
 ## Completed Phases
@@ -33,3 +33,16 @@ Verify your email before viewing or accepting invitations, requesting access, up
 
 ### Authenticator security
 Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply migration 006 before using this version with Supabase.
+
+## Required Supabase migrations
+
+Apply in order from `supabase/migrations/`. Never skip the service-role restrictions in 004.
+
+1. `001_schema.sql`
+2. `002_storage_and_rls.sql`
+3. `003_verification_engine.sql`
+4. `004_secure_workflow.sql`
+5. `005_scoped_demo.sql`
+6. `006_security_hardening.sql`
+
+Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.

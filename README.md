@@ -94,11 +94,16 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 ## Connecting Supabase Cloud (Production)
 
 1. Create a Supabase project at [https://supabase.com](https://supabase.com).
-2. Run all four SQL migrations in order inside the Supabase SQL Editor:
+2. Run all six required migrations in order inside the Supabase SQL Editor:
    1. `supabase/migrations/001_schema.sql` — 20 relational tables, constraints, and triggers
    2. `supabase/migrations/002_storage_and_rls.sql` — Private storage buckets (`vault-files`, `evidence-files`, `legacy-attachments`) and Row-Level Security policies
    3. `supabase/migrations/003_verification_engine.sql` — Transactional verification and waiting-period release RPC functions
    4. `supabase/migrations/004_secure_workflow.sql` — Restricts workflow RPCs to `service_role` and locks down direct table writes
+   5. `supabase/migrations/005_scoped_demo.sql` — Scoped hosted demo
+   6. `supabase/migrations/006_security_hardening.sql` — Server-only writes and workflow safeguards
+
+   On staging, follow `supabase/tests/rls-hardening.md` to check historical data and validate constraints. Run `supabase/verify_hardening.sql` and require every row to pass before deploying. Never skip 004, which restricts voting and release to the service role.
+
 3. Populate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAULT_ENCRYPTION_KEY`, and `AUTH_SESSION_SECRET` in `.env.local` (or Vercel Environment Variables).
 4. Ensure `ENABLE_DEMO_MODE=false` in production environments.
 
@@ -121,7 +126,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 │   │   └── validation/    # Zod request/input schemas
 │   ├── scripts/           # Local evaluation demo seed script
 │   └── types/             # TypeScript database and domain types
-├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–004)
+├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–006)
 └── tests/                 # Vitest unit/integration tests and Playwright E2E test suite
 ```
 
