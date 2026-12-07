@@ -1,4 +1,4 @@
-import { isSupabaseConfigured } from "@/lib/config";
+import { isSupabaseConfigured } from "../config";
 
 export function readSecret(name: "AUTH_SESSION_SECRET" | "VAULT_ENCRYPTION_KEY" | "CRON_SECRET") {
   const value = process.env[name]?.trim();

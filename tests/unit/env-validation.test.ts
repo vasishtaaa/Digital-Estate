@@ -41,3 +41,11 @@ it("keeps demo switching off outside development and test", async () => {
   const { isDemoModeEnabled } = await import("@/lib/config");
   expect(isDemoModeEnabled()).toBe(false);
 });
+
+it("rejects placeholders at Next production server startup but permits building", async () => {
+  const { default: configure } = await import("../../next.config");
+  const { PHASE_PRODUCTION_SERVER, PHASE_PRODUCTION_BUILD } = await import("next/constants");
+  vi.stubEnv("VAULT_ENCRYPTION_KEY", "replace-with-64-hex-characters-generated-via-crypto-randomBytes-32");
+  expect(() => configure(PHASE_PRODUCTION_SERVER)).toThrow(/VAULT_ENCRYPTION_KEY/);
+  expect(() => configure(PHASE_PRODUCTION_BUILD)).not.toThrow();
+});

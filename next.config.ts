@@ -1,3 +1,5 @@
+import { PHASE_PRODUCTION_SERVER } from "next/constants";
+import { assertSecurityConfig } from "./src/lib/security/env-validation";
 import type { NextConfig } from "next";
 
 function connectionPolicy() {
@@ -47,4 +49,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function configure(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_SERVER) assertSecurityConfig();
+  return nextConfig;
+}
