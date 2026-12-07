@@ -415,6 +415,12 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       requestId: validReq.id,
     });
 
+    const auditFailure = vi.spyOn(repo, "appendAuditLog").mockRejectedValueOnce(new Error("private database details"));
+    await expect(decryptAuthorizedAssetFile({
+      fileId: insFile.id, user: ben1User, mode: "download",
+    })).rejects.toThrow(/audit unavailable/i);
+    auditFailure.mockRestore();
+
     const decryptedBySpouse = await decryptAuthorizedAssetFile({
       fileId: insFile.id,
       user: ben1User,

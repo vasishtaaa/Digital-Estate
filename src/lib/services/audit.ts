@@ -1,26 +1,20 @@
 import { getDbRepo } from "@/lib/db/repository";
 
-const SENSITIVE_KEYS = new Set([
-  "password",
-  "newPassword",
-  "token",
-  "secret",
-  "mfaSecret",
-  "encryptionKey",
-  "decryptedBody",
-  "body",
-]);
+const sensitive = /pass|token|secret|key|authorization|cookie|otp|code|body/i;
 
-function sanitizeMetadata(input: Record<string, unknown>): Record<string, unknown> {
-  const clean: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(input)) {
-    if (SENSITIVE_KEYS.has(key)) continue;
-    clean[key] = value;
-  }
-  return clean;
+function redact(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redact);
+  if (value && typeof value === "object") return sanitizeMetadata(value as Record<string, unknown>);
+  return value;
 }
 
-export async function recordAuditEvent(params: {
+function sanitizeMetadata(input: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(input)
+    .filter(([name]) => !sensitive.test(name))
+    .map(([name, value]) => [name, redact(value)]));
+}
+
+interface AuditEvent {
   estateId?: string | null;
   actorId?: string | null;
   actorEmail?: string;
@@ -31,7 +25,9 @@ export async function recordAuditEvent(params: {
   status: "success" | "denied" | "error";
   metadata?: Record<string, unknown>;
   ipAddress?: string | null;
-}): Promise<void> {
+}
+
+export async function recordAuditEventStrict(params: AuditEvent): Promise<void> {
   try {
     await getDbRepo().appendAuditLog({
       estate_id: params.estateId ?? null,
@@ -45,7 +41,15 @@ export async function recordAuditEvent(params: {
       metadata_json: sanitizeMetadata(params.metadata ?? {}),
       ip_address: params.ipAddress ?? null,
     });
-  } catch (err) {
-    console.error("[audit] Failed to persist audit entry:", err);
+  } catch {
+    throw new Error("Audit unavailable. Try again later.");
+  }
+}
+
+export async function recordAuditEvent(params: AuditEvent): Promise<void> {
+  try {
+    await recordAuditEventStrict(params);
+  } catch {
+    console.error("Audit write failed", { action: params.action, resourceType: params.resourceType, status: params.status });
   }
 }

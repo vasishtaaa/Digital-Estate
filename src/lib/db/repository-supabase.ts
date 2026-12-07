@@ -848,7 +848,8 @@ export const supabaseRepo = {
   async appendAuditLog(
     input: Omit<AuditLogEntry, "id" | "created_at">
   ): Promise<void> {
-    await admin().from("audit_logs").insert(input);
+    const { error } = await admin().from("audit_logs").insert(input);
+    if (error) throw error;
   },
 
   async listLegacyMessagesByEstate(estateId: string): Promise<LegacyMessage[]> {

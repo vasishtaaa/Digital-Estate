@@ -9,7 +9,7 @@ import {
   putEncryptedBlob,
 } from "@/lib/storage/private-storage";
 import { hasDisallowedCredentialWarning } from "@/lib/validation/schemas";
-import { recordAuditEvent } from "./audit";
+import { recordAuditEvent, recordAuditEventStrict } from "./audit";
 import { authorizeAssetFileAccess, requireEstateOwner } from "./access-control";
 import type { Asset, AssetFile, Profile } from "@/types/database";
 
@@ -171,7 +171,7 @@ export async function decryptAuthorizedAssetFile(params: {
   const file = await repo.getAssetFileById(params.fileId);
 
   if (!authz.allowed || !file || !authz.asset) {
-    await recordAuditEvent({
+    await recordAuditEventStrict({
       estateId: file?.estate_id ?? null,
       actorId: params.user.id,
       actorEmail: params.user.email,
@@ -199,7 +199,7 @@ export async function decryptAuthorizedAssetFile(params: {
     `vault:${file.estate_id}:${file.asset_id}`
   );
 
-  await recordAuditEvent({
+  await recordAuditEventStrict({
     estateId: file.estate_id,
     actorId: params.user.id,
     actorEmail: params.user.email,

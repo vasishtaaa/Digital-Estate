@@ -395,4 +395,6 @@ RETURNS SETOF public.notifications LANGUAGE sql SECURITY INVOKER SET search_path
 $$;
 REVOKE ALL ON FUNCTION public.claim_failed_notifications FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_failed_notifications TO service_role;
+CREATE TRIGGER trg_audit_logs_immutable_truncate BEFORE TRUNCATE ON public.audit_logs
+  FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_audit_log_mutation();
 COMMIT;

@@ -4,7 +4,7 @@ import { getDbRepo } from "@/lib/db/repository";
 import { decryptBuffer, encryptBuffer } from "@/lib/security/crypto";
 import { validateUploadedFile } from "@/lib/security/file-validation";
 import { getEncryptedBlob, putEncryptedBlob } from "@/lib/storage/private-storage";
-import { recordAuditEvent } from "./audit";
+import { recordAuditEvent, recordAuditEventStrict } from "./audit";
 import { safeDispatch } from "./notifications";
 import {
   getAcceptedBeneficiaryForEstate,
@@ -216,7 +216,7 @@ export async function decryptAuthorizedEvidence(params: {
   );
 
   if (!isOwner && !isUploader && !isVerifier) {
-    await recordAuditEvent({
+    await recordAuditEventStrict({
       estateId: ev.estate_id,
       actorId: params.user.id,
       actorEmail: params.user.email,
@@ -237,7 +237,7 @@ export async function decryptAuthorizedEvidence(params: {
     `evidence:${ev.estate_id}:${ev.access_request_id}`
   );
 
-  await recordAuditEvent({
+  await recordAuditEventStrict({
     estateId: ev.estate_id,
     actorId: params.user.id,
     actorEmail: params.user.email,
@@ -259,6 +259,10 @@ export async function submitVerifierDecision(params: {
 }): Promise<{ request: AccessRequest; approveCount: number; rejectCount: number }> {
   requireVerifiedEmail(params.verifierUser);
   const repo = getDbRepo();
+  await recordAuditEventStrict({
+    actorId: params.verifierUser.id, actorEmail: params.verifierUser.email, actorRole: params.verifierUser.platform_role,
+    action: "access_request.vote_attempt", resourceType: "access_request", resourceId: params.requestId, status: "success",
+  });
   const res = await repo.castVerificationVoteAtomic({
     requestId: params.requestId,
     verifierUserId: params.verifierUser.id,
@@ -298,7 +302,7 @@ export async function submitVerifierDecision(params: {
     });
   }
 
-  await recordAuditEvent({
+  await recordAuditEventStrict({
     estateId: res.request.estate_id,
     actorId: params.verifierUser.id,
     actorEmail: params.verifierUser.email,
@@ -371,6 +375,10 @@ export async function releaseApprovedAccessRequest(params: {
     throw new Error("Forbidden: Unauthorized to finalize access release.");
   }
 
+  await recordAuditEventStrict({
+    actorId: params.actor.id, actorEmail: params.actor.email, actorRole: params.actor.platform_role,
+    action: "access_request.release_attempt", resourceType: "access_request", resourceId: req.id, status: "success",
+  });
   const result = await repo.finalizeWaitingPeriodReleaseAtomic({
     requestId: req.id,
     grantDurationDays: 30,
@@ -389,7 +397,7 @@ export async function releaseApprovedAccessRequest(params: {
     });
   }
 
-  await recordAuditEvent({
+  await recordAuditEventStrict({
     estateId: req.estate_id,
     actorId: params.actor.id,
     actorEmail: params.actor.email,

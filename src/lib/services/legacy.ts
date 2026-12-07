@@ -13,7 +13,7 @@ import {
   getEncryptedBlob,
   putEncryptedBlob,
 } from "@/lib/storage/private-storage";
-import { recordAuditEvent } from "./audit";
+import { recordAuditEvent, recordAuditEventStrict } from "./audit";
 import { getAcceptedBeneficiaryForEstate, requireEstateOwner } from "./access-control";
 import type { LegacyMessage, Profile } from "@/types/database";
 
@@ -147,6 +147,11 @@ export async function decryptLegacyMessageForUser(
     `legacy:${msg.estate_id}`
   );
 
+  await recordAuditEventStrict({
+    estateId: msg.estate_id, actorId: user.id, actorEmail: user.email,
+    actorRole: msg.owner_id === user.id ? "owner" : "beneficiary",
+    action: "legacy_message.read", resourceType: "legacy_message", resourceId: messageId, status: "success",
+  });
   return { message: msg, plaintextBody };
 }
 
@@ -172,6 +177,11 @@ export async function downloadLegacyAttachment(
     message.attachment_auth_tag,
     `legacy-file:${message.estate_id}`
   );
+  await recordAuditEventStrict({
+    estateId: message.estate_id, actorId: user.id, actorEmail: user.email,
+    actorRole: message.owner_id === user.id ? "owner" : "beneficiary",
+    action: "legacy_message.attachment", resourceType: "legacy_message", resourceId: messageId, status: "success",
+  });
   return {
     filename: message.attachment_filename || "attachment.bin",
     mimeType: message.attachment_mime_type || "application/octet-stream",
