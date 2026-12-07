@@ -24,3 +24,6 @@
 ## Known Constraints & Operational Notes
 - Demonstration Mode (`/demo`, `/api/demo`) is explicitly blocked whenever `NODE_ENV === "production"` (`ENABLE_DEMO_MODE` evaluated strictly in non-production).
 - Email delivery uses a clearly labeled Development Notification Simulator unless `EMAIL_PROVIDER` (`resend` / `smtp`) credentials are configured.
+
+### Automated safety checks
+Hourly sweeps remind owners three days and one day before a deadline and daily during grace, capped at 32 reminders per cycle. An overdue check-in starts grace. Expiry alerts accepted verifiers without releasing documents. Production requires CRON_SECRET. See README for setup.

@@ -230,6 +230,7 @@ export interface CheckinSettings {
   last_checkin_at: string | null;
   grace_expires_at: string | null;
   reminder_sent_count: number;
+  last_reminder_at?: string | null;
   status: CheckinStatus;
   created_at: string;
   updated_at: string;

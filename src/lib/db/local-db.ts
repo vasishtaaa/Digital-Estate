@@ -31,6 +31,9 @@ export function getLocalDb(): DatabaseSync {
 
   const db = new DatabaseSync(targetPath);
   db.exec(SQLITE_DDL);
+  if (!db.prepare("PRAGMA table_info(checkin_settings)").all().some((c) => c.name === "last_reminder_at")) {
+    db.exec("ALTER TABLE checkin_settings ADD COLUMN last_reminder_at TEXT");
+  }
 
   globalForSqlite.__digitalEstateSqlite = db;
   globalForSqlite.__digitalEstateDbPath = targetPath;

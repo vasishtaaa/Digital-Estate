@@ -190,6 +190,7 @@ export function mapCheckinSettings(row: Row): CheckinSettings {
     next_checkin_due_at: toStr(row.next_checkin_due_at),
     last_checkin_at: toNullableStr(row.last_checkin_at),
     grace_expires_at: toNullableStr(row.grace_expires_at),
+    last_reminder_at: toNullableStr(row.last_reminder_at),
     reminder_sent_count: toNum(row.reminder_sent_count, 0),
     status: row.status as CheckinSettings["status"],
     created_at: toStr(row.created_at),

@@ -189,6 +189,7 @@ CREATE TABLE IF NOT EXISTS checkin_settings (
   next_checkin_due_at TEXT NOT NULL,
   last_checkin_at TEXT,
   grace_expires_at TEXT,
+  last_reminder_at TEXT,
   reminder_sent_count INTEGER NOT NULL DEFAULT 0 CHECK (reminder_sent_count >= 0),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'overdue', 'grace_expired', 'verification_triggered')),
   created_at TEXT NOT NULL,

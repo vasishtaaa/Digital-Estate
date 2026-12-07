@@ -150,3 +150,20 @@ npm run db:seed-demo # Seed local evaluation demonstration dataset
 - [04 — Modules & Implementation Details](docs/04-modules-and-implementation.md)
 - [05 — Security, Testing, Limitations & References](docs/05-security-testing-and-conclusions.md)
 - [Project Status Summary](PROJECT_STATUS.md)
+
+## Hourly safety checks
+
+Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Set a unique CRON_SECRET generated with `openssl rand -hex 32` in the server environment before starting production. Vercel runs GET /api/cron/checkins hourly using this bearer secret. Verify that your hosting plan supports hourly schedules. Monitor non-2xx responses and reconcile missing notifications before retrying. A claimed transition will not resend a failed notification.
+
+Alternatively, enable pg_cron and pg_net, store the HTTPS endpoint as checkin_url and the same secret as checkin_secret in Supabase Vault, and use a single schedule instead of the Vercel cron.
+
+```sql
+select cron.schedule('estate-checkins', '0 * * * *', $job$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name='checkin_url'),
+    headers := jsonb_build_object('Authorization', 'Bearer ' ||
+      (select decrypted_secret from vault.decrypted_secrets where name='checkin_secret')),
+    body := '{}'::jsonb
+  );
+$job$);
+```

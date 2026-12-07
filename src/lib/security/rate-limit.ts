@@ -1,5 +1,6 @@
 interface BucketEntry {
   timestamps: number[];
+  expiresAt: number;
 }
 
 const store = new Map<string, BucketEntry>();
@@ -17,13 +18,14 @@ export function checkRateLimit(
 ): RateLimitResult {
   const now = Date.now();
   const windowStart = now - windowMs;
-  const entry = store.get(key) ?? { timestamps: [] };
+  const entry = store.get(key) ?? { timestamps: [], expiresAt: 0 };
   entry.timestamps = entry.timestamps.filter((t) => t > windowStart);
 
   if (entry.timestamps.length >= maxRequests) {
     const oldest = entry.timestamps[0] ?? now;
     const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
-    store.set(key, entry);
+    entry.expiresAt = now + windowMs;
+  store.set(key, entry);
     return {
       allowed: false,
       remaining: 0,
@@ -32,6 +34,7 @@ export function checkRateLimit(
   }
 
   entry.timestamps.push(now);
+  entry.expiresAt = now + windowMs;
   store.set(key, entry);
 
   if (store.size > 5000) {
@@ -56,5 +59,12 @@ export function resetRateLimitForTests(prefix?: string): void {
   }
   for (const k of store.keys()) {
     if (k.startsWith(prefix)) store.delete(k);
+  }
+}
+
+export function cleanupRateLimits() {
+  const now = Date.now();
+  for (const [key, entry] of store) {
+    if (entry.expiresAt <= now) store.delete(key);
   }
 }

@@ -808,6 +808,26 @@ export const localRepo = {
     const r = queryOne("SELECT * FROM checkin_settings WHERE estate_id = ?", [estateId]);
     return r ? mapCheckinSettings(r) : null;
   },
+  async listCheckinSettingsForSweep() {
+    return queryAll("SELECT * FROM checkin_settings WHERE status IN ('active','overdue')").map(mapCheckinSettings);
+  },
+  async claimCheckin(current: CheckinSettings, next: CheckinSettings) {
+    return runInTransaction((db) => {
+      const result = db.prepare(`UPDATE checkin_settings SET status=?, grace_expires_at=?,
+        reminder_sent_count=?, last_reminder_at=?, updated_at=?
+        WHERE id=? AND status=? AND next_checkin_due_at=? AND reminder_sent_count=? AND updated_at=?
+        AND EXISTS (SELECT 1 FROM estates WHERE id=checkin_settings.estate_id
+          AND owner_id=checkin_settings.owner_id AND status IN ('active','checkin_overdue'))`)
+        .run(next.status, next.grace_expires_at, next.reminder_sent_count, next.last_reminder_at ?? null,
+          nowIso(), current.id, current.status, current.next_checkin_due_at, current.reminder_sent_count, current.updated_at);
+      if (!result.changes) return false;
+      if (current.status !== next.status) {
+        db.prepare("UPDATE estates SET status=?, updated_at=? WHERE id=?")
+          .run(next.status === "overdue" ? "checkin_overdue" : "verification_required", nowIso(), current.estate_id);
+      }
+      return true;
+    });
+  },
   async upsertCheckinSettings(
     input: Omit<CheckinSettings, "id" | "created_at" | "updated_at">
   ): Promise<CheckinSettings> {
@@ -820,7 +840,7 @@ export const localRepo = {
             interval_days = ?, interval_preset = ?, grace_period_days = ?,
             required_verifier_approvals = ?, waiting_period_hours = ?,
             next_checkin_due_at = ?, last_checkin_at = ?, grace_expires_at = ?,
-            reminder_sent_count = ?, status = ?, updated_at = ?
+            reminder_sent_count = ?, last_reminder_at = ?, status = ?, updated_at = ?
           WHERE estate_id = ?`
         )
         .run(
@@ -833,6 +853,7 @@ export const localRepo = {
           input.last_checkin_at,
           input.grace_expires_at,
           input.reminder_sent_count,
+          input.last_reminder_at ?? null,
           input.status,
           now,
           input.estate_id
