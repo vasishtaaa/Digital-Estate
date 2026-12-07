@@ -34,11 +34,15 @@ export default function EmergencyCardPage() {
   const [instructions, setInstructions] = useState("");
   const [isActive, setIsActive] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
+  function reloadCard() {
     setLoading(true);
     setLoadError(false);
     setSaveError(false);
+    setLoadAttempt((n) => n + 1);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
     fetch("/api/emergency-card")
       .then(async (res) => {
         if (cancelled) return;
@@ -97,7 +101,7 @@ export default function EmergencyCardPage() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setSaveError(true);
-      toast({ kind: "error", title: "Save failed", description: "Could not confirm the card was saved. Refresh to check its live status before sharing." });
+      toast({ kind: "error", title: "Save failed", recovery: "Could not confirm the card was saved. Refresh to check its live status before sharing." });
       return;
     }
     if (!data.card) throw new Error("Missing saved card");
@@ -112,7 +116,7 @@ export default function EmergencyCardPage() {
     });
     } catch {
       setSaveError(true);
-      toast({ kind: "error", title: "Save not confirmed", description: "Check your connection and refresh before sharing the QR." });
+      toast({ kind: "error", title: "Save not confirmed", recovery: "Check your connection and refresh before sharing the QR." });
     } finally {
       setSaving(false);
     }
@@ -123,10 +127,10 @@ export default function EmergencyCardPage() {
 
   if (loading) return <Skeleton className="h-96 w-full" />;
   if (loadError) return (
-    <Card className="space-y-3" role="alert">
+    <Card className="space-y-3">
       <h1 className="text-lg font-semibold">Unable to load emergency card</h1>
-      <p className="text-sm text-[var(--text-secondary)]">Your saved card could not be checked. Retry before sharing a QR.</p>
-      <Button onClick={() => setLoadAttempt((n) => n + 1)}>Try again</Button>
+      <p role="alert" className="text-sm text-[var(--text-secondary)]">Your saved card could not be checked. Retry before sharing a QR.</p>
+      <Button onClick={reloadCard}>Try again</Button>
     </Card>
   );
 
@@ -258,7 +262,7 @@ export default function EmergencyCardPage() {
               <Badge tone={canShare ? "emerald" : "rose"}>{statusLabel}</Badge>
             </div>
             {saveError && (
-              <Button variant="secondary" onClick={() => setLoadAttempt((n) => n + 1)}>Refresh saved status</Button>
+              <Button variant="secondary" onClick={reloadCard}>Refresh saved status</Button>
             )}
             {!saveError && savedActive !== null && isActive !== savedActive && (
               <p className="text-xs text-[var(--text-secondary)]">Visibility changes take effect after saving.</p>

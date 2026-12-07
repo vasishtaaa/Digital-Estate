@@ -1,0 +1,39 @@
+.estate-toasts[data-sonner-toaster] {
+  --width: 380px !important;
+  font-family: inherit;
+}
+
+.estate-toasts [data-type="success"] { --accent: #51deb1; }
+.estate-toasts [data-type="error"] { --accent: #ff795f; }
+.estate-toasts [data-type="warning"] { --accent: #f9bd55; }
+.estate-toasts [data-type="info"] { --accent: #75bcff; }
+
+.estate-toasts [data-sonner-toast][data-styled="true"] {
+  --normal-bg: color-mix(in srgb, var(--accent) 6%, rgb(13 15 18 / 96%));
+  --normal-border: color-mix(in srgb, var(--accent) 34%, transparent);
+  --normal-text: #fafafa;
+  border-radius: 11px;
+  padding: 15px 44px 15px 18px;
+  gap: 11px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 6px 22px rgb(0 0 0 / 24%);
+  overflow-wrap: anywhere;
+}
+
+.estate-toasts [data-sonner-toast] [data-icon] { color: var(--accent); }
+.estate-toasts [data-sonner-toast] [data-title] { font-weight: 550; line-height: 1.45; }
+.estate-toasts [data-sonner-toast] [data-description] { color: #d1d5db; }
+
+.estate-toasts [data-sonner-toast][data-styled="true"] [data-close-button] {
+  inset: 9px 7px auto auto;
+  transform: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  color: #bfc1c7;
+  background: transparent;
+}
+
+.estate-toasts [data-sonner-toast] [data-close-button]:focus-visible {
+  outline: 2px solid var(--accent);
+}
