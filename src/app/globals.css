@@ -150,3 +150,13 @@
 }
 @keyframes estate-draw { from { stroke-dashoffset: 148; } to { stroke-dashoffset: 0; } }
 @keyframes estate-sweep { from { transform: translateX(-105%); } to { transform: translateX(255%); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-switching,
+  html.theme-switching body,
+  html.theme-switching #estate-content :where(*) {
+    transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+    transition-duration: 280ms;
+    transition-timing-function: ease-in-out;
+  }
+}

@@ -24,6 +24,16 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   resume();
   await expect(page.getByRole("heading", { name: "Welcome back, Mira" })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("navigation", { name: "Quick access" }).getByRole("link")).toHaveCount(4);
+  await page.getByRole("button", { name: "Close sidebar" }).click();
+  await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open sidebar" }).click();
+  await expect(page.getByRole("navigation", { name: "My estate" })).toBeVisible();
+  const theme = page.getByRole("button", { name: "Switch color mode" });
+  await theme.click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await expect(page.locator("aside")).toHaveCSS("transition-duration", "0.28s");
+  await theme.click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
   await page.getByText("Full setup checklist").click();
   for (const width of [1440, 768, 320]) {
     await page.setViewportSize({ width, height: 800 });

@@ -16,6 +16,7 @@ export default function LandingPage() {
             <p>Keep insurance policies, property records and personal instructions in one private vault. Choose who can open each file when the time comes.</p>
             <div className={s.actions}>
               <Link className={s.primary} href="/register">Create your vault <span aria-hidden="true">↗</span></Link>
+              <Link className={s.signIn} href="/login" aria-label="Sign in to your vault">Sign in</Link>
               <a className={s.secondary} href="#example">See how access works <span aria-hidden="true">↓</span></a>
             </div>
           </div>

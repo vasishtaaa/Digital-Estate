@@ -10,9 +10,11 @@
 .hero em { color: var(--accent-ink); }
 .hero p,.intro p { font-size: 1.05rem; line-height: 1.65; max-width: 32rem; color: var(--text-secondary); }
 .hero p { margin-top: 1.6rem; }
-.actions { display: flex; flex-wrap: wrap; gap: 1.35rem; align-items: center; margin-top: 2rem; }
-.primary,.secondary { display: inline-flex; align-items: center; gap: .65rem; min-height: 46px; font-weight: 600; font-size: .92rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin-top: 2rem; }
+.primary,.secondary,.signIn { display: inline-flex; align-items: center; gap: .65rem; min-height: 46px; font-weight: 600; font-size: .92rem; }
 .primary { padding: .85rem 1.2rem; background: var(--ink); color: var(--bg); border-radius: 4px; }
+.signIn { padding: .8rem 1.1rem; border: 1px solid var(--text-secondary); border-radius: 4px; }
+.signIn:hover { background: var(--surface-muted); }
 .secondary { text-decoration: underline; text-underline-offset: .35em; }
 .archive { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 1.1; background: #c8d2bd; border-radius: 3px; container-type: inline-size; }
 .folderBack,.folder,.sheet { position: absolute; box-shadow: 3px 10px 16px #182b202b; }

@@ -15,6 +15,8 @@ import {
   Menu,
   Moon,
   Network,
+  PanelLeftClose,
+  PanelLeftOpen,
   QrCode,
   Settings,
   ShieldAlert,
@@ -82,6 +84,7 @@ export function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -102,7 +105,7 @@ export function DashboardShell({
 
   const navContent = (
     <div className="flex flex-col h-full">
-      <div className="h-16 px-4 pr-12 lg:pr-4 flex items-center justify-between border-b border-[var(--border)] shrink-0">
+      <div className="h-16 px-4 pr-12 lg:pr-14 flex items-center justify-between border-b border-[var(--border)] shrink-0">
         <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
           <DigitalEstateLogo size={28} />
         </Link>
@@ -231,8 +234,27 @@ export function DashboardShell({
 
   return (
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text-primary)]">
-      <aside className="hidden lg:block w-66 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] sticky top-0 h-dvh">
-        {navContent}
+      <aside className={cn(
+        "hidden lg:block sticky top-0 h-dvh shrink-0 overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] motion-safe:transition-[width] motion-safe:duration-250",
+        collapsed ? "w-14" : "w-66"
+      )}>
+        <button
+          type="button"
+          aria-controls="dashboard-sidebar"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
+          title={collapsed ? "Open sidebar" : "Close sidebar"}
+          onClick={() => setCollapsed((value) => !value)}
+          className="absolute top-2.5 right-1.5 z-10 grid size-11 place-items-center rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-muted)]"
+        >
+          {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+        </button>
+        <div id="dashboard-sidebar" aria-hidden={collapsed} inert={collapsed} className={cn(
+          "h-full w-66 motion-safe:transition-opacity",
+          collapsed ? "opacity-0" : "opacity-100 motion-safe:delay-100"
+        )}>
+          {navContent}
+        </div>
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">

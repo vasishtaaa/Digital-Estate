@@ -20,3 +20,20 @@ for (const width of [320, 768, 1440]) {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("your family");
   });
 }
+
+test("sign in is always visible and the landing menu opens and closes", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: "Sign in" })).toBeVisible();
+  const toggle = header.getByRole("button", { name: "Toggle navigation menu" });
+  const panel = page.locator("#public-menu");
+  await toggle.click();
+  await expect(panel).toHaveCSS("transition-property", /grid-template-rows/);
+  await expect(panel).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCSS("opacity", "0");
+  await expect(toggle).toBeFocused();
+  await page.getByRole("link", { name: "Sign in to your vault" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
