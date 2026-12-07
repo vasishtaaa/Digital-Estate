@@ -71,26 +71,32 @@ export function hasDisallowedCredentialWarning(text: string): string | null {
   return null;
 }
 
-export const createAssetSchema = z.object({
-  estateId: z.string().min(1),
+const assetShape = {
   name: z.string().trim().min(2, "Asset name is required").max(140),
   category: assetCategoryEnum,
-  description: z.string().trim().max(4000).default(""),
-  institutionName: z.string().trim().max(160).default(""),
-  maskedReference: z.string().trim().max(80).default(""),
-  estimatedValue: z.number().nonnegative().max(1_000_000_000).nullable().optional(),
-  currency: z.string().trim().min(3).max(6).default("USD"),
-  accessConditions: z
-    .string()
-    .trim()
-    .min(4)
-    .max(1000)
-    .default("Release only after multi-person verification and waiting period completion"),
-  sensitivityLevel: sensitivityLevelEnum.default("high"),
-  isEssential: z.boolean().default(true),
-});
+  description: z.string().trim().max(4000),
+  institutionName: z.string().trim().max(160),
+  maskedReference: z.string().trim().max(80),
+  estimatedValue: z.number().nonnegative().max(1_000_000_000).nullable(),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/),
+  accessConditions: z.string().trim().min(4).max(1000),
+  sensitivityLevel: sensitivityLevelEnum,
+  isEssential: z.boolean(),
+};
 
-export const updateAssetSchema = createAssetSchema.partial().omit({ estateId: true });
+export const updateAssetSchema = z.object(assetShape).partial().strict();
+export const createAssetSchema = z.object({
+  estateId: z.uuid(),
+  ...assetShape,
+  description: assetShape.description.default(""),
+  institutionName: assetShape.institutionName.default(""),
+  maskedReference: assetShape.maskedReference.default(""),
+  estimatedValue: assetShape.estimatedValue.optional(),
+  currency: assetShape.currency.default("USD"),
+  accessConditions: assetShape.accessConditions.default("Release only after multi-person verification and waiting period completion"),
+  sensitivityLevel: assetShape.sensitivityLevel.default("high"),
+  isEssential: assetShape.isEssential.default(true),
+});
 
 export const invitePersonSchema = z.object({
   estateId: z.string().min(1),

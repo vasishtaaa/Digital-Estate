@@ -32,7 +32,7 @@ export async function createVaultAsset(
   await requireEstateOwner(input.estateId, user);
 
   const warning = hasDisallowedCredentialWarning(
-    `${input.name} ${input.description} ${input.maskedReference} ${input.accessConditions}`
+    Object.values(input).filter((value) => typeof value === "string").join(" ")
   );
   if (warning) {
     throw new Error(warning);

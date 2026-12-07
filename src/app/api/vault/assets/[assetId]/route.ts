@@ -111,11 +111,11 @@ export async function PATCH(
   if (!parsed.ok) return parsed.response;
 
   const warning = hasDisallowedCredentialWarning(
-    `${parsed.data.name ?? ""} ${parsed.data.description ?? ""} ${parsed.data.maskedReference ?? ""}`
+    Object.values(parsed.data).filter((value) => typeof value === "string").join(" ")
   );
   if (warning) return jsonError(warning, 400);
 
-  const updated = await repo.updateAsset(assetId, {
+  const fields = {
     name: parsed.data.name,
     category: parsed.data.category,
     description: parsed.data.description,
@@ -126,7 +126,9 @@ export async function PATCH(
     access_conditions: parsed.data.accessConditions,
     sensitivity_level: parsed.data.sensitivityLevel,
     is_essential: parsed.data.isEssential,
-  });
+  };
+  const patch = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+  const updated = await repo.updateAsset(assetId, patch);
 
   await recordAuditEvent({
     estateId: existing.estate_id,

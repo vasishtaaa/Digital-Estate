@@ -447,34 +447,20 @@ export const localRepo = {
     id: string,
     patch: Partial<Omit<Asset, "id" | "estate_id" | "owner_id" | "created_at" | "updated_at">>
   ): Promise<Asset | null> {
-    const existing = await this.getAssetById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE assets SET
-          name = ?, category = ?, description = ?, institution_name = ?,
-          masked_reference = ?, estimated_value = ?, currency = ?, access_conditions = ?,
-          sensitivity_level = ?, is_essential = ?, updated_at = ?
-        WHERE id = ?`
-      )
-      .run(
-        patch.name ?? existing.name,
-        patch.category ?? existing.category,
-        patch.description ?? existing.description,
-        patch.institution_name ?? existing.institution_name,
-        patch.masked_reference ?? existing.masked_reference,
-        patch.estimated_value !== undefined
-          ? patch.estimated_value
-          : existing.estimated_value,
-        patch.currency ?? existing.currency,
-        patch.access_conditions ?? existing.access_conditions,
-        patch.sensitivity_level ?? existing.sensitivity_level,
-        (patch.is_essential ?? existing.is_essential) ? 1 : 0,
-        nowIso(),
-        id
-      );
+    const columns = ["name", "category", "description", "institution_name", "masked_reference",
+      "estimated_value", "currency", "access_conditions", "sensitivity_level", "is_essential"] as const;
+    const assignments = ["updated_at = ?"];
+    const values: SqlParam[] = [nowIso()];
+    for (const key of columns) {
+      const value = patch[key];
+      if (value === undefined) continue;
+      assignments.push(key + " = ?");
+      values.push(typeof value === "boolean" ? Number(value) : value);
+    }
+    getLocalDb().prepare("UPDATE assets SET " + assignments.join(", ") + " WHERE id = ?").run(...values, id);
     return this.getAssetById(id);
   },
+
   async deleteAsset(id: string): Promise<void> {
     getLocalDb().prepare("DELETE FROM assets WHERE id = ?").run(id);
   },

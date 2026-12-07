@@ -225,7 +225,7 @@ export const supabaseRepo = {
   ): Promise<Asset | null> {
     const { data, error } = await admin()
       .from("assets")
-      .update(patch)
+      .update(Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)))
       .eq("id", id)
       .select("*")
       .maybeSingle();
