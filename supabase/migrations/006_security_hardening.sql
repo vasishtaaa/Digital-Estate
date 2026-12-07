@@ -28,4 +28,43 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.claim_checkin FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_checkin TO service_role;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public FROM authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLES FROM anon, authenticated;
+GRANT SELECT, INSERT ON public.demo_estates, public.demo_records TO authenticated;
+GRANT UPDATE (last_checkin) ON public.demo_estates TO authenticated;
+REVOKE SELECT ON public.invitations, public.emergency_cards, public.verification_evidence,
+  public.asset_files, public.legacy_messages FROM authenticated;
+
+DROP POLICY "Owners manage their estates" ON public.estates;
+-- Existing estate metadata SELECT policy includes the owner.
+DROP POLICY "Authenticated users submit misuse reports" ON public.misuse_reports;
+DROP POLICY "Accepted beneficiaries submit requests" ON public.access_requests;
+DROP POLICY "Verifiers cast non-self vote" ON public.verification_votes;
+DROP POLICY "Users read and update own notifications" ON public.notifications;
+CREATE POLICY "Users read own notifications" ON public.notifications FOR SELECT TO authenticated USING (user_id = auth.uid());
+DROP POLICY "Owners full asset access" ON public.assets;
+CREATE POLICY "Owners read assets" ON public.assets FOR SELECT TO authenticated USING (public.is_estate_owner(estate_id));
+DROP POLICY "Owners full asset_files access" ON public.asset_files;
+CREATE POLICY "Owners read asset_files" ON public.asset_files FOR SELECT TO authenticated USING (public.is_estate_owner(estate_id));
+DROP POLICY "Owners manage beneficiaries" ON public.beneficiaries;
+CREATE POLICY "Owners read beneficiaries" ON public.beneficiaries FOR SELECT TO authenticated USING (public.is_estate_owner(estate_id));
+DROP POLICY "Owners manage verifiers" ON public.trusted_verifiers;
+CREATE POLICY "Owners read trusted_verifiers" ON public.trusted_verifiers FOR SELECT TO authenticated USING (public.is_estate_owner(estate_id));
+DROP POLICY "Owners manage asset permissions" ON public.asset_permissions;
+CREATE POLICY "Owners read asset_permissions" ON public.asset_permissions FOR SELECT TO authenticated USING (public.is_estate_owner(estate_id));
+DROP POLICY "Owners manage checkin settings" ON public.checkin_settings;
+CREATE POLICY "Owners read checkin_settings" ON public.checkin_settings FOR SELECT TO authenticated USING (public.is_estate_owner(estate_id));
+DROP POLICY "Owners manage legacy messages" ON public.legacy_messages;
+CREATE POLICY "Owners read legacy_messages" ON public.legacy_messages FOR SELECT TO authenticated USING (public.is_estate_owner(estate_id));
+DROP POLICY "Owners manage emergency cards" ON public.emergency_cards;
+CREATE POLICY "Owners read emergency_cards" ON public.emergency_cards FOR SELECT TO authenticated USING (public.is_estate_owner(estate_id));
+ALTER TABLE public.estates ADD CONSTRAINT estates_id_owner_uniq UNIQUE (id, owner_id);
+ALTER TABLE public.assets ADD CONSTRAINT assets_estate_owner_fk
+  FOREIGN KEY (estate_id, owner_id) REFERENCES public.estates (id, owner_id) NOT VALID;
+ALTER TABLE public.beneficiaries ADD CONSTRAINT beneficiaries_estate_owner_fk
+  FOREIGN KEY (estate_id, owner_id) REFERENCES public.estates (id, owner_id) NOT VALID;
+ALTER TABLE public.trusted_verifiers ADD CONSTRAINT trusted_verifiers_estate_owner_fk
+  FOREIGN KEY (estate_id, owner_id) REFERENCES public.estates (id, owner_id) NOT VALID;
 COMMIT;

@@ -386,4 +386,34 @@ CREATE TABLE IF NOT EXISTS misuse_reports (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TRIGGER IF NOT EXISTS assets_owner_insert
+BEFORE INSERT ON assets
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS assets_owner_update
+BEFORE UPDATE OF estate_id, owner_id ON assets
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS beneficiaries_owner_insert
+BEFORE INSERT ON beneficiaries
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS beneficiaries_owner_update
+BEFORE UPDATE OF estate_id, owner_id ON beneficiaries
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS trusted_verifiers_owner_insert
+BEFORE INSERT ON trusted_verifiers
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS trusted_verifiers_owner_update
+BEFORE UPDATE OF estate_id, owner_id ON trusted_verifiers
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_estate_owner_mismatch
+BEFORE UPDATE OF owner_id ON estates WHEN NEW.owner_id <> OLD.owner_id AND (
+  EXISTS (SELECT 1 FROM assets WHERE estate_id=OLD.id) OR
+  EXISTS (SELECT 1 FROM beneficiaries WHERE estate_id=OLD.id) OR
+  EXISTS (SELECT 1 FROM trusted_verifiers WHERE estate_id=OLD.id))
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
 `;
