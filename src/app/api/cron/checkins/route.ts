@@ -1,3 +1,4 @@
+import { retryCriticalNotifications } from "@/lib/services/notifications";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { runCheckinSweep } from "@/lib/services/checkin-scheduler";
 import { rateLimiter } from "@/lib/security/rate-limit";
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
   }
   try {
     await rateLimiter().cleanup();
+    await retryCriticalNotifications();
     return Response.json(await runCheckinSweep());
   } catch {
     return Response.json({ error: "Check-in sweep incomplete" }, { status: 500 });

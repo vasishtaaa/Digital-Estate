@@ -1394,8 +1394,8 @@ export const localRepo = {
       .prepare(
         `INSERT INTO notifications (
           id, user_id, estate_id, type, title, message, action_url,
-          delivery_channel, email_subject, email_preview, is_read, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+          delivery_channel, email_subject, email_preview, delivery_error, is_read, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
       )
       .run(
         id,
@@ -1408,11 +1408,22 @@ export const localRepo = {
         input.delivery_channel,
         input.email_subject,
         input.email_preview,
+        input.delivery_error ?? null,
         now
       );
     return mapNotification(
       queryOne("SELECT * FROM notifications WHERE id = ?", [id])!
     );
+  },
+  async claimFailedNotifications(before: string, now: string) {
+    return queryAll(`UPDATE notifications SET retry_count=retry_count+1,last_retry_at=?
+      WHERE id IN (SELECT id FROM notifications WHERE delivery_channel='email_failed' AND retry_count<5
+      AND (last_retry_at IS NULL OR last_retry_at<?)
+      AND type IN ('missed_checkin','emergency_access_request','verification_approval','verification_rejection')
+      ORDER BY created_at LIMIT 50) RETURNING *`, [now, before]).map(mapNotification);
+  },
+  async markEmailDelivered(id: string) {
+    getLocalDb().prepare("UPDATE notifications SET delivery_channel='email_provider',delivery_error=NULL WHERE id=?").run(id);
   },
   async markNotificationRead(id: string, userId: string): Promise<void> {
     getLocalDb()

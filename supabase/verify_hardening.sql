@@ -1,5 +1,6 @@
 -- Run as the migration owner on staging. Every row must pass.
 WITH protected_rpc(signature) AS (VALUES
+  ('public.claim_failed_notifications(timestamptz,timestamptz)'),
   ('public.submit_access_request(jsonb,uuid[])'),
   ('public.check_rate_limit(text,integer,integer)'),
   ('public.cancel_access_request(uuid,uuid,text)'),

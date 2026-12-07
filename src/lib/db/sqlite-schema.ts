@@ -1,3 +1,22 @@
+export const NOTIFICATION_DDL = `CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  estate_id TEXT REFERENCES estates(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  action_url TEXT,
+  delivery_channel TEXT NOT NULL DEFAULT 'in_app' CHECK (delivery_channel IN ('in_app', 'email_provider', 'dev_simulator', 'email_failed')),
+  email_subject TEXT,
+  email_preview TEXT,
+  delivery_error TEXT,
+  retry_count INTEGER NOT NULL DEFAULT 0,
+  last_retry_at TEXT,
+  is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+  read_at TEXT,
+  created_at TEXT NOT NULL
+);`;
+
 export const SQLITE_DDL = `
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
@@ -291,21 +310,7 @@ CREATE TABLE IF NOT EXISTS access_grants (
   UNIQUE (access_request_id, beneficiary_id, asset_id)
 );
 
-CREATE TABLE IF NOT EXISTS notifications (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  estate_id TEXT REFERENCES estates(id) ON DELETE CASCADE,
-  type TEXT NOT NULL,
-  title TEXT NOT NULL,
-  message TEXT NOT NULL,
-  action_url TEXT,
-  delivery_channel TEXT NOT NULL DEFAULT 'in_app' CHECK (delivery_channel IN ('in_app', 'email_provider', 'dev_simulator')),
-  email_subject TEXT,
-  email_preview TEXT,
-  is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
-  read_at TEXT,
-  created_at TEXT NOT NULL
-);
+${NOTIFICATION_DDL}
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id TEXT PRIMARY KEY,

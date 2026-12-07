@@ -371,4 +371,28 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.submit_access_request FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_access_request TO service_role;
+
+ALTER TABLE public.notifications
+  DROP CONSTRAINT notifications_type_check,
+  DROP CONSTRAINT notifications_delivery_channel_check,
+  ADD COLUMN delivery_error text,
+  ADD COLUMN retry_count integer NOT NULL DEFAULT 0,
+  ADD COLUMN last_retry_at timestamptz,
+  ADD CONSTRAINT notifications_delivery_channel_check CHECK (delivery_channel IN ('in_app','email_provider','dev_simulator','email_failed')),
+  ADD CONSTRAINT notifications_type_check CHECK (type IN ('upcoming_checkin','missed_checkin','beneficiary_invitation',
+    'verifier_invitation','emergency_access_request','verification_approval','verification_rejection','access_granted',
+    'permission_changed','suspicious_activity','email_verification','password_reset'));
+UPDATE public.notifications SET action_url=NULL,email_preview='[link redacted]'
+  WHERE action_url LIKE '%token=%' OR email_preview LIKE '%token=%';
+CREATE FUNCTION public.claim_failed_notifications(p_before timestamptz,p_now timestamptz)
+RETURNS SETOF public.notifications LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+  UPDATE public.notifications SET retry_count=retry_count+1,last_retry_at=p_now
+  WHERE id IN (SELECT id FROM public.notifications WHERE delivery_channel='email_failed' AND retry_count<5
+    AND (last_retry_at IS NULL OR last_retry_at<p_before)
+    AND type IN ('missed_checkin','emergency_access_request','verification_approval','verification_rejection')
+    ORDER BY created_at LIMIT 50 FOR UPDATE SKIP LOCKED)
+  RETURNING *;
+$$;
+REVOKE ALL ON FUNCTION public.claim_failed_notifications FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_failed_notifications TO service_role;
 COMMIT;

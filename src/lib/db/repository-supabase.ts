@@ -805,6 +805,16 @@ export const supabaseRepo = {
       .single();
     return mapNotification(unwrap(data, error, "Failed to create notification"));
   },
+  async claimFailedNotifications(before: string, now: string) {
+    const { data, error } = await admin().rpc("claim_failed_notifications", { p_before: before, p_now: now });
+    if (error) throw error;
+    return ((data ?? []) as Record<string, unknown>[]).map(mapNotification);
+  },
+  async markEmailDelivered(id: string) {
+    const { error } = await admin().from("notifications")
+      .update({ delivery_channel: "email_provider", delivery_error: null }).eq("id", id);
+    if (error) throw error;
+  },
   async markNotificationRead(id: string, userId: string): Promise<void> {
     await admin()
       .from("notifications")

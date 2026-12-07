@@ -1,7 +1,7 @@
 import { getDbRepo } from "@/lib/db/repository";
 import { generateRandomToken, hashToken } from "@/lib/security/crypto";
 import { recordAuditEvent } from "./audit";
-import { dispatchNotification } from "./notifications";
+import { safeDispatch, sendInvitationEmail } from "./notifications";
 import { ForbiddenError, requireEstateOwner, requireVerifiedEmail } from "./access-control";
 import type {
   AssetPermission,
@@ -69,7 +69,7 @@ export async function inviteBeneficiary(
 
   const invitationUrl = `/invitations/accept?token=${encodeURIComponent(rawToken)}`;
   if (matchingProfile?.email_verified) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: matchingProfile.id,
       userEmail: email,
       estateId: estate.id,
@@ -77,7 +77,10 @@ export async function inviteBeneficiary(
       title: `Beneficiary invitation from ${owner.full_name}`,
       message: `You have been nominated as a beneficiary (${input.relationship}) for "${estate.name}".`,
       actionUrl: invitationUrl,
+      sensitive: true,
     });
+  } else {
+    await sendInvitationEmail(email, input.fullName, "beneficiary", invitationUrl);
   }
 
   await recordAuditEvent({
@@ -150,7 +153,7 @@ export async function inviteTrustedVerifier(
 
   const invitationUrl = `/invitations/accept?token=${encodeURIComponent(rawToken)}`;
   if (matchingProfile?.email_verified) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: matchingProfile.id,
       userEmail: email,
       estateId: estate.id,
@@ -158,7 +161,10 @@ export async function inviteTrustedVerifier(
       title: `Trusted Verifier appointment from ${owner.full_name}`,
       message: `You have been invited to serve as an independent Trusted Verifier for "${estate.name}".`,
       actionUrl: invitationUrl,
+      sensitive: true,
     });
+  } else {
+    await sendInvitationEmail(email, input.fullName, "verifier", invitationUrl);
   }
 
   await recordAuditEvent({
@@ -217,7 +223,7 @@ export async function respondToInvitation(params: {
 
   const estate = await repo.getEstateById(inv.estate_id);
   if (estate) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: estate.owner_id,
       estateId: estate.id,
       type:
@@ -276,7 +282,7 @@ export async function assignAssetPermission(
   });
 
   if (ben.user_id) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: ben.user_id,
       userEmail: ben.email,
       estateId: estate.id,

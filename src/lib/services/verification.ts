@@ -5,7 +5,7 @@ import { decryptBuffer, encryptBuffer } from "@/lib/security/crypto";
 import { validateUploadedFile } from "@/lib/security/file-validation";
 import { getEncryptedBlob, putEncryptedBlob } from "@/lib/storage/private-storage";
 import { recordAuditEvent } from "./audit";
-import { dispatchNotification } from "./notifications";
+import { safeDispatch } from "./notifications";
 import {
   getAcceptedBeneficiaryForEstate,
   getAcceptedVerifierForEstate,
@@ -92,7 +92,7 @@ export async function submitEmergencyAccessRequest(
   );
 
   // Notify owner immediately so fraudulent requests can be cancelled
-  await dispatchNotification({
+  await safeDispatch({
     userId: estate.owner_id,
     estateId: estate.id,
     type: "emergency_access_request",
@@ -106,7 +106,7 @@ export async function submitEmergencyAccessRequest(
     (v) => v.status === "accepted" && v.user_id
   );
   for (const v of verifiers) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: v.user_id!,
       userEmail: v.email,
       estateId: estate.id,
@@ -270,7 +270,7 @@ export async function submitVerifierDecision(params: {
   const requester = await repo.getProfileById(res.request.requester_user_id);
 
   if (estate) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: estate.owner_id,
       estateId: estate.id,
       type:
@@ -284,7 +284,7 @@ export async function submitVerifierDecision(params: {
   }
 
   if (requester) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: requester.id,
       userEmail: requester.email,
       estateId: res.request.estate_id,
@@ -329,7 +329,7 @@ export async function ownerCancelAccessRequest(params: {
 
   const updated = await repo.cancelAccessRequestAtomic(req.id, params.owner.id, params.reason);
 
-  await dispatchNotification({
+  await safeDispatch({
     userId: req.requester_user_id,
     estateId: req.estate_id,
     type: "verification_rejection",
@@ -378,7 +378,7 @@ export async function releaseApprovedAccessRequest(params: {
 
   const requester = await repo.getProfileById(req.requester_user_id);
   if (requester) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: requester.id,
       userEmail: requester.email,
       estateId: req.estate_id,
@@ -423,7 +423,7 @@ export async function revokeActiveAccessGrant(owner: Profile, grantId: string) {
 
   const ben = await repo.getBeneficiaryById(grant.beneficiary_id);
   if (ben?.user_id) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: ben.user_id,
       userEmail: ben.email,
       estateId: grant.estate_id,

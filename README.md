@@ -158,7 +158,7 @@ npm run db:seed-demo # Seed local evaluation demonstration dataset
 
 ## Hourly safety checks
 
-Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Set a unique CRON_SECRET generated with `openssl rand -hex 32` in the server environment before starting production. Vercel runs GET /api/cron/checkins hourly using this bearer secret. Verify that your hosting plan supports hourly schedules. Monitor non-2xx responses and reconcile missing notifications before retrying. A claimed transition will not resend a failed notification.
+Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Set a unique CRON_SECRET generated with `openssl rand -hex 32` in the server environment before starting production. Vercel runs GET /api/cron/checkins hourly using this bearer secret. Verify that your hosting plan supports hourly schedules. Monitor non-2xx responses and reconcile missing notifications before retrying. The hourly job retries recorded critical email failures up to five times.
 
 Alternatively, enable pg_cron and pg_net, store the HTTPS endpoint as checkin_url and the same secret as checkin_secret in Supabase Vault, and use a single schedule instead of the Vercel cron.
 
@@ -174,7 +174,7 @@ $job$);
 ```
 
 ### Verified estate roles
-Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires Resend delivery credentials. Only development registration responses include a verification preview.
+Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires SMTP or Resend delivery credentials. Only development registration responses include a verification preview.
 
 ### Authenticator security
 Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply migration 006 before using this version with Supabase.

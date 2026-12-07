@@ -1,3 +1,4 @@
+import { isEmailDeliveryConfigured } from "../email-config";
 import { isSupabaseConfigured } from "../config";
 
 export function readSecret(name: "AUTH_SESSION_SECRET" | "VAULT_ENCRYPTION_KEY" | "CRON_SECRET") {
@@ -19,9 +20,8 @@ export function assertSecurityConfig() {
     if (!url || url.protocol !== "https:" || url.username || url.password) {
       throw new Error("NEXT_PUBLIC_APP_URL must be an HTTPS URL without credentials.");
     }
-    if (!isSupabaseConfigured() && (process.env.EMAIL_PROVIDER?.trim().toLowerCase() !== "resend"
-        || !process.env.RESEND_API_KEY?.trim())) {
-      throw new Error("Configure Resend for local production email delivery.");
+    if (!isSupabaseConfigured() && !isEmailDeliveryConfigured()) {
+      throw new Error("Configure SMTP or Resend for local production email delivery.");
     }
   }
   readSecret("VAULT_ENCRYPTION_KEY");

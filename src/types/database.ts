@@ -73,6 +73,8 @@ export type EvidenceDocumentType =
 
 export type AccessGrantStatus = "active" | "revoked" | "expired";
 export type NotificationType =
+  | "password_reset"
+  | "email_verification"
   | "upcoming_checkin"
   | "missed_checkin"
   | "beneficiary_invitation"
@@ -330,7 +332,10 @@ export interface NotificationItem {
   title: string;
   message: string;
   action_url: string | null;
-  delivery_channel: "in_app" | "email_provider" | "dev_simulator";
+  delivery_channel: "in_app" | "email_provider" | "dev_simulator" | "email_failed";
+  delivery_error?: string | null;
+  retry_count?: number;
+  last_retry_at?: string | null;
   email_subject: string | null;
   email_preview: string | null;
   is_read: boolean;

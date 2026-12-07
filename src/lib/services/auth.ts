@@ -1,3 +1,4 @@
+import { isEmailDeliveryConfigured } from "@/lib/email-config";
 import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getAppUrl, isDemoModeEnabled, isSupabaseConfigured } from "@/lib/config";
@@ -18,7 +19,7 @@ import { getClientIp } from "@/lib/api/client-ip";
 import { limitKey, rateLimiter } from "@/lib/security/rate-limit";
 import { buildTotpUri, generateTotpSecret, verifyTotpStep } from "@/lib/security/totp";
 import { recordAuditEvent } from "./audit";
-import { dispatchNotification } from "./notifications";
+import { safeDispatch } from "./notifications";
 import type { Profile } from "@/types/database";
 
 export const SESSION_COOKIE_NAME = "de_session";
@@ -167,7 +168,7 @@ export async function registerUser(input: {
   const email = input.email.toLowerCase();
   const repo = getDbRepo();
   if (process.env.NODE_ENV === "production" && !isSupabaseConfigured() &&
-      (process.env.EMAIL_PROVIDER?.trim().toLowerCase() !== "resend" || !process.env.RESEND_API_KEY?.trim())) {
+      !isEmailDeliveryConfigured()) {
     throw new Error("Email verification is unavailable. Registration is temporarily disabled.");
   }
   const existing = await repo.getProfileByEmail(email);
@@ -211,13 +212,13 @@ export async function registerUser(input: {
     });
     verifyUrlPreview = `/api/auth/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
 
-    await dispatchNotification({
+    await safeDispatch({
       userId,
       userEmail: email,
-      type: "suspicious_activity",
+      type: "email_verification",
       title: "Verify your DigitalEstate email",
       message: `Confirm your email address using the verification link.`,
-      privateEmail: true,
+      sensitive: true,
       emailSubject: "Verify your DigitalEstate account",
       emailBody: `Open ${new URL(verifyUrlPreview, getAppUrl()).href} to verify your email address.`,
     });
@@ -276,7 +277,7 @@ export async function loginWithPassword(input: {
   const activity = await limiter.check(limitKey("login-alert", email), 49, 3600000);
   if (!activity.allowed && (await limiter.check(limitKey("login-alert-sent", email), 1, 3600000)).allowed) {
     const owner = await getDbRepo().getProfileByEmail(email);
-    if (owner) await dispatchNotification({
+    if (owner) await safeDispatch({
       userId: owner.id, userEmail: owner.email, type: "suspicious_activity",
       title: "Repeated sign-in attempts", message: "We observed many sign-in attempts. Review your account activity.",
     });
@@ -456,10 +457,11 @@ export async function requestPasswordReset(email: string): Promise<void> {
     reset_token_expires_at: expiresAt,
   });
   const resetLinkPreview = `/reset-password?token=${encodeURIComponent(rawToken)}`;
-  await dispatchNotification({
+  await safeDispatch({
     userId: profile.id,
     userEmail: profile.email,
-    type: "suspicious_activity",
+    type: "password_reset",
+    sensitive: true,
     title: "Password reset requested",
     message: `A password reset link was issued (expires in 60 minutes).`,
     

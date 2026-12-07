@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SQLITE_DDL } from "./sqlite-schema";
+import { SQLITE_DDL, NOTIFICATION_DDL } from "./sqlite-schema";
 
 const globalForSqlite = globalThis as unknown as {
   __digitalEstateSqlite?: DatabaseSync;
@@ -31,6 +31,23 @@ export function getLocalDb(): DatabaseSync {
 
   const db = new DatabaseSync(targetPath);
   db.exec(SQLITE_DDL);
+  if (!db.prepare("PRAGMA table_info(notifications)").all().some((c) => c.name === "retry_count")) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec("ALTER TABLE notifications RENAME TO old_notifications");
+      db.exec(NOTIFICATION_DDL);
+      db.exec(`INSERT INTO notifications (id,user_id,estate_id,type,title,message,action_url,
+        delivery_channel,email_subject,email_preview,is_read,read_at,created_at)
+        SELECT id,user_id,estate_id,type,title,message,action_url,delivery_channel,email_subject,
+        email_preview,is_read,read_at,created_at FROM old_notifications;
+        UPDATE notifications SET action_url=NULL,email_preview='[link redacted]'
+          WHERE action_url LIKE '%token=%' OR email_preview LIKE '%token=%';
+        DROP TABLE old_notifications; COMMIT;`);
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
   const columns = db.prepare("PRAGMA table_info(profiles)").all();
   if (!columns.some((c) => c.name === "mfa_pending_secret_encrypted")) {
     db.exec("ALTER TABLE profiles ADD COLUMN mfa_pending_secret_encrypted TEXT");

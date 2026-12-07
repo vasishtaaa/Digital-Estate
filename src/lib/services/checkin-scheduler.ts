@@ -1,7 +1,7 @@
 import { getDbRepo } from "@/lib/db/repository";
 import type { CheckinSettings } from "@/types/database";
 import { triggerVerificationWorkflowFromMissedCheckin } from "./checkins";
-import { dispatchNotification } from "./notifications";
+import { safeDispatch } from "./notifications";
 
 const DAY = 86400000;
 
@@ -26,7 +26,7 @@ async function sweepOne(row: CheckinSettings, now: Date) {
   if (!await repo.claimCheckin(row, {
     ...row, reminder_sent_count: row.reminder_sent_count + 1, last_reminder_at: now.toISOString(),
   })) return;
-  await dispatchNotification({
+  await safeDispatch({
     userId: row.owner_id, userEmail: (await repo.getProfileById(row.owner_id))?.email,
     estateId: row.estate_id, type: overdue ? "missed_checkin" : "upcoming_checkin",
     title: overdue ? "Safety check-in overdue" : "Upcoming safety check-in",

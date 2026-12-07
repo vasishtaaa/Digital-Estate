@@ -1,6 +1,6 @@
 import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "./audit";
-import { dispatchNotification } from "./notifications";
+import { safeDispatch } from "./notifications";
 import { requireEstateOwner } from "./access-control";
 import type { CheckinSettings, Profile } from "@/types/database";
 
@@ -180,7 +180,7 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
       performed_by: params.actor?.id ?? null,
     });
 
-    await dispatchNotification({
+    await safeDispatch({
       userId: estate.owner_id,
       estateId: estate.id,
       userEmail: (await repo.getProfileById(estate.owner_id))?.email,
@@ -217,7 +217,7 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
     (v) => v.status === "accepted" && v.user_id
   );
   for (const v of verifiers) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: v.user_id!,
       userEmail: v.email,
       estateId: estate.id,
