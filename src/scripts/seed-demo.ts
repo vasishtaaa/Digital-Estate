@@ -1,7 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { resetAndSeedDemoEnvironment } from "@/lib/services/demo";
 
 async function main() {
+  const generated = !process.env.DEMO_PASSWORD;
+  if (generated) process.env.DEMO_PASSWORD = randomBytes(32).toString("base64url");
   const res = await resetAndSeedDemoEnvironment();
+  if (generated) console.log("One-time demo password display:", process.env.DEMO_PASSWORD);
   console.log("Seeded DigitalEstate demo environment:", {
     estateId: res.estateId,
     owner: res.accounts.owner.email,

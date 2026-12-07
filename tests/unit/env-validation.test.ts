@@ -34,3 +34,10 @@ it("rejects absent keys for unknown environments even outside startup", () => {
   vi.stubEnv("VAULT_ENCRYPTION_KEY", "");
   expect(() => encryptBuffer(Buffer.from("doc"), "file")).toThrow();
 });
+
+it("keeps demo switching off outside development and test", async () => {
+  vi.stubEnv("NODE_ENV", "staging");
+  vi.stubEnv("ENABLE_DEMO_MODE", "true");
+  const { isDemoModeEnabled } = await import("@/lib/config");
+  expect(isDemoModeEnabled()).toBe(false);
+});

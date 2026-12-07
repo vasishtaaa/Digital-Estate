@@ -78,7 +78,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
-   *(Optional)* Set `ENABLE_DEMO_MODE=true` and `NEXT_PUBLIC_ENABLE_DEMO_MODE=true` in `.env.local` if you want to explore `/demo` locally in development.
+   *(Optional)* Set `ENABLE_DEMO_MODE=true` in `.env.local` if you want to explore `/demo` locally in development.
 
 4. **Start the development server:**
    ```bash
@@ -100,7 +100,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
    3. `supabase/migrations/003_verification_engine.sql` — Transactional verification and waiting-period release RPC functions
    4. `supabase/migrations/004_secure_workflow.sql` — Restricts workflow RPCs to `service_role` and locks down direct table writes
 3. Populate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAULT_ENCRYPTION_KEY`, and `AUTH_SESSION_SECRET` in `.env.local` (or Vercel Environment Variables).
-4. Ensure `ENABLE_DEMO_MODE=false` and `NEXT_PUBLIC_ENABLE_DEMO_MODE=false` in production environments.
+4. Ensure `ENABLE_DEMO_MODE=false` in production environments.
 
 ---
 

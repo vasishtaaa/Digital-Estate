@@ -14,7 +14,7 @@ import {
 import {
   authorizeAssetFileAccess,
 } from "@/lib/services/access-control";
-import { releaseApprovedAccessRequest } from "@/lib/services/verification";
+import { demoSimulateWaitingPeriodRelease } from "@/lib/services/demo-actions";
 
 const demoActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("seed") }),
@@ -170,11 +170,8 @@ export async function POST(req: NextRequest) {
   if (parsed.data.action === "simulate_waiting_period_release") {
     const request = await repo.getAccessRequestById(parsed.data.requestId);
     if (request?.estate_id !== seeded.estateId) return jsonError("Demo request not found.", 404);
-    const result = await releaseApprovedAccessRequest({
-      actor,
-      requestId: parsed.data.requestId,
-      forceExpireWaitingPeriodForDemo: true,
-    });
+    if (!current?.user.is_demo_account) return jsonError("Demo sign-in required.", 403);
+    const result = await demoSimulateWaitingPeriodRelease(current.user, request.id);
     return jsonOk({
       ok: true,
       simulated: true,

@@ -221,7 +221,6 @@ export function DemoControlPanel() {
           <p className="text-sm font-semibold truncate">
             {data.currentUserEmail || "Not signed in"}
           </p>
-          <p className="text-xs text-emerald-500">Demo password: DemoVault!2026</p>
         </div>
       </div>
 

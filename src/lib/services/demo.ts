@@ -139,7 +139,7 @@ export async function resetAndSeedDemoEnvironment(): Promise<{
   for (const p of purged.evidencePaths) await deleteEncryptedBlob(buckets.evidence, p);
   for (const p of purged.legacyPaths) await deleteEncryptedBlob(buckets.legacy, p);
 
-  const demoPass = hashPassword("DemoVault!2026");
+  const demoPass = hashPassword(process.env.DEMO_PASSWORD || crypto.randomBytes(32).toString("base64url"));
   const accountMap = {} as Record<DemoAccountDescriptor["key"], Profile>;
 
   for (const desc of DEMO_ACCOUNTS) {

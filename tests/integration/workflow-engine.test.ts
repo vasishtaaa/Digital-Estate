@@ -375,11 +375,14 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       })
     ).rejects.toThrow(/Waiting period/);
 
+    const unauthorized = { actor: ben2User, requestId: validReq.id, forceExpireWaitingPeriodForDemo: true };
+    await expect(releaseApprovedAccessRequest(unauthorized)).rejects.toThrow(/Forbidden/);
+    await repo.updateAccessRequest(validReq.id, { waiting_period_ends_at: new Date(Date.now() - 1000).toISOString() });
+
     // 11. Complete waiting period -> Beneficiary 1 downloads Insurance PDF; Beneficiary 2 STILL blocked!
     await releaseApprovedAccessRequest({
       actor: owner,
       requestId: validReq.id,
-      forceExpireWaitingPeriodForDemo: true,
     });
 
     const decryptedBySpouse = await decryptAuthorizedAssetFile({

@@ -363,7 +363,6 @@ export async function ownerCancelAccessRequest(params: {
 export async function releaseApprovedAccessRequest(params: {
   actor: Profile;
   requestId: string;
-  forceExpireWaitingPeriodForDemo?: boolean;
 }): Promise<{ request: AccessRequest; grantedCount: number }> {
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
@@ -376,14 +375,8 @@ export async function releaseApprovedAccessRequest(params: {
   const isVerifier = Boolean(
     await getAcceptedVerifierForEstate(req.estate_id, params.actor)
   );
-  if (!isOwner && !isRequester && !isVerifier && !params.forceExpireWaitingPeriodForDemo) {
+  if (!isOwner && !isRequester && !isVerifier) {
     throw new Error("Forbidden: Unauthorized to finalize access release.");
-  }
-
-  if (params.forceExpireWaitingPeriodForDemo) {
-    await repo.updateAccessRequest(req.id, {
-      waiting_period_ends_at: new Date(Date.now() - 1000).toISOString(),
-    });
   }
 
   const result = await repo.finalizeWaitingPeriodReleaseAtomic({
@@ -409,9 +402,7 @@ export async function releaseApprovedAccessRequest(params: {
     actorId: params.actor.id,
     actorEmail: params.actor.email,
     actorRole: params.actor.platform_role,
-    action: params.forceExpireWaitingPeriodForDemo
-      ? "demo.simulate_waiting_period_and_release"
-      : "access_request.release_granted",
+    action: "access_request.release_granted",
     resourceType: "access_request",
     resourceId: req.id,
     status: "success",

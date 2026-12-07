@@ -12,7 +12,7 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export function isDemoModeEnabled(): boolean {
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test") {
     return false;
   }
   return process.env.ENABLE_DEMO_MODE === "true" && !isSupabaseConfigured();
