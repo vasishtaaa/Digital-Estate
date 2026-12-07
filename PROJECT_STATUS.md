@@ -27,3 +27,6 @@
 
 ### Automated safety checks
 Hourly sweeps remind owners three days and one day before a deadline and daily during grace, capped at 32 reminders per cycle. An overdue check-in starts grace. Expiry alerts accepted verifiers without releasing documents. Production requires CRON_SECRET. See README for setup.
+
+### Verified estate roles
+Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires Resend delivery credentials. Only development registration responses include a verification preview.

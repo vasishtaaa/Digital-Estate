@@ -167,3 +167,6 @@ select cron.schedule('estate-checkins', '0 * * * *', $job$
   );
 $job$);
 ```
+
+### Verified estate roles
+Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires Resend delivery credentials. Only development registration responses include a verification preview.

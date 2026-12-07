@@ -532,10 +532,10 @@ export const localRepo = {
       [estateId]
     ).map(mapBeneficiary);
   },
-  async listBeneficiariesByUser(userId: string, email: string): Promise<Beneficiary[]> {
+  async listBeneficiariesByUser(userId: string): Promise<Beneficiary[]> {
     return queryAll(
-      "SELECT * FROM beneficiaries WHERE user_id = ? OR LOWER(email) = LOWER(?) ORDER BY created_at DESC",
-      [userId, email]
+      "SELECT * FROM beneficiaries WHERE user_id = ? ORDER BY created_at DESC",
+      [userId]
     ).map(mapBeneficiary);
   },
   async getBeneficiaryById(id: string): Promise<Beneficiary | null> {
@@ -605,10 +605,10 @@ export const localRepo = {
       [estateId]
     ).map(mapVerifier);
   },
-  async listVerifiersByUser(userId: string, email: string): Promise<TrustedVerifier[]> {
+  async listVerifiersByUser(userId: string): Promise<TrustedVerifier[]> {
     return queryAll(
-      "SELECT * FROM trusted_verifiers WHERE user_id = ? OR LOWER(email) = LOWER(?) ORDER BY created_at DESC",
-      [userId, email]
+      "SELECT * FROM trusted_verifiers WHERE user_id = ? ORDER BY created_at DESC",
+      [userId]
     ).map(mapVerifier);
   },
   async getVerifierById(id: string): Promise<TrustedVerifier | null> {

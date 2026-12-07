@@ -7,7 +7,7 @@ export async function GET() {
   if (auth instanceof Response) return auth;
 
   const repo = getDbRepo();
-  const memberships = await repo.listBeneficiariesByUser(auth.user.id, auth.user.email);
+  const memberships = auth.user.email_verified ? await repo.listBeneficiariesByUser(auth.user.id) : [];
 
   const estates = await Promise.all(
     memberships.map(async (m) => {

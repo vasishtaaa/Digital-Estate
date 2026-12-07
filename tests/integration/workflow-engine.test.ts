@@ -101,6 +101,11 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const ver1User = ver1Reg.profile;
     const ver2User = ver2Reg.profile;
 
+    for (const user of [ben1User, ben2User, ver1User, ver2User]) {
+      await repo.updateProfile(user.id, { email_verified: true });
+      user.email_verified = true;
+    }
+
     // Verify login works with real scrypt verification
     const loginAttempt = await loginWithPassword({
       email: "owner@test.local",

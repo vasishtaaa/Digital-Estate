@@ -2,7 +2,7 @@ import { getDbRepo } from "@/lib/db/repository";
 import { generateRandomToken, hashToken } from "@/lib/security/crypto";
 import { recordAuditEvent } from "./audit";
 import { dispatchNotification } from "./notifications";
-import { requireEstateOwner } from "./access-control";
+import { requireEstateOwner, requireVerifiedEmail } from "./access-control";
 import type {
   AssetPermission,
   Beneficiary,
@@ -41,7 +41,7 @@ export async function inviteBeneficiary(
   const beneficiary = await repo.createBeneficiary({
     estate_id: estate.id,
     owner_id: owner.id,
-    user_id: matchingProfile?.id ?? null,
+    user_id: matchingProfile?.email_verified ? matchingProfile.id : null,
     full_name: input.fullName,
     email,
     relationship: input.relationship,
@@ -63,7 +63,7 @@ export async function inviteBeneficiary(
   });
 
   const invitationUrl = `/invitations/accept?token=${encodeURIComponent(rawToken)}`;
-  if (matchingProfile) {
+  if (matchingProfile?.email_verified) {
     await dispatchNotification({
       userId: matchingProfile.id,
       userEmail: email,
@@ -117,7 +117,7 @@ export async function inviteTrustedVerifier(
   const verifier = await repo.createVerifier({
     estate_id: estate.id,
     owner_id: owner.id,
-    user_id: matchingProfile?.id ?? null,
+    user_id: matchingProfile?.email_verified ? matchingProfile.id : null,
     full_name: input.fullName,
     email,
     relationship: input.relationship,
@@ -139,7 +139,7 @@ export async function inviteTrustedVerifier(
   });
 
   const invitationUrl = `/invitations/accept?token=${encodeURIComponent(rawToken)}`;
-  if (matchingProfile) {
+  if (matchingProfile?.email_verified) {
     await dispatchNotification({
       userId: matchingProfile.id,
       userEmail: email,
@@ -173,6 +173,7 @@ export async function respondToInvitation(params: {
   decision: "accept" | "decline";
 }): Promise<Invitation> {
   const repo = getDbRepo();
+  requireVerifiedEmail(params.user);
   const inv = params.rawToken
     ? await repo.getInvitationByTokenHash(hashToken(params.rawToken))
     : params.invitationId

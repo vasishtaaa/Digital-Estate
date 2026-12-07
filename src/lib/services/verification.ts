@@ -10,6 +10,7 @@ import {
   getAcceptedBeneficiaryForEstate,
   getAcceptedVerifierForEstate,
   requireEstateOwner,
+  requireVerifiedEmail,
 } from "./access-control";
 import type {
   AccessRequest,
@@ -28,6 +29,7 @@ export async function submitEmergencyAccessRequest(
     assetIds: string[];
   }
 ): Promise<AccessRequest> {
+  requireVerifiedEmail(user);
   const repo = getDbRepo();
   const estate = await repo.getEstateById(input.estateId);
   if (!estate) throw new Error("Estate not found.");
@@ -139,6 +141,7 @@ export async function uploadVerificationEvidence(params: {
   mimeType: string;
   plaintextBuffer: Buffer;
 }): Promise<VerificationEvidence> {
+  requireVerifiedEmail(params.user);
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
   if (!req) throw new Error("Access request not found.");
@@ -207,7 +210,7 @@ export async function decryptAuthorizedEvidence(params: {
   if (!estate) throw new Error("Estate not found.");
 
   const isOwner = estate.owner_id === params.user.id;
-  const isUploader = ev.uploaded_by === params.user.id;
+  const isUploader = params.user.email_verified && ev.uploaded_by === params.user.id;
   const isVerifier = Boolean(
     await getAcceptedVerifierForEstate(ev.estate_id, params.user)
   );
@@ -254,6 +257,7 @@ export async function submitVerifierDecision(params: {
   decision: VerificationDecision;
   comment: string;
 }): Promise<{ request: AccessRequest; approveCount: number; rejectCount: number }> {
+  requireVerifiedEmail(params.verifierUser);
   const repo = getDbRepo();
   const res = await repo.castVerificationVoteAtomic({
     requestId: params.requestId,

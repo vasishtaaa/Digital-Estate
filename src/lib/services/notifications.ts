@@ -57,6 +57,7 @@ export async function dispatchNotification(params: {
   actionUrl?: string | null;
   emailSubject?: string;
   emailBody?: string;
+  privateEmail?: boolean;
 }): Promise<NotificationItem> {
   const emailSubject = params.emailSubject ?? `[DigitalEstate] ${params.title}`;
   const emailBody = params.emailBody ?? params.message;
@@ -77,7 +78,7 @@ export async function dispatchNotification(params: {
     action_url: params.actionUrl ?? null,
     delivery_channel: deliveryChannel,
     email_subject: params.userEmail ? emailSubject : null,
-    email_preview:
+    email_preview: params.privateEmail ? null :
       params.userEmail && deliveryChannel === "dev_simulator"
         ? `[SIMULATED EMAIL to ${params.userEmail}] ${emailBody}`
         : params.userEmail

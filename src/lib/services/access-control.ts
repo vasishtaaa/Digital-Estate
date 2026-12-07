@@ -41,16 +41,23 @@ export async function requireEstateOwner(
   return estate;
 }
 
+export class ForbiddenError extends Error {}
+
+export function requireVerifiedEmail(user: Profile) {
+  if (!user.email_verified) throw new ForbiddenError("Forbidden: Verify your email address first.");
+}
+
 export async function getAcceptedBeneficiaryForEstate(
   estateId: string,
   user: Profile
 ): Promise<Beneficiary | null> {
+  if (!user.email_verified) return null;
   const list = await getDbRepo().listBeneficiariesByEstate(estateId);
   return (
     list.find(
       (b) =>
         b.status === "accepted" &&
-        (b.user_id === user.id || b.email.toLowerCase() === user.email.toLowerCase())
+        b.user_id === user.id
     ) ?? null
   );
 }
@@ -59,12 +66,13 @@ export async function getAcceptedVerifierForEstate(
   estateId: string,
   user: Profile
 ): Promise<TrustedVerifier | null> {
+  if (!user.email_verified) return null;
   const list = await getDbRepo().listVerifiersByEstate(estateId);
   return (
     list.find(
       (v) =>
         v.status === "accepted" &&
-        (v.user_id === user.id || v.email.toLowerCase() === user.email.toLowerCase())
+        v.user_id === user.id
     ) ?? null
   );
 }
@@ -91,6 +99,7 @@ export async function authorizeAssetFileAccess(params: {
     return { allowed: true, asset };
   }
 
+  requireVerifiedEmail(params.user);
   // Administrators and verifiers NEVER bypass asset encryption to view owner vault files
   const ben = await getAcceptedBeneficiaryForEstate(file.estate_id, params.user);
   if (!ben) {

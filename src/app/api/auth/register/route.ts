@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
           full_name: res.profile.full_name,
           email_verified: res.profile.email_verified,
         },
-        verificationUrlPreview: res.verificationUrlPreview,
+        ...(process.env.NODE_ENV === "development" ? { verificationUrlPreview: res.verificationUrlPreview } : {}),
       },
       201
     );

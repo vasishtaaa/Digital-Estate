@@ -14,7 +14,11 @@ export async function GET() {
 
   const notifications = await getDbRepo().listNotificationsByUser(auth.user.id);
   return jsonOk({
-    notifications,
+    notifications: notifications.map((item) => ({
+      ...item,
+      action_url: item.action_url?.includes("token=") ? null : item.action_url,
+      email_preview: item.email_preview?.includes("token=") ? null : item.email_preview,
+    })),
     unreadCount: notifications.filter((n) => !n.is_read).length,
   });
 }

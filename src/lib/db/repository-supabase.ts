@@ -62,7 +62,7 @@ export const supabaseRepo = {
     const { data } = await admin()
       .from("profiles")
       .select("*")
-      .ilike("email", email)
+      .eq("email", email.toLowerCase())
       .maybeSingle();
     return data ? mapProfile(data) : null;
   },
@@ -267,11 +267,11 @@ export const supabaseRepo = {
       .order("created_at", { ascending: true });
     return (data ?? []).map(mapBeneficiary);
   },
-  async listBeneficiariesByUser(userId: string, email: string): Promise<Beneficiary[]> {
+  async listBeneficiariesByUser(userId: string): Promise<Beneficiary[]> {
     const { data } = await admin()
       .from("beneficiaries")
       .select("*")
-      .or(`user_id.eq.${userId},email.ilike.${email}`);
+      .eq("user_id", userId);
     return (data ?? []).map(mapBeneficiary);
   },
   async getBeneficiaryById(id: string): Promise<Beneficiary | null> {
@@ -325,11 +325,11 @@ export const supabaseRepo = {
       .order("created_at", { ascending: true });
     return (data ?? []).map(mapVerifier);
   },
-  async listVerifiersByUser(userId: string, email: string): Promise<TrustedVerifier[]> {
+  async listVerifiersByUser(userId: string): Promise<TrustedVerifier[]> {
     const { data } = await admin()
       .from("trusted_verifiers")
       .select("*")
-      .or(`user_id.eq.${userId},email.ilike.${email}`);
+      .eq("user_id", userId);
     return (data ?? []).map(mapVerifier);
   },
   async getVerifierById(id: string): Promise<TrustedVerifier | null> {
@@ -379,7 +379,7 @@ export const supabaseRepo = {
     const { data } = await admin()
       .from("invitations")
       .select("*")
-      .ilike("invitee_email", email)
+      .eq("invitee_email", email.toLowerCase())
       .order("created_at", { ascending: false });
     return (data ?? []).map(mapInvitation);
   },

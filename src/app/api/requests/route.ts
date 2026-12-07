@@ -19,8 +19,8 @@ export async function GET(req: NextRequest) {
 
   const [ownedEstates, benRecords, verRecords] = await Promise.all([
     repo.listEstatesByOwner(auth.user.id),
-    repo.listBeneficiariesByUser(auth.user.id, auth.user.email),
-    repo.listVerifiersByUser(auth.user.id, auth.user.email),
+    auth.user.email_verified ? repo.listBeneficiariesByUser(auth.user.id) : [],
+    auth.user.email_verified ? repo.listVerifiersByUser(auth.user.id) : [],
   ]);
 
   const seenIds = new Set<string>();
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  if (scope === "beneficiary" || scope === "all") {
+  if (auth.user.email_verified && (scope === "beneficiary" || scope === "all")) {
     for (const r of await repo.listAccessRequestsByRequester(auth.user.id)) {
       if (!seenIds.has(r.id)) {
         seenIds.add(r.id);

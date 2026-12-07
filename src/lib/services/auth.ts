@@ -91,6 +91,12 @@ export async function getCurrentSession(): Promise<{
       if (!user || user.app_metadata.demo_role) return null;
       const profile = await getDbRepo().getProfileById(user.id);
       if (!profile || profile.is_demo_account || profile.account_status !== "active") return null;
+      const verified = Boolean(user.email_confirmed_at && user.email?.toLowerCase() === profile.email.toLowerCase());
+      if (profile.email_verified !== verified) {
+        const synced = await getDbRepo().updateProfile(user.id, { email_verified: verified });
+        if (!synced || synced.email_verified !== verified) return null;
+        return { user: synced, sessionId: `supa:${user.id}` };
+      }
       return { user: profile, sessionId: `supa:${user.id}` };
     } catch {
       return null;
@@ -133,6 +139,10 @@ export async function registerUser(input: {
 }> {
   const email = input.email.toLowerCase();
   const repo = getDbRepo();
+  if (process.env.NODE_ENV === "production" && !isSupabaseConfigured() &&
+      (process.env.EMAIL_PROVIDER?.trim().toLowerCase() !== "resend" || !process.env.RESEND_API_KEY?.trim())) {
+    throw new Error("Email verification is unavailable. Registration is temporarily disabled.");
+  }
   const existing = await repo.getProfileByEmail(email);
   if (existing) {
     throw new Error("An account with this email address already exists.");
@@ -180,9 +190,9 @@ export async function registerUser(input: {
       type: "suspicious_activity",
       title: "Verify your DigitalEstate email",
       message: `Confirm your email address using the verification link.`,
-      actionUrl: verifyUrlPreview,
+      privateEmail: true,
       emailSubject: "Verify your DigitalEstate account",
-      emailBody: `Open ${verifyUrlPreview} to verify your email address.`,
+      emailBody: `Open ${new URL(verifyUrlPreview, getAppUrl()).href} to verify your email address.`,
     });
   }
 

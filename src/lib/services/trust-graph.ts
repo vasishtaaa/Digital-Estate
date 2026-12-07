@@ -49,12 +49,12 @@ export async function buildScopedTrustGraph(
   const myBeneficiary = beneficiaries.find(
     (b) =>
       b.status === "accepted" &&
-      (b.user_id === viewer.id || b.email.toLowerCase() === viewer.email.toLowerCase())
+      viewer.email_verified && b.user_id === viewer.id
   );
   const myVerifier = verifiers.find(
     (v) =>
       v.status === "accepted" &&
-      (v.user_id === viewer.id || v.email.toLowerCase() === viewer.email.toLowerCase())
+      viewer.email_verified && v.user_id === viewer.id
   );
 
   if (!isOwner && !myBeneficiary && !myVerifier) {

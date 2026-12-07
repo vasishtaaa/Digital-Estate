@@ -20,6 +20,7 @@ export async function GET() {
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 
+  if (!auth.user.email_verified) return jsonError("Verify your email address first.", 403);
   const repo = getDbRepo();
   const invitations = await repo.listInvitationsByEmail(auth.user.email);
   const enriched = await Promise.all(
@@ -27,7 +28,7 @@ export async function GET() {
       const estate = await repo.getEstateById(inv.estate_id);
       const owner = estate ? await repo.getProfileById(estate.owner_id) : null;
       return {
-        ...inv,
+        id: inv.id, role_type: inv.role_type, status: inv.status, expires_at: inv.expires_at,
         estateName: estate?.name ?? "Estate",
         ownerName: owner?.full_name ?? "Estate Owner",
       };
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       rawToken: parsed.data.token,
       decision: parsed.data.decision,
     });
-    return jsonOk({ invitation });
+    return jsonOk({ invitation: { id: invitation.id, status: invitation.status } });
   } catch (err) {
     return jsonError(
       err instanceof Error ? err.message : "Failed to respond to invitation.",
