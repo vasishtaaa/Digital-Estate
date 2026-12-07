@@ -119,15 +119,20 @@ export default function AccountSettingsPage() {
     await load();
   };
 
-  const disableMfa = async () => {
+  const disableMfa = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     const res = await fetch("/api/auth/mfa", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "disable" }),
+      body: JSON.stringify({ action: "disable", password: form.get("password"), code: form.get("code") }),
     });
     if (res.ok) {
       toast({ kind: "info", title: "TOTP MFA disabled" });
+      setTotpCode("");
       await load();
+    } else {
+      toast({ kind: "error", title: "Check your password and use a new authenticator code." });
     }
   };
 
@@ -210,9 +215,13 @@ export default function AccountSettingsPage() {
           </p>
 
           {data.user.mfa_enabled ? (
-            <Button variant="danger" size="sm" onClick={disableMfa}>
-              Disable MFA
-            </Button>
+            <form className="space-y-3" onSubmit={disableMfa}>
+              <FieldLabel htmlFor="disablePassword">Current password</FieldLabel>
+              <Input id="disablePassword" type="password" name="password" autoComplete="current-password" required />
+              <FieldLabel htmlFor="disableCode">New 6-digit authenticator code</FieldLabel>
+              <Input id="disableCode" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required />
+              <Button variant="danger" type="submit">Disable MFA</Button>
+            </form>
           ) : mfaSetup ? (
             <form onSubmit={confirmMfa} className="space-y-3">
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs space-y-1">

@@ -6,13 +6,13 @@ import {
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
-import { beginTotpEnrollment, confirmTotpEnrollment } from "@/lib/services/auth";
-import { getDbRepo } from "@/lib/db/repository";
+import { beginTotpEnrollment, confirmTotpEnrollment, disableMfa } from "@/lib/services/auth";
+
 
 const mfaActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("begin") }),
   z.object({ action: z.literal("confirm"), code: z.string().regex(/^\d{6}$/) }),
-  z.object({ action: z.literal("disable") }),
+  z.object({ action: z.literal("disable"), password: z.string().max(128).optional(), code: z.string().max(6).optional() }),
 ]);
 
 export async function POST(req: NextRequest) {
@@ -23,8 +23,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) return parsed.response;
 
   if (parsed.data.action === "begin") {
-    const res = await beginTotpEnrollment(auth.user);
-    return jsonOk(res);
+    if (auth.user.mfa_enabled) return jsonError("MFA already enabled.", 409);
+    return jsonOk(await beginTotpEnrollment(auth.user));
   }
 
   if (parsed.data.action === "confirm") {
@@ -35,9 +35,9 @@ export async function POST(req: NextRequest) {
     return jsonOk({ mfaEnabled: true });
   }
 
-  await getDbRepo().updateProfile(auth.user.id, {
-    mfa_enabled: false,
-    mfa_secret_encrypted: null,
-  });
+  const { password, code } = parsed.data;
+  if (!password || !code || !await disableMfa(auth.user, auth.sessionId, password, code)) {
+    return jsonError("Current password and a fresh authenticator code are required.", 403);
+  }
   return jsonOk({ mfaEnabled: false });
 }

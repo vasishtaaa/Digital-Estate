@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS profiles (
   email_verified INTEGER NOT NULL DEFAULT 0 CHECK (email_verified IN (0, 1)),
   mfa_enabled INTEGER NOT NULL DEFAULT 0 CHECK (mfa_enabled IN (0, 1)),
   mfa_secret_encrypted TEXT,
+  mfa_pending_secret_encrypted TEXT,
+  mfa_last_used_step INTEGER,
   is_demo_account INTEGER NOT NULL DEFAULT 0 CHECK (is_demo_account IN (0, 1)),
   failed_login_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_login_attempts >= 0),
   locked_until TEXT,

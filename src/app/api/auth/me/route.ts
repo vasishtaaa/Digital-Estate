@@ -73,7 +73,9 @@ export async function PATCH(req: NextRequest) {
     status: "success",
   });
 
-  return jsonOk({ user: updated });
+  if (!updated) return jsonError("Profile update failed.", 500);
+  return jsonOk({ user: { id: updated.id, full_name: updated.full_name,
+    preferred_name: updated.preferred_name, phone: updated.phone } });
 }
 
 export async function DELETE(req: NextRequest) {

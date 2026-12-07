@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { resetLocalDbConnectionForTests } from "@/lib/db/local-db";
+import { localRepo } from "@/lib/db/repository";
+import { computeTotpCode, buildTotpUri } from "@/lib/security/totp";
+import * as auth from "@/lib/services/auth";
+import * as http from "@/lib/api/http";
+import * as config from "@/lib/config";
+import * as supa from "@/lib/supabase/server";
+import * as db from "@/lib/db/repository";
+import { POST } from "@/app/api/auth/mfa/route";
+
+const account = { email: "mfa@test.local", fullName: "Test Account", password: "LongPassword123" };
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+  vi.stubEnv("DIGITALESTATE_DB_PATH", ":memory:");
+  vi.stubEnv("EMAIL_PROVIDER", "");
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  resetLocalDbConnectionForTests();
+  vi.unstubAllEnvs();
+});
+async function enroll() {
+  const { profile } = await auth.registerUser(account);
+  const { secret } = await auth.beginTotpEnrollment(profile);
+  const code = computeTotpCode(secret);
+  expect(await auth.confirmTotpEnrollment(profile, code)).toBe(true);
+  return { user: (await localRepo.getProfileById(profile.id))!, code, secret };
+}
+
+it("does not replace active enrollment or accept a replay", async () => {
+  const { user, code, secret } = await enroll();
+  await expect(auth.beginTotpEnrollment(user)).rejects.toThrow(/enabled/);
+  await expect(auth.loginWithPassword({ ...account, totpCode: code })).rejects.toThrow();
+  expect(buildTotpUri(user.email, secret)).toContain("DigitalEstate:mfa%40test.local");
+});
+it("denies disable without fresh factors", async () => {
+  const { user } = await enroll();
+  vi.spyOn(http, "requireApiAuth").mockResolvedValue({ user, sessionId: "test" });
+  const res = await POST(new NextRequest("https://estate.test/api/auth/mfa", {
+    method: "POST", body: JSON.stringify({ action: "disable" }),
+  }));
+  expect(res.status).toBe(403);
+  expect((await localRepo.getProfileById(user.id))?.mfa_enabled).toBe(true);
+});
+it("locks an account after repeated invalid codes", async () => {
+  const { user } = await enroll();
+  for (let n = 0; n < 6; n++) {
+    await expect(auth.loginWithPassword({ ...account, totpCode: "wrong" })).rejects.toThrow();
+  }
+  expect((await localRepo.getProfileById(user.id))?.locked_until).toBeTruthy();
+});
+it("signs out a Supabase password-only session when MFA is enabled", async () => {
+  const { user } = await enroll();
+  const signOut = vi.fn().mockResolvedValue({ error: null });
+  vi.spyOn(config, "isSupabaseConfigured").mockReturnValue(true);
+  vi.spyOn(db, "getDbRepo").mockReturnValue(localRepo);
+  vi.spyOn(supa, "createSupabaseServerClient").mockResolvedValue({
+    auth: { signOut, signInWithPassword: async () => ({ data: { user: { id: user.id, app_metadata: {} } } }) },
+  } as unknown as Awaited<ReturnType<typeof supa.createSupabaseServerClient>>);
+  expect(await auth.loginWithPassword(account)).toEqual({ status: "mfa_required" });
+  expect(signOut).toHaveBeenCalledOnce();
+});
+
+it("consumes only one concurrent code and requires a new step for disabling", async () => {
+  const { user, secret } = await enroll();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.now() + 30000);
+  const code = computeTotpCode(secret);
+  const login = () => auth.loginWithPassword({ ...account, totpCode: code });
+  const attempts = await Promise.allSettled([login(), login()]);
+  expect(attempts.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  const current = (await localRepo.getProfileById(user.id))!;
+  expect(await auth.disableMfa(current, "current", account.password, code)).toBe(false);
+  vi.setSystemTime(Date.now() + 30000);
+  expect(await auth.disableMfa(current, "current", account.password, computeTotpCode(secret))).toBe(true);
+  expect((await localRepo.getProfileById(user.id))?.mfa_enabled).toBe(false);
+});

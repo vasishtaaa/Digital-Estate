@@ -14,7 +14,8 @@ import {
   verifyPassword,
   verifySessionCookie,
 } from "@/lib/security/crypto";
-import { buildTotpUri, generateTotpSecret, verifyTotpCode } from "@/lib/security/totp";
+import { checkRateLimit } from "@/lib/security/rate-limit";
+import { buildTotpUri, generateTotpSecret, verifyTotpStep } from "@/lib/security/totp";
 import { recordAuditEvent } from "./audit";
 import { dispatchNotification } from "./notifications";
 import type { Profile } from "@/types/database";
@@ -78,6 +79,34 @@ export async function clearSessionCookie() {
   }
 }
 
+// Supabase password sessions alone do not prove completion of our second factor.
+async function proofId(client: Awaited<ReturnType<typeof createSupabaseServerClient>>, packed: string) {
+  const { data, error } = await client.auth.getClaims();
+  const session = data?.claims.session_id;
+  if (error || typeof session !== "string" || !session) throw new Error("Invalid session");
+  return hashToken(session + ":" + packed);
+}
+
+async function checkFactor(profile: Profile, code: string, action: "enable" | "login" | "disable") {
+  const repo = getDbRepo();
+  if (profile.locked_until && Date.parse(profile.locked_until) > Date.now()) return false;
+  if (!checkRateLimit((action === "enable" ? "enroll:" : "mfa:") + profile.id, 5, 300000).allowed) return false;
+  const packed = action === "enable" ? profile.mfa_pending_secret_encrypted : profile.mfa_secret_encrypted;
+  if (!packed || profile.mfa_enabled !== (action !== "enable")) return false;
+  const [ciphertext, iv, tag] = packed.split(".");
+  const secret = decryptText(ciphertext, iv, tag, "mfa:" + profile.id);
+  const step = verifyTotpStep(secret, code, Date.now(), profile.mfa_last_used_step);
+  if (step !== null && await repo.consumeMfaStep(profile.id, packed, step, action)) return true;
+  const attempts = profile.failed_login_attempts + 1;
+  await repo.updateProfile(profile.id, {
+    failed_login_attempts: attempts,
+    locked_until: attempts >= MAX_FAILED_ATTEMPTS ? new Date(Date.now() + LOCKOUT_MINUTES * 60000).toISOString() : null,
+  });
+  await recordAuditEvent({ actorId: profile.id, action: "auth.mfa_failed",
+    resourceType: "profile", resourceId: profile.id, status: "denied" });
+  return false;
+}
+
 export async function getCurrentSession(): Promise<{
   user: Profile;
   sessionId: string;
@@ -91,6 +120,11 @@ export async function getCurrentSession(): Promise<{
       if (!user || user.app_metadata.demo_role) return null;
       const profile = await getDbRepo().getProfileById(user.id);
       if (!profile || profile.is_demo_account || profile.account_status !== "active") return null;
+      if (profile.mfa_enabled) {
+        const proof = verifySessionCookie((await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "");
+        if (!profile.mfa_secret_encrypted || proof?.uid !== user.id ||
+            proof.sid !== await proofId(supabase, profile.mfa_secret_encrypted)) return null;
+      }
       const verified = Boolean(user.email_confirmed_at && user.email?.toLowerCase() === profile.email.toLowerCase());
       if (profile.email_verified !== verified) {
         const synced = await getDbRepo().updateProfile(user.id, { email_verified: verified });
@@ -272,6 +306,17 @@ export async function loginWithPassword(input: {
       await supabase.auth.signOut();
       throw new Error("Account is suspended or locked.");
     }
+    if (profile.mfa_enabled) {
+      let verified = false;
+      try {
+        if (!input.totpCode) return { status: "mfa_required" };
+        if (!await checkFactor(profile, input.totpCode, "login")) throw new Error("Invalid authentication code.");
+        await setSessionCookie(profile.id, await proofId(supabase, profile.mfa_secret_encrypted!));
+        verified = true;
+      } finally {
+        if (!verified) await supabase.auth.signOut({ scope: "local" });
+      }
+    }
     await recordAuditEvent({
       actorId: profile.id,
       actorEmail: profile.email,
@@ -345,29 +390,9 @@ export async function loginWithPassword(input: {
     throw new Error("Invalid email or password.");
   }
 
-  if (profile.mfa_enabled && profile.mfa_secret_encrypted) {
-    if (!input.totpCode) {
-      return { status: "mfa_required" };
-    }
-    const secret = decryptText(
-      profile.mfa_secret_encrypted.split(".")[0],
-      profile.mfa_secret_encrypted.split(".")[1],
-      profile.mfa_secret_encrypted.split(".")[2],
-      `mfa:${profile.id}`
-    );
-    if (!verifyTotpCode(secret, input.totpCode)) {
-      await recordAuditEvent({
-        actorId: profile.id,
-        actorEmail: profile.email,
-        actorRole: profile.platform_role,
-        action: "auth.mfa_failed",
-        resourceType: "session",
-        resourceId: profile.id,
-        status: "denied",
-        ipAddress: ip,
-      });
-      throw new Error("Invalid 6-digit authentication code.");
-    }
+  if (profile.mfa_enabled) {
+    if (!input.totpCode) return { status: "mfa_required" };
+    if (!await checkFactor(profile, input.totpCode, "login")) throw new Error("Invalid authentication code.");
   }
 
   await localRepo.updateProfile(profile.id, {
@@ -496,10 +521,9 @@ export async function beginTotpEnrollment(user: Profile): Promise<{
   const secret = generateTotpSecret();
   const encrypted = encryptText(secret, `mfa:${user.id}`);
   const packed = `${encrypted.ciphertextBase64}.${encrypted.iv}.${encrypted.authTag}`;
-  await getDbRepo().updateProfile(user.id, {
-    mfa_secret_encrypted: packed,
-    mfa_enabled: false,
-  });
+  if (user.mfa_enabled || !await getDbRepo().stageMfa(user.id, packed)) {
+    throw new Error("MFA already enabled.");
+  }
   return {
     secret,
     otpauthUri: buildTotpUri(user.email, secret),
@@ -511,12 +535,14 @@ export async function confirmTotpEnrollment(
   code: string
 ): Promise<boolean> {
   const fresh = await getDbRepo().getProfileById(user.id);
-  if (!fresh?.mfa_secret_encrypted) return false;
-  const parts = fresh.mfa_secret_encrypted.split(".");
-  if (parts.length !== 3) return false;
-  const secret = decryptText(parts[0], parts[1], parts[2], `mfa:${user.id}`);
-  if (!verifyTotpCode(secret, code)) return false;
-  await getDbRepo().updateProfile(user.id, { mfa_enabled: true });
+  if (!fresh || !await checkFactor(fresh, code, "enable")) return false;
+  if (isSupabaseConfigured()) {
+    const client = await createSupabaseServerClient();
+    await setSessionCookie(user.id, await proofId(client, fresh.mfa_pending_secret_encrypted!));
+  } else {
+    const current = await getCurrentSession();
+    await localRepo.revokeOtherSessions(user.id, current?.sessionId ?? "");
+  }
   await recordAuditEvent({
     actorId: user.id,
     actorEmail: user.email,
@@ -526,6 +552,31 @@ export async function confirmTotpEnrollment(
     resourceId: user.id,
     status: "success",
   });
+  return true;
+}
+
+export async function disableMfa(user: Profile, sessionId: string, password: string, code: string) {
+  if (!user.mfa_enabled || !password || !code ||
+      !checkRateLimit("disable:" + user.id, 5, 300000).allowed) return false;
+  if (isSupabaseConfigured()) {
+    const client = await createSupabaseServerClient();
+    const { data, error } = await client.auth.signInWithPassword({ email: user.email, password });
+    if (error || data.user?.id !== user.id) return false;
+    if (!await checkFactor(user, code, "disable")) {
+      await client.auth.signOut({ scope: "local" });
+      return false;
+    }
+    const result = await client.auth.signOut({ scope: "others" });
+    if (result.error) throw result.error;
+    await clearSessionCookie();
+  } else {
+    const credentials = await localRepo.getLocalCredentials(user.id);
+    if (!credentials || !verifyPassword(password, credentials.password_hash, credentials.password_salt) ||
+        !await checkFactor(user, code, "disable")) return false;
+    await localRepo.revokeOtherSessions(user.id, sessionId);
+  }
+  await recordAuditEvent({ actorId: user.id, actorEmail: user.email, actorRole: user.platform_role,
+    action: "auth.mfa_disabled", resourceType: "profile", resourceId: user.id, status: "success" });
   return true;
 }
 

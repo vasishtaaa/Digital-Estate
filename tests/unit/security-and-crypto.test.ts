@@ -11,7 +11,7 @@ import {
 } from "@/lib/security/crypto";
 import { validateUploadedFile } from "@/lib/security/file-validation";
 import { checkRateLimit, resetRateLimitForTests } from "@/lib/security/rate-limit";
-import { computeTotpCode, generateTotpSecret, verifyTotpCode } from "@/lib/security/totp";
+import { computeTotpCode, generateTotpSecret, verifyTotpStep } from "@/lib/security/totp";
 import { hasDisallowedCredentialWarning } from "@/lib/validation/schemas";
 
 describe("Security & Cryptography Primitives", () => {
@@ -68,8 +68,8 @@ describe("Security & Cryptography Primitives", () => {
     const now = Date.now();
     const code = computeTotpCode(secret, now);
     expect(code).toMatch(/^\d{6}$/);
-    expect(verifyTotpCode(secret, code, now)).toBe(true);
-    expect(verifyTotpCode(secret, "000000", now + 600_000)).toBe(false);
+    expect(verifyTotpStep(secret, code, now)).toBe(Math.floor(now / 30000));
+    expect(verifyTotpStep(secret, "invalid", now + 600_000)).toBeNull();
   });
 
   it("validates uploaded file signatures and blocks executable/HTML payloads", () => {

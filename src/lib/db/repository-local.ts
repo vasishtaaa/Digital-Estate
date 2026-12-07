@@ -80,6 +80,23 @@ export interface LocalSessionRecord {
 
 export const localRepo = {
   // ---- Profiles & Local Auth ----
+  async stageMfa(id: string, secret: string) {
+    return !!getLocalDb().prepare("UPDATE profiles SET mfa_pending_secret_encrypted=? WHERE id=? AND mfa_enabled=0")
+      .run(secret, id).changes;
+  },
+  async consumeMfaStep(id: string, secret: string, step: number, action: "enable" | "login" | "disable") {
+    const enabling = action === "enable";
+    const column = enabling ? "mfa_pending_secret_encrypted" : "mfa_secret_encrypted";
+    return !!getLocalDb().prepare(`UPDATE profiles SET mfa_last_used_step=?, mfa_enabled=?,
+      mfa_secret_encrypted=?, mfa_pending_secret_encrypted=NULL, failed_login_attempts=0, locked_until=NULL
+      WHERE id=? AND mfa_enabled=? AND ${column}=? AND (mfa_last_used_step IS NULL OR mfa_last_used_step < ?)`)
+      .run(step, action === "disable" ? 0 : 1, action === "disable" ? null : secret,
+        id, enabling ? 0 : 1, secret, step).changes;
+  },
+  async revokeOtherSessions(id: string, current: string) {
+    getLocalDb().prepare("UPDATE local_sessions SET revoked_at=? WHERE user_id=? AND id<>? AND revoked_at IS NULL")
+      .run(nowIso(), id, current);
+  },
   async getProfileById(id: string): Promise<Profile | null> {
     const r = queryOne("SELECT * FROM profiles WHERE id = ?", [id]);
     return r ? mapProfile(r) : null;
@@ -131,8 +148,6 @@ export const localRepo = {
       phone: string | null;
       account_status: "active" | "suspended" | "locked";
       email_verified: boolean;
-      mfa_enabled: boolean;
-      mfa_secret_encrypted: string | null;
       failed_login_attempts: number;
       locked_until: string | null;
     }>
@@ -144,7 +159,7 @@ export const localRepo = {
       .prepare(
         `UPDATE profiles SET
           full_name = ?, preferred_name = ?, phone = ?, account_status = ?,
-          email_verified = ?, mfa_enabled = ?, mfa_secret_encrypted = ?,
+          email_verified = ?,
           failed_login_attempts = ?, locked_until = ?, updated_at = ?
         WHERE id = ?`
       )
@@ -154,10 +169,6 @@ export const localRepo = {
         patch.phone !== undefined ? patch.phone : existing.phone,
         patch.account_status ?? existing.account_status,
         (patch.email_verified ?? existing.email_verified) ? 1 : 0,
-        (patch.mfa_enabled ?? existing.mfa_enabled) ? 1 : 0,
-        patch.mfa_secret_encrypted !== undefined
-          ? patch.mfa_secret_encrypted
-          : (existing.mfa_secret_encrypted ?? null),
         patch.failed_login_attempts ?? existing.failed_login_attempts,
         patch.locked_until !== undefined ? patch.locked_until : existing.locked_until,
         now,

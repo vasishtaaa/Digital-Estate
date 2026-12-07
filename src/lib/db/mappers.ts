@@ -42,6 +42,8 @@ export function mapProfile(row: Row): Profile {
     email_verified: toBool(row.email_verified),
     mfa_enabled: toBool(row.mfa_enabled),
     mfa_secret_encrypted: toNullableStr(row.mfa_secret_encrypted),
+    mfa_pending_secret_encrypted: toNullableStr(row.mfa_pending_secret_encrypted),
+    mfa_last_used_step: row.mfa_last_used_step == null ? null : toNum(row.mfa_last_used_step),
     is_demo_account: toBool(row.is_demo_account),
     failed_login_attempts: toNum(row.failed_login_attempts),
     locked_until: toNullableStr(row.locked_until),

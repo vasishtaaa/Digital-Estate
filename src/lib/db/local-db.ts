@@ -31,6 +31,13 @@ export function getLocalDb(): DatabaseSync {
 
   const db = new DatabaseSync(targetPath);
   db.exec(SQLITE_DDL);
+  const columns = db.prepare("PRAGMA table_info(profiles)").all();
+  if (!columns.some((c) => c.name === "mfa_pending_secret_encrypted")) {
+    db.exec("ALTER TABLE profiles ADD COLUMN mfa_pending_secret_encrypted TEXT");
+  }
+  if (!columns.some((c) => c.name === "mfa_last_used_step")) {
+    db.exec("ALTER TABLE profiles ADD COLUMN mfa_last_used_step INTEGER");
+  }
   if (!db.prepare("PRAGMA table_info(checkin_settings)").all().some((c) => c.name === "last_reminder_at")) {
     db.exec("ALTER TABLE checkin_settings ADD COLUMN last_reminder_at TEXT");
   }

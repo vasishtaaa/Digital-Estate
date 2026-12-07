@@ -54,6 +54,24 @@ function unwrap<T>(data: T | null, error: { message: string } | null, msg: strin
 }
 
 export const supabaseRepo = {
+  async stageMfa(id: string, secret: string) {
+    const { data, error } = await admin().from("profiles").update({ mfa_pending_secret_encrypted: secret })
+      .eq("id", id).eq("mfa_enabled", false).select("id").maybeSingle();
+    if (error) throw error;
+    return !!data;
+  },
+  async consumeMfaStep(id: string, secret: string, step: number, action: "enable" | "login" | "disable") {
+    const enabling = action === "enable";
+    const { data, error } = await admin().from("profiles").update({
+      mfa_last_used_step: step, mfa_enabled: action !== "disable",
+      mfa_secret_encrypted: action === "disable" ? null : secret,
+      mfa_pending_secret_encrypted: null, failed_login_attempts: 0, locked_until: null,
+    }).eq("id", id).eq("mfa_enabled", !enabling)
+      .eq(enabling ? "mfa_pending_secret_encrypted" : "mfa_secret_encrypted", secret)
+      .or(`mfa_last_used_step.is.null,mfa_last_used_step.lt.${step}`).select("id").maybeSingle();
+    if (error) throw error;
+    return !!data;
+  },
   async getProfileById(id: string): Promise<Profile | null> {
     const { data } = await admin().from("profiles").select("*").eq("id", id).maybeSingle();
     return data ? mapProfile(data) : null;
@@ -107,8 +125,6 @@ export const supabaseRepo = {
       phone: string | null;
       account_status: "active" | "suspended" | "locked";
       email_verified: boolean;
-      mfa_enabled: boolean;
-      mfa_secret_encrypted: string | null;
       failed_login_attempts: number;
       locked_until: string | null;
     }>

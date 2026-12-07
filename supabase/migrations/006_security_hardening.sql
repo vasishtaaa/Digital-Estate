@@ -95,4 +95,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.respond_pending_invitation FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.respond_pending_invitation TO service_role;
+ALTER TABLE public.profiles
+  ADD COLUMN mfa_pending_secret_encrypted text,
+  ADD COLUMN mfa_last_used_step bigint;
 COMMIT;

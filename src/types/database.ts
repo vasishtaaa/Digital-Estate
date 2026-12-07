@@ -97,6 +97,8 @@ export interface Profile {
   email_verified: boolean;
   mfa_enabled: boolean;
   mfa_secret_encrypted?: string | null;
+  mfa_pending_secret_encrypted?: string | null;
+  mfa_last_used_step?: number | null;
   is_demo_account: boolean;
   failed_login_attempts: number;
   locked_until: string | null;
