@@ -21,3 +21,8 @@ for (const table of ["assets", "beneficiaries", "trusted_verifiers"]) {
     }
   });
 }
+
+it("removes the broad profile update policy without granting protected columns", () => {
+  expect(sql).toContain('DROP POLICY "Users update own profile" ON public.profiles;');
+  expect(sql).not.toMatch(/GRANT\s+UPDATE[^;]*ON\s+public\.profiles/i);
+});

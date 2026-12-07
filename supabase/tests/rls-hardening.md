@@ -19,3 +19,15 @@ ALTER TABLE public.beneficiaries VALIDATE CONSTRAINT beneficiaries_estate_owner_
 SELECT r.id FROM public.trusted_verifiers r LEFT JOIN public.estates e ON e.id=r.estate_id AND e.owner_id=r.owner_id WHERE e.id IS NULL;
 ALTER TABLE public.trusted_verifiers VALIDATE CONSTRAINT trusted_verifiers_estate_owner_fk;
 ```
+
+## Profile update denial
+
+Use an active disposable staging account. Set ME to its UUID and JWT to its normal authenticated access token. Verify the profile is readable before testing the write so an expired JWT cannot pass the test.
+
+```sh
+set -eu
+profile="$URL/rest/v1/profiles?id=eq.$ME"
+curl -fsS "$profile&select=id" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $JWT" | jq -e --arg id "$ME" 'length == 1 and .[0].id == $id'
+code=$(curl -sS -o /dev/null -w '%{http_code}' "$profile" -X PATCH -H "apikey: $ANON_KEY" -H "Authorization: Bearer $JWT" -H "Content-Type: application/json" --data '{"account_status":"active"}')
+test "$code" = 403
+```

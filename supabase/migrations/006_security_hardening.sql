@@ -67,4 +67,5 @@ ALTER TABLE public.beneficiaries ADD CONSTRAINT beneficiaries_estate_owner_fk
   FOREIGN KEY (estate_id, owner_id) REFERENCES public.estates (id, owner_id) NOT VALID;
 ALTER TABLE public.trusted_verifiers ADD CONSTRAINT trusted_verifiers_estate_owner_fk
   FOREIGN KEY (estate_id, owner_id) REFERENCES public.estates (id, owner_id) NOT VALID;
+DROP POLICY "Users update own profile" ON public.profiles;
 COMMIT;
