@@ -12,7 +12,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ assetId: string }> }
 ) {
-  const limited = enforceRateLimit(req, "vault:upload", 20, 60_000);
+  const limited = await enforceRateLimit(req, "vault:upload", 20, 60_000);
   if (limited) return limited;
 
   const auth = await requireApiAuth();

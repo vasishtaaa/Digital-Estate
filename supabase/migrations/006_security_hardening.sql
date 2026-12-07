@@ -328,4 +328,47 @@ REVOKE EXECUTE ON FUNCTION public.cancel_access_request(uuid,uuid,text),
 GRANT EXECUTE ON FUNCTION public.cancel_access_request(uuid,uuid,text),
   public.cast_verification_vote(uuid,uuid,text,text), public.finalize_waiting_period_release(uuid,integer)
   TO service_role;
+
+CREATE TABLE public.rate_limits (key text PRIMARY KEY, window_start timestamptz NOT NULL, count integer NOT NULL);
+ALTER TABLE public.rate_limits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.rate_limits FROM PUBLIC, anon, authenticated;
+GRANT SELECT, DELETE ON public.rate_limits TO service_role;
+CREATE FUNCTION public.check_rate_limit(p_key text, p_max integer, p_window_seconds integer)
+RETURNS TABLE (allowed boolean, retry_after_seconds integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE started timestamptz; hits integer; duration interval := make_interval(secs=>p_window_seconds);
+BEGIN
+  INSERT INTO public.rate_limits AS r (key,window_start,count) VALUES (p_key,now(),1)
+  ON CONFLICT(key) DO UPDATE SET
+    window_start=CASE WHEN r.window_start<=now()-duration THEN now() ELSE r.window_start END,
+    count=CASE WHEN r.window_start<=now()-duration THEN 1 ELSE r.count+1 END
+  RETURNING r.window_start,r.count INTO started,hits;
+  allowed := hits<=p_max;
+  retry_after_seconds := CASE WHEN allowed THEN 0 ELSE greatest(1,ceil(extract(epoch FROM started+duration-now()))::int) END;
+  RETURN NEXT;
+END $$;
+REVOKE ALL ON FUNCTION public.check_rate_limit FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_rate_limit TO service_role;
+
+CREATE FUNCTION public.submit_access_request(p_request jsonb, p_assets uuid[])
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE r public.access_requests%ROWTYPE;
+BEGIN
+  r := jsonb_populate_record(NULL::public.access_requests,p_request);
+  PERFORM 1 FROM public.beneficiaries WHERE id=r.beneficiary_id AND estate_id=r.estate_id
+    AND user_id=r.requester_user_id AND status='accepted' FOR UPDATE;
+  IF NOT FOUND OR coalesce(cardinality(p_assets),0)=0 THEN RAISE EXCEPTION 'Invalid request'; END IF;
+  IF EXISTS (SELECT 1 FROM public.access_requests ar JOIN public.request_assets ra ON ar.id=ra.access_request_id
+    WHERE ar.beneficiary_id=r.beneficiary_id AND ar.estate_id=r.estate_id AND ra.asset_id=ANY(p_assets)
+      AND ar.status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved'))
+  THEN RAISE EXCEPTION 'Already open' USING ERRCODE='23505'; END IF;
+  INSERT INTO public.access_requests(estate_id,beneficiary_id,requester_user_id,reason,explanation,status,
+    required_approvals_snapshot,waiting_period_hours_snapshot,submitted_at)
+    VALUES(r.estate_id,r.beneficiary_id,r.requester_user_id,r.reason,r.explanation,'awaiting_verification',
+      r.required_approvals_snapshot,r.waiting_period_hours_snapshot,now()) RETURNING * INTO r;
+  INSERT INTO public.request_assets(access_request_id,asset_id) SELECT r.id,unnest(p_assets);
+  RETURN to_jsonb(r);
+END $$;
+REVOKE ALL ON FUNCTION public.submit_access_request FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_access_request TO service_role;
 COMMIT;

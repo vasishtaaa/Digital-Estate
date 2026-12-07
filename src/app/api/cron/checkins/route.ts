@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { runCheckinSweep } from "@/lib/services/checkin-scheduler";
-import { cleanupRateLimits } from "@/lib/security/rate-limit";
+import { rateLimiter } from "@/lib/security/rate-limit";
 
 function digest(value: string) {
   return createHash("sha256").update(value).digest();
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     return new Response(null, { status: 401 });
   }
   try {
-    cleanupRateLimits();
+    await rateLimiter().cleanup();
     return Response.json(await runCheckinSweep());
   } catch {
     return Response.json({ error: "Check-in sweep incomplete" }, { status: 500 });

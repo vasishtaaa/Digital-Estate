@@ -9,7 +9,7 @@ import { resetPasswordSchema } from "@/lib/validation/schemas";
 import { completePasswordReset } from "@/lib/services/auth";
 
 export async function POST(req: NextRequest) {
-  const limited = enforceRateLimit(req, "auth:reset", 10, 60_000);
+  const limited = await enforceRateLimit(req, "auth:reset", 10, 60_000);
   if (limited) return limited;
 
   const parsed = await parseBodyWithSchema(req, resetPasswordSchema);

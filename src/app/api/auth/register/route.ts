@@ -1,3 +1,4 @@
+import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
   enforceRateLimit,
@@ -11,11 +12,13 @@ import { createDirectSessionForUser, registerUser } from "@/lib/services/auth";
 import { isSupabaseConfigured } from "@/lib/config";
 
 export async function POST(req: NextRequest) {
-  const limited = enforceRateLimit(req, "auth:register", 10, 60_000);
+  const limited = await enforceRateLimit(req, "auth:register", 10, 60_000);
   if (limited) return limited;
 
   const parsed = await parseBodyWithSchema(req, registerSchema);
   if (!parsed.ok) return parsed.response;
+  const throttled = await enforceIdentityLimit("registration", parsed.data.email, 5, 3600000);
+  if (throttled) return throttled;
 
   try {
     const res = await registerUser(parsed.data);

@@ -6,7 +6,7 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ token: string }> }
 ) {
-  const limited = enforceRateLimit(req, "emergency-card:public", 30, 60_000);
+  const limited = await enforceRateLimit(req, "emergency-card:public", 30, 60_000);
   if (limited) return limited;
 
   const { token } = await context.params;

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { resetRateLimitForTests } from "@/lib/security/rate-limit";
 import { NextRequest } from "next/server";
 import { resetLocalDbConnectionForTests } from "@/lib/db/local-db";
 import { localRepo } from "@/lib/db/repository";
@@ -17,6 +18,7 @@ beforeEach(() => {
   vi.stubEnv("EMAIL_PROVIDER", "");
 });
 afterEach(() => {
+  resetRateLimitForTests();
   vi.restoreAllMocks();
   vi.useRealTimers();
   resetLocalDbConnectionForTests();
@@ -45,12 +47,14 @@ it("denies disable without fresh factors", async () => {
   expect(res.status).toBe(403);
   expect((await localRepo.getProfileById(user.id))?.mfa_enabled).toBe(true);
 });
-it("locks an account after repeated invalid codes", async () => {
+it("limits repeated invalid codes without setting a global account lock", async () => {
   const { user } = await enroll();
   for (let n = 0; n < 6; n++) {
     await expect(auth.loginWithPassword({ ...account, totpCode: "wrong" })).rejects.toThrow();
   }
-  expect((await localRepo.getProfileById(user.id))?.locked_until).toBeTruthy();
+  const fresh = await localRepo.getProfileById(user.id);
+  expect(fresh?.locked_until).toBeNull();
+  expect(fresh?.failed_login_attempts).toBe(5);
 });
 it("signs out a Supabase password-only session when MFA is enabled", async () => {
   const { user } = await enroll();
@@ -77,4 +81,13 @@ it("consumes only one concurrent code and requires a new step for disabling", as
   vi.setSystemTime(Date.now() + 30000);
   expect(await auth.disableMfa(current, "current", account.password, computeTotpCode(secret))).toBe(true);
   expect((await localRepo.getProfileById(user.id))?.mfa_enabled).toBe(false);
+});
+
+it("uses the same public failure for unknown, suspended and locked accounts", async () => {
+  const { profile } = await auth.registerUser(account);
+  for (const account_status of ["suspended", "locked"] as const) {
+    await localRepo.updateProfile(profile.id, { account_status });
+    await expect(auth.loginWithPassword(account)).rejects.toThrow(/^Invalid email or password\.$/);
+  }
+  await expect(auth.loginWithPassword({ ...account, email: "unknown@test.local" })).rejects.toThrow(/^Invalid email or password\.$/);
 });

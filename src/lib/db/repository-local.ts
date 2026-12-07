@@ -962,6 +962,12 @@ export const localRepo = {
     const id = crypto.randomUUID();
     const now = nowIso();
     runInTransaction((db) => {
+      const duplicate = db.prepare(`SELECT 1 FROM access_requests r JOIN request_assets ra ON ra.access_request_id=r.id
+        WHERE r.estate_id=? AND r.beneficiary_id=? AND ra.asset_id=?
+        AND r.status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved')`);
+      if (assetIds.some((assetId) => duplicate.get(input.estate_id, input.beneficiary_id, assetId))) {
+        throw new Error("An access request is already open for this asset.");
+      }
       db.prepare(
         `INSERT INTO access_requests (
           id, estate_id, beneficiary_id, requester_user_id, reason, explanation, status,

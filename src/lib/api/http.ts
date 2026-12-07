@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { ZodType } from "zod";
 import { getCurrentSession } from "@/lib/services/auth";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { getClientIp } from "./client-ip";
+import { limitKey, rateLimiter } from "@/lib/security/rate-limit";
 import type { Profile } from "@/types/database";
 
 export function jsonOk<T>(data: T, status = 200) {
@@ -15,22 +16,12 @@ export function jsonError(message: string, status = 400, details?: unknown) {
   );
 }
 
-export function getClientIpFromRequest(req: NextRequest): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "127.0.0.1"
-  );
+export function enforceRateLimit(req: NextRequest, bucket: string, max: number, windowMs: number) {
+  return enforceIdentityLimit(bucket, getClientIp(req.headers), max, windowMs);
 }
 
-export function enforceRateLimit(
-  req: NextRequest,
-  bucket: string,
-  maxRequests: number,
-  windowMs: number
-): NextResponse | null {
-  const ip = getClientIpFromRequest(req);
-  const res = checkRateLimit(`${bucket}:${ip}`, maxRequests, windowMs);
+export async function enforceIdentityLimit(bucket: string, identity: string, max: number, windowMs: number) {
+  const res = await rateLimiter().check(limitKey(bucket, identity), max, windowMs);
   if (!res.allowed) {
     return NextResponse.json(
       { error: "Too many requests. Please wait before trying again." },
@@ -83,7 +74,7 @@ export function mapServiceErrorToStatus(err: unknown): number {
   const msg = err instanceof Error ? err.message : "";
   if (/forbidden|unauthorized|self-verification/i.test(msg)) return 403;
   if (/not found/i.test(msg)) return 404;
-  if (/already exists|duplicate/i.test(msg)) return 409;
+  if (/already exists|already open|duplicate/i.test(msg)) return 409;
   if (/rate limit|locked/i.test(msg)) return 429;
   return 400;
 }

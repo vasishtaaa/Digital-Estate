@@ -1,3 +1,4 @@
+import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
   jsonError,
@@ -16,6 +17,8 @@ import { createLegacyMessageSchema } from "@/lib/validation/schemas";
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
+  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
+  if (throttled) return throttled;
 
   const estateId = req.nextUrl.searchParams.get("estateId");
   const estate = estateId

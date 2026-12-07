@@ -1,3 +1,4 @@
+import { enforceIdentityLimit } from "@/lib/api/http";
 import { jsonOk, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { decryptLegacyMessageForUser } from "@/lib/services/legacy";
@@ -5,6 +6,8 @@ import { decryptLegacyMessageForUser } from "@/lib/services/legacy";
 export async function GET() {
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
+  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
+  if (throttled) return throttled;
 
   const repo = getDbRepo();
   const memberships = auth.user.email_verified ? await repo.listBeneficiariesByUser(auth.user.id) : [];

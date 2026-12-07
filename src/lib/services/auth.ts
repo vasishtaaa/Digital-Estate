@@ -14,7 +14,8 @@ import {
   verifyPassword,
   verifySessionCookie,
 } from "@/lib/security/crypto";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { getClientIp } from "@/lib/api/client-ip";
+import { limitKey, rateLimiter } from "@/lib/security/rate-limit";
 import { buildTotpUri, generateTotpSecret, verifyTotpStep } from "@/lib/security/totp";
 import { recordAuditEvent } from "./audit";
 import { dispatchNotification } from "./notifications";
@@ -22,19 +23,12 @@ import type { Profile } from "@/types/database";
 
 export const SESSION_COOKIE_NAME = "de_session";
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_MINUTES = 15;
 
 export async function getRequestClientIp(): Promise<string> {
   try {
-    const h = await headers();
-    return (
-      h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      h.get("x-real-ip") ||
-      "127.0.0.1"
-    );
+    return getClientIp(await headers());
   } catch {
-    return "127.0.0.1";
+    return "unknown";
   }
 }
 
@@ -89,8 +83,7 @@ async function proofId(client: Awaited<ReturnType<typeof createSupabaseServerCli
 
 async function checkFactor(profile: Profile, code: string, action: "enable" | "login" | "disable") {
   const repo = getDbRepo();
-  if (profile.locked_until && Date.parse(profile.locked_until) > Date.now()) return false;
-  if (!checkRateLimit((action === "enable" ? "enroll:" : "mfa:") + profile.id, 5, 300000).allowed) return false;
+  if (!(await rateLimiter().check(limitKey(action === "enable" ? "enroll" : "mfa", profile.id), 5, 300000)).allowed) return false;
   const packed = action === "enable" ? profile.mfa_pending_secret_encrypted : profile.mfa_secret_encrypted;
   if (!packed || profile.mfa_enabled !== (action !== "enable")) return false;
   const [ciphertext, iv, tag] = packed.split(".");
@@ -100,7 +93,7 @@ async function checkFactor(profile: Profile, code: string, action: "enable" | "l
   const attempts = profile.failed_login_attempts + 1;
   await repo.updateProfile(profile.id, {
     failed_login_attempts: attempts,
-    locked_until: attempts >= MAX_FAILED_ATTEMPTS ? new Date(Date.now() + LOCKOUT_MINUTES * 60000).toISOString() : null,
+    locked_until: null,
   });
   await recordAuditEvent({ actorId: profile.id, action: "auth.mfa_failed",
     resourceType: "profile", resourceId: profile.id, status: "denied" });
@@ -279,6 +272,20 @@ export async function loginWithPassword(input: {
   const email = input.email.toLowerCase();
   const ip = await getRequestClientIp();
   const ua = await getRequestUserAgent();
+  const limiter = rateLimiter();
+  const activity = await limiter.check(limitKey("login-alert", email), 49, 3600000);
+  if (!activity.allowed && (await limiter.check(limitKey("login-alert-sent", email), 1, 3600000)).allowed) {
+    const owner = await getDbRepo().getProfileByEmail(email);
+    if (owner) await dispatchNotification({
+      userId: owner.id, userEmail: owner.email, type: "suspicious_activity",
+      title: "Repeated sign-in attempts", message: "We observed many sign-in attempts. Review your account activity.",
+    });
+  }
+  const accountLimit = await limiter.check(limitKey("login-account", email), 10, 900000);
+  const pairLimit = await limiter.check(limitKey("login-pair", email + ":" + ip), 8, 900000);
+  if (!accountLimit.allowed || !pairLimit.allowed) {
+    throw new Error("Rate limit exceeded.");
+  }
 
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
@@ -304,7 +311,7 @@ export async function loginWithPassword(input: {
     const profile = await getDbRepo().getProfileById(data.user.id);
     if (!profile || profile.is_demo_account || profile.account_status !== "active") {
       await supabase.auth.signOut();
-      throw new Error("Account is suspended or locked.");
+      throw new Error("Invalid email or password.");
     }
     if (profile.mfa_enabled) {
       let verified = false;
@@ -332,6 +339,7 @@ export async function loginWithPassword(input: {
 
   const profile = await localRepo.getProfileByEmail(email);
   if (!profile) {
+    verifyPassword(input.password, "00".repeat(64), "unknown-account-dummy-salt");
     await recordAuditEvent({
       actorEmail: email,
       actorRole: "anonymous",
@@ -345,37 +353,13 @@ export async function loginWithPassword(input: {
     throw new Error("Invalid email or password.");
   }
 
-  if (profile.is_demo_account && !isDemoModeEnabled()) throw new Error("Invalid email or password.");
-  if (profile.account_status === "suspended") {
-    throw new Error("This account has been suspended by a system administrator.");
-  }
-  if (
-    profile.locked_until &&
-    new Date(profile.locked_until).getTime() > Date.now()
-  ) {
-    throw new Error("Account temporarily locked due to repeated failed attempts.");
-  }
-
   const creds = await localRepo.getLocalCredentials(profile.id);
-  if (!creds || !verifyPassword(input.password, creds.password_hash, creds.password_salt)) {
+  const validPassword = verifyPassword(input.password, creds?.password_hash ?? "00".repeat(64),
+    creds?.password_salt ?? "unknown-account-dummy-salt");
+  if (!creds || !validPassword || profile.account_status !== "active" ||
+      (profile.is_demo_account && !isDemoModeEnabled())) {
     const attempts = profile.failed_login_attempts + 1;
-    const lockedUntil =
-      attempts >= MAX_FAILED_ATTEMPTS
-        ? new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000).toISOString()
-        : null;
-    await localRepo.updateProfile(profile.id, {
-      failed_login_attempts: attempts,
-      locked_until: lockedUntil,
-    });
-    if (attempts >= MAX_FAILED_ATTEMPTS) {
-      await dispatchNotification({
-        userId: profile.id,
-        userEmail: profile.email,
-        type: "suspicious_activity",
-        title: "Repeated failed sign-in attempts",
-        message: `Your account was temporarily locked for ${LOCKOUT_MINUTES} minutes after ${attempts} failed login attempts.`,
-      });
-    }
+    await localRepo.updateProfile(profile.id, { failed_login_attempts: attempts, locked_until: null });
     await recordAuditEvent({
       actorId: profile.id,
       actorEmail: profile.email,
@@ -557,7 +541,7 @@ export async function confirmTotpEnrollment(
 
 export async function disableMfa(user: Profile, sessionId: string, password: string, code: string) {
   if (!user.mfa_enabled || !password || !code ||
-      !checkRateLimit("disable:" + user.id, 5, 300000).allowed) return false;
+      !(await rateLimiter().check(limitKey("disable", user.id), 5, 300000)).allowed) return false;
   if (isSupabaseConfigured()) {
     const client = await createSupabaseServerClient();
     const { data, error } = await client.auth.signInWithPassword({ email: user.email, password });

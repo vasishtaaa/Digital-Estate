@@ -1,3 +1,4 @@
+import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
 import {
   jsonError,
@@ -12,6 +13,8 @@ export async function GET(
 ) {
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
+  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
+  if (throttled) return throttled;
 
   const { evidenceId } = await context.params;
   try {

@@ -418,4 +418,5 @@ BEFORE UPDATE OF owner_id ON estates WHEN NEW.owner_id <> OLD.owner_id AND (
   EXISTS (SELECT 1 FROM beneficiaries WHERE estate_id=OLD.id) OR
   EXISTS (SELECT 1 FROM trusted_verifiers WHERE estate_id=OLD.id))
 BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL);
 `;

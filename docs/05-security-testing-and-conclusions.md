@@ -91,3 +91,6 @@ Apply in order from `supabase/migrations/`. Never skip the service-role restrict
 6. `006_security_hardening.sql`
 
 Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.
+
+### Authentication abuse controls
+Production uses persistent database counters. Only trust configured proxy hops. Registration intentionally identifies existing accounts to help users recover access. This permits limited account enumeration, mitigated by IP and email throttles. Login failures use a uniform message. A per-email ceiling of 10 requests per 15 minutes can still temporarily throttle a targeted user. Password failures no longer persist a global profile lock.

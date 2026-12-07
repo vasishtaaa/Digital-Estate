@@ -3,14 +3,13 @@ import {
   enforceRateLimit,
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
   parseBodyWithSchema,
 } from "@/lib/api/http";
 import { loginSchema } from "@/lib/validation/schemas";
 import { loginWithPassword } from "@/lib/services/auth";
 
 export async function POST(req: NextRequest) {
-  const limited = enforceRateLimit(req, "auth:login", 15, 60_000);
+  const limited = await enforceRateLimit(req, "auth:login", 15, 60_000);
   if (limited) return limited;
 
   const parsed = await parseBodyWithSchema(req, loginSchema);
@@ -32,9 +31,9 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Authentication failed.",
-      mapServiceErrorToStatus(err) === 429 ? 429 : 401
-    );
+    if (err instanceof Error && err.message === "Rate limit exceeded.") {
+      return jsonError("Too many attempts. Please try again later.", 429);
+    }
+    return jsonError("Invalid email or password.", 401);
   }
 }

@@ -1,3 +1,4 @@
+import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
   enforceRateLimit,
@@ -20,13 +21,15 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ requestId: string }> }
 ) {
-  const limited = enforceRateLimit(req, "evidence:upload", 15, 60_000);
+  const limited = await enforceRateLimit(req, "evidence:upload", 15, 60_000);
   if (limited) return limited;
 
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 
   const { requestId } = await context.params;
+  const throttled = await enforceIdentityLimit("evidence", requestId + ":" + auth.user.id, 10, 3600000);
+  if (throttled) return throttled;
   const formData = await req.formData().catch(() => null);
   const file = formData?.get("file");
   const rawType = String(formData?.get("documentType") || "other");

@@ -1,3 +1,4 @@
+import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -25,6 +26,8 @@ export async function GET(
 ) {
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
+  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
+  if (throttled) return throttled;
 
   const { messageId } = await context.params;
   const download = req.nextUrl.searchParams.get("attachment") === "1";

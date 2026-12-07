@@ -604,18 +604,11 @@ export const supabaseRepo = {
     >,
     assetIds: string[]
   ): Promise<AccessRequest> {
-    const { data, error } = await admin()
-      .from("access_requests")
-      .insert(input)
-      .select("*")
-      .single();
-    const created = mapAccessRequest(unwrap(data, error, "Failed to submit access request"));
-    if (assetIds.length > 0) {
-      await admin()
-        .from("request_assets")
-        .insert(assetIds.map((assetId) => ({ access_request_id: created.id, asset_id: assetId })));
-    }
-    return created;
+    const { data, error } = await admin().rpc("submit_access_request", {
+      p_request: input, p_assets: assetIds,
+    });
+    if (error?.code === "23505") throw new Error("An access request is already open for this asset.");
+    return mapAccessRequest(unwrap(data, error, "Failed to submit access request"));
   },
   async updateAccessRequest(
     id: string,

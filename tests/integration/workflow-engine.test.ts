@@ -343,6 +343,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       explanation: "Hospitalized and unable to manage family insurance claims.",
       assetIds: [insuranceAsset.id],
     });
+    await expect(request()).rejects.toThrow(/already open/);
     const ev = await uploadVerificationEvidence({
       user: ben1User,
       requestId: validReq.id,

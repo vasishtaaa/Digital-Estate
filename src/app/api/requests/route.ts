@@ -1,3 +1,4 @@
+import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
   jsonError,
@@ -100,6 +101,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
+  const throttled = await enforceIdentityLimit("submit", auth.user.id, 5, 3600000);
+  if (throttled) return throttled;
 
   const parsed = await parseBodyWithSchema(req, createAccessRequestSchema);
   if (!parsed.ok) return parsed.response;
