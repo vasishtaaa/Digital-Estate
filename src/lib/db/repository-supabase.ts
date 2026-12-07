@@ -420,16 +420,27 @@ export const supabaseRepo = {
       .single();
     return mapInvitation(unwrap(data, error, "Failed to create invitation"));
   },
-  async updateInvitation(
-    id: string,
-    patch: Partial<{ status: Invitation["status"]; responded_at: string | null }>
-  ): Promise<Invitation | null> {
-    const { data } = await admin()
-      .from("invitations")
-      .update(patch)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+  async cancelPendingInvitationsForTarget(id: string) {
+    const { error } = await admin().from("invitations").update({ status: "revoked" })
+      .eq("target_record_id", id).eq("status", "pending");
+    if (error) throw error;
+  },
+  async reinviteRole(table: "beneficiaries" | "trusted_verifiers", id: string,
+    input: Pick<Beneficiary, "full_name" | "relationship" | "user_id" | "estate_id">) {
+    const now = new Date().toISOString();
+    const { data: row, error } = await admin().from(table).update({
+      status: "invited", accepted_at: null, revoked_at: null, invited_at: now,
+      full_name: input.full_name, relationship: input.relationship, user_id: input.user_id,
+    }).eq("id", id).eq("estate_id", input.estate_id).in("status", ["declined", "revoked"]).select("*").maybeSingle();
+    if (error) throw error;
+    if (!row) return null;
+    return table === "beneficiaries" ? mapBeneficiary(row) : mapVerifier(row);
+  },
+  async updateInvitationIfPending(id: string, status: "accepted" | "declined" | "expired", userId: string) {
+    const { data, error } = await admin().rpc("respond_pending_invitation", {
+      p_id: id, p_status: status, p_user: userId,
+    });
+    if (error) throw new Error("Forbidden: Invitation target unavailable.");
     return data ? mapInvitation(data) : null;
   },
 

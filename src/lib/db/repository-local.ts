@@ -720,23 +720,36 @@ export const localRepo = {
       );
     return (await this.getInvitationById(id))!;
   },
-  async updateInvitation(
-    id: string,
-    patch: Partial<{ status: Invitation["status"]; responded_at: string | null }>
-  ): Promise<Invitation | null> {
-    const existing = await this.getInvitationById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE invitations SET status = ?, responded_at = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.status ?? existing.status,
-        patch.responded_at !== undefined ? patch.responded_at : existing.responded_at,
-        nowIso(),
-        id
-      );
-    return this.getInvitationById(id);
+  async cancelPendingInvitationsForTarget(id: string) {
+    getLocalDb().prepare("UPDATE invitations SET status='revoked', updated_at=? WHERE target_record_id=? AND status='pending'")
+      .run(nowIso(), id);
+  },
+  async reinviteRole(table: "beneficiaries" | "trusted_verifiers", id: string,
+    input: Pick<Beneficiary, "full_name" | "relationship" | "user_id" | "estate_id">) {
+    const now = new Date().toISOString();
+    const row = queryOne(`UPDATE ${table} SET status='invited', accepted_at=NULL, revoked_at=NULL,
+      invited_at=?, updated_at=?, full_name=?, relationship=?, user_id=?
+      WHERE id=? AND estate_id=? AND status IN ('declined','revoked') RETURNING *`,
+      [now, now, input.full_name, input.relationship, input.user_id, id, input.estate_id]);
+    if (!row) return null;
+    return table === "beneficiaries" ? mapBeneficiary(row) : mapVerifier(row);
+  },
+  async updateInvitationIfPending(id: string, status: "accepted" | "declined" | "expired", userId: string) {
+    return runInTransaction((db) => {
+      const now = nowIso();
+      const row = queryOne(`UPDATE invitations SET status=?, responded_at=?, updated_at=?
+        WHERE id=? AND status='pending' AND (expires_at > ? OR ?='expired') RETURNING *`,
+        [status, now, now, id, now, status]);
+      if (!row) return null;
+      const inv = mapInvitation(row);
+      if (status === "expired") return inv;
+      const table = inv.role_type === "beneficiary" ? "beneficiaries" : "trusted_verifiers";
+      const change = db.prepare(`UPDATE ${table} SET status=?, user_id=?, accepted_at=?, updated_at=?
+        WHERE id=? AND estate_id=? AND status='invited' AND revoked_at IS NULL AND lower(email)=lower(?)`)
+        .run(status, userId, status === "accepted" ? now : null, now, inv.target_record_id, inv.estate_id, inv.invitee_email);
+      if (!change.changes) throw new Error("Forbidden: Invitation target unavailable.");
+      return inv;
+    });
   },
 
   async listAssetPermissionsByEstate(estateId: string): Promise<AssetPermission[]> {

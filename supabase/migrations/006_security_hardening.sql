@@ -68,4 +68,31 @@ ALTER TABLE public.beneficiaries ADD CONSTRAINT beneficiaries_estate_owner_fk
 ALTER TABLE public.trusted_verifiers ADD CONSTRAINT trusted_verifiers_estate_owner_fk
   FOREIGN KEY (estate_id, owner_id) REFERENCES public.estates (id, owner_id) NOT VALID;
 DROP POLICY "Users update own profile" ON public.profiles;
+
+CREATE FUNCTION public.respond_pending_invitation(p_id uuid, p_status text, p_user uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE inv public.invitations%ROWTYPE;
+BEGIN
+  IF p_status NOT IN ('accepted','declined','expired') THEN RETURN NULL; END IF;
+  UPDATE public.invitations SET status=p_status, responded_at=now()
+    WHERE id=p_id AND status='pending' AND (expires_at>now() OR p_status='expired')
+    RETURNING * INTO inv;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF p_status='expired' THEN RETURN to_jsonb(inv); END IF;
+  IF inv.role_type='beneficiary' THEN
+    UPDATE public.beneficiaries SET status=p_status,user_id=p_user,
+      accepted_at=CASE WHEN p_status='accepted' THEN now() END
+      WHERE id=inv.target_record_id AND estate_id=inv.estate_id AND status='invited'
+        AND revoked_at IS NULL AND lower(email)=lower(inv.invitee_email);
+  ELSE
+    UPDATE public.trusted_verifiers SET status=p_status,user_id=p_user,
+      accepted_at=CASE WHEN p_status='accepted' THEN now() END
+      WHERE id=inv.target_record_id AND estate_id=inv.estate_id AND status='invited'
+        AND revoked_at IS NULL AND lower(email)=lower(inv.invitee_email);
+  END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Invitation target unavailable'; END IF;
+  RETURN to_jsonb(inv);
+END $$;
+REVOKE ALL ON FUNCTION public.respond_pending_invitation FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.respond_pending_invitation TO service_role;
 COMMIT;
