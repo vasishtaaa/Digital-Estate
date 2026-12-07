@@ -23,8 +23,8 @@ it("rejects absent configuration and incorrect cron credentials", async () => {
 it("claims each deadline once, keeps the due date and never grants access", async () => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
   vi.stubEnv("DIGITALESTATE_DB_PATH", ":memory:");
-  vi.stubEnv("VAULT_ENCRYPTION_KEY", "ab".repeat(32));
-  vi.stubEnv("AUTH_SESSION_SECRET", "cd".repeat(32));
+  vi.stubEnv("VAULT_ENCRYPTION_KEY", "0123456789abcdef".repeat(4));
+  vi.stubEnv("AUTH_SESSION_SECRET", "abcdef0123456789".repeat(4));
   const { profile } = await registerUser({
     fullName: "Test Owner", email: "sweep@test.local", password: "Password1234",
   });
@@ -55,5 +55,6 @@ it("requires cron authentication configuration at production startup", async () 
   const { register } = await import("@/instrumentation");
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("CRON_SECRET", " ");
-  expect(register).toThrow(/CRON_SECRET/);
+  vi.stubEnv("NEXT_RUNTIME", "nodejs");
+  await expect(register()).rejects.toThrow(/CRON_SECRET/);
 });

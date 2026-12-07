@@ -1,22 +1,12 @@
+import { readSecret } from "./env-validation";
 import crypto from "node:crypto";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
 
 function getMasterKeyBytes(): Buffer {
-  const configured = process.env.VAULT_ENCRYPTION_KEY?.trim();
-  if (configured && /^[0-9a-fA-F]{64}$/.test(configured)) {
-    return Buffer.from(configured, "hex");
-  }
-  if (configured && configured.length >= 32) {
-    return crypto.createHash("sha256").update(configured).digest();
-  }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(
-      "VAULT_ENCRYPTION_KEY must be configured with 64 hex characters in production."
-    );
-  }
-  // Ephemeral deterministic dev fallback derived only if .env.local is missing in dev/test
+  const configured = readSecret("VAULT_ENCRYPTION_KEY");
+  if (configured) return Buffer.from(configured, "hex");
   return crypto
     .createHash("sha256")
     .update(`digitalestate-dev-key:${process.cwd()}`)
@@ -28,13 +18,8 @@ export function getActiveKeyId(): string {
 }
 
 function getSessionSigningSecret(): Buffer {
-  const configured = process.env.AUTH_SESSION_SECRET?.trim();
-  if (configured && configured.length >= 32) {
-    return Buffer.from(configured, "utf8");
-  }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("AUTH_SESSION_SECRET must be configured in production.");
-  }
+  const configured = readSecret("AUTH_SESSION_SECRET");
+  if (configured) return Buffer.from(configured, "utf8");
   return crypto
     .createHash("sha256")
     .update(`digitalestate-dev-session:${process.cwd()}`)

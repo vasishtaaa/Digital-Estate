@@ -1,0 +1,36 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { encryptBuffer } from "@/lib/security/crypto";
+import { assertSecurityConfig } from "@/lib/security/env-validation";
+
+beforeEach(() => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://estate.test");
+  vi.stubEnv("EMAIL_PROVIDER", "resend");
+  vi.stubEnv("RESEND_API_KEY", "test-provider-key");
+  vi.stubEnv("CRON_SECRET", "acbd9876543210ef".repeat(4));
+  vi.stubEnv("AUTH_SESSION_SECRET", "0123456789abcdef".repeat(4));
+  vi.stubEnv("VAULT_ENCRYPTION_KEY", "fedcba9876543210".repeat(4));
+});
+afterEach(() => vi.unstubAllEnvs());
+
+it("allows configured production", () => expect(assertSecurityConfig).not.toThrow());
+it.each([
+  ["VAULT_ENCRYPTION_KEY", "replace-with-64-hex-characters-generated-via-crypto-randomBytes-32"],
+  ["VAULT_ENCRYPTION_KEY", "a".repeat(64)],
+  ["VAULT_ENCRYPTION_KEY", "not-hex!".repeat(8)],
+  ["AUTH_SESSION_SECRET", "short"],
+  ["AUTH_SESSION_SECRET", "change-me".repeat(6)],
+  ["AUTH_SESSION_SECRET", "abcd".repeat(10)],
+  ["NEXT_PUBLIC_APP_URL", "http://site.test"],
+  ["CRON_SECRET", ""],
+  ["RESEND_API_KEY", ""],
+])("rejects insecure %s", (name, value) => {
+  vi.stubEnv(name, value);
+  expect(assertSecurityConfig).toThrow();
+});
+it("rejects absent keys for unknown environments even outside startup", () => {
+  vi.stubEnv("NODE_ENV", "staging");
+  vi.stubEnv("VAULT_ENCRYPTION_KEY", "");
+  expect(() => encryptBuffer(Buffer.from("doc"), "file")).toThrow();
+});
