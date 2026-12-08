@@ -160,3 +160,39 @@
     transition-timing-function: ease-in-out;
   }
 }
+
+
+/* Shared motion for controls and changing screen states. Never delay an action. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"], a[href], input[type="submit"]):not(:disabled):not([aria-disabled="true"]) {
+    transition-property: background-color, color, border-color, box-shadow, opacity, scale;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(.2,.75,.25,1);
+  }
+  :where(button, [role="button"], input[type="submit"]):not(:disabled):not([aria-disabled="true"]):active {
+    scale: .97;
+  }
+  :where(input, textarea, select) {
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+  :where([role="alert"], [role="status"], [role="tabpanel"], [data-state="open"][role="menu"], [data-state="open"][role="dialog"], details[open] > :not(summary)) {
+    animation: estate-state-in 200ms cubic-bezier(.2,.75,.25,1);
+  }
+  dialog[open] { animation: estate-state-in 180ms ease-out; }
+  dialog[open] > div.relative { animation: estate-drawer-in 250ms cubic-bezier(.2,.75,.25,1); }
+  dialog::backdrop { animation: estate-state-in 180ms ease-out; }
+  .estate-loader { animation: estate-state-in 220ms ease-out; }
+  @media (hover: hover) {
+    :where(button, [role="button"]):not(:disabled):not([aria-disabled="true"]):hover {
+      filter: brightness(1.035);
+    }
+  }
+}
+@keyframes estate-state-in {
+  from { opacity: .4; }
+  to { opacity: 1; }
+}
+@keyframes estate-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
