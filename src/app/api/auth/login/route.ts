@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) return parsed.response;
 
   try {
-    const result = await loginWithPassword(parsed.data);
+    const result = await loginWithPassword(parsed.data, "user");
     if (result.status === "hosted_demo") return jsonOk({ hostedDemo: true });
     if (result.status === "mfa_required") {
       return jsonOk({ mfaRequired: true }, 200);
