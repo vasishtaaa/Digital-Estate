@@ -56,7 +56,7 @@ export function PublicFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/admin" className="hover:text-[var(--text-primary)]">
+                <Link href="/admin-login" className="hover:text-[var(--text-primary)]">
                   System Administration
                 </Link>
               </li>
