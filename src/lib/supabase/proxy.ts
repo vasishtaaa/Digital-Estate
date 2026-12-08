@@ -30,6 +30,15 @@ export async function updateSupabaseSession(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  const pathname = request.nextUrl.pathname;
+  if (!user && (pathname === "/admin" || pathname.startsWith("/admin/"))) {
+    const target = request.nextUrl.clone();
+    target.pathname = "/admin-login";
+    target.search = "";
+    const redirect = NextResponse.redirect(target);
+    response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
+    return redirect;
+  }
   return response;
 }
