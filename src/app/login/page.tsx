@@ -57,8 +57,7 @@ export default function LoginPage() {
       return;
     }
 
-    const destination = data.hostedDemo ? "/demo-estate"
-      : data.user?.platform_role === "admin" ? "/admin" : "/dashboard";
+    const destination = data.hostedDemo ? "/demo-estate" : "/dashboard";
     startTransition(() => {
       router.push(destination);
       router.refresh();
@@ -158,7 +157,7 @@ export default function LoginPage() {
                 Create an estate account
               </Link>
             </p>
-
+            <Link href="/admin-login" className="text-[var(--text-secondary)] hover:underline">Administrator sign in</Link>
           </div>
         </Card>
       </div>
