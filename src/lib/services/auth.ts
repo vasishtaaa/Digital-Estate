@@ -220,6 +220,17 @@ export async function registerUser(input: {
     ipAddress: await getRequestClientIp(),
   });
 
+  if (isSupabaseConfigured()) {
+    // Admin-created users are not sent a confirmation email automatically.
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: new URL("/login", getAppUrl()).href },
+    });
+    if (error) console.warn("Signup confirmation email request failed", { code: error.code, status: error.status });
+  }
+
   return { profile, verificationUrlPreview: verifyUrlPreview };
 }
 
@@ -261,6 +272,10 @@ export async function loginWithPassword(input: {
     if (!profile || profile.is_demo_account || profile.account_status !== "active") {
       await supabase.auth.signOut();
       throw new Error("Account is suspended or locked.");
+    }
+    if (data.user.email_confirmed_at && !profile.email_verified) {
+      await getDbRepo().updateProfile(profile.id, { email_verified: true });
+      profile.email_verified = true;
     }
     await recordAuditEvent({
       actorId: profile.id,
@@ -422,7 +437,12 @@ export async function requestPasswordReset(email: string): Promise<void> {
   const cleanEmail = email.toLowerCase();
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo: new URL("/reset-password", getAppUrl()).href });
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: new URL("/reset-password", getAppUrl()).href,
+    });
+    // Preserve a uniform public response to avoid revealing registered addresses.
+    // Log only the provider error code/status, never email addresses or reset links.
+    if (error) console.warn("Password recovery email request failed", { code: error.code, status: error.status });
     return;
   }
 
@@ -456,11 +476,18 @@ export async function completePasswordReset(
 ): Promise<boolean> {
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(rawToken);
+    // Direct recovery token hashes work even when the email is opened on a
+    // different device. Legacy PKCE links still work in the requesting browser.
+    const { error } = rawToken.startsWith("recovery:")
+      ? await supabase.auth.verifyOtp({ token_hash: rawToken.slice("recovery:".length), type: "recovery" })
+      : await supabase.auth.exchangeCodeForSession(rawToken);
     if (error) return false;
-    const updated = await supabase.auth.updateUser({ password: newPassword });
-    await supabase.auth.signOut();
-    return !updated.error;
+    try {
+      const updated = await supabase.auth.updateUser({ password: newPassword });
+      return !updated.error;
+    } finally {
+      await supabase.auth.signOut();
+    }
   }
   const hashed = hashToken(rawToken);
   const creds = await localRepo.findCredentialsByResetTokenHash(hashed);
