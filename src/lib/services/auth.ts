@@ -238,7 +238,7 @@ export async function loginWithPassword(input: {
   email: string;
   password: string;
   totpCode?: string;
-}): Promise<
+}, portal?: "admin" | "user"): Promise<
   | { status: "authenticated"; user: Profile; sessionId: string }
   | { status: "hosted_demo" }
   | { status: "mfa_required" }
@@ -266,12 +266,20 @@ export async function loginWithPassword(input: {
       throw new Error("Invalid email or password.");
     }
     if (["owner", "reviewer"].includes(data.user.app_metadata.demo_role)) {
+      if (portal === "admin") {
+        await supabase.auth.signOut({ scope: "local" });
+        throw new Error("Invalid administrator credentials.");
+      }
       return { status: "hosted_demo" };
     }
     const profile = await getDbRepo().getProfileById(data.user.id);
     if (!profile || profile.is_demo_account || profile.account_status !== "active") {
       await supabase.auth.signOut();
       throw new Error("Account is suspended or locked.");
+    }
+    if (portal && profile.platform_role !== portal) {
+      await supabase.auth.signOut({ scope: "local" });
+      throw new Error("Invalid credentials for this sign-in portal.");
     }
     if (data.user.email_confirmed_at && !profile.email_verified) {
       await getDbRepo().updateProfile(profile.id, { email_verified: true });
@@ -348,6 +356,10 @@ export async function loginWithPassword(input: {
       ipAddress: ip,
     });
     throw new Error("Invalid email or password.");
+  }
+
+  if (portal && profile.platform_role !== portal) {
+    throw new Error("Invalid credentials for this sign-in portal.");
   }
 
   if (profile.mfa_enabled && profile.mfa_secret_encrypted) {
