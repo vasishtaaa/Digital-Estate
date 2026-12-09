@@ -191,3 +191,5 @@ Asset descriptions, institutions and masked references are encrypted on write. E
 Vault files, evidence and legacy attachments share the estate quota. Set `CLAMAV_HOST` and optionally `CLAMAV_PORT` to enable malware scanning before storage.
 
 Unexpected API errors include a request ID for support. Private storage and database error messages stay on the server.
+
+Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.

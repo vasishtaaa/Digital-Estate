@@ -18,21 +18,23 @@ export function isDemoModeEnabled(): boolean {
   return process.env.ENABLE_DEMO_MODE === "true" && !isSupabaseConfigured();
 }
 
+function productionOrigin(value: string | undefined, name: string): string {
+  const url = URL.parse(value ?? "");
+  const host = url?.hostname.toLowerCase().replace(/\.$/, "");
+  if (!url || !host || url.protocol !== "https:" || url.username || url.password ||
+      host === "localhost" || host.endsWith(".localhost") || host.startsWith("127.") ||
+      host === "[::1]" || host === "0.0.0.0" || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error(name + " must identify a public HTTPS origin.");
+  }
+  return url.origin;
+}
+
 export function getAppUrl(): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (process.env.VERCEL_ENV === "production") {
-    // A public QR must never point to a development machine.
-    if (configured) {
-      try {
-        const url = new URL(configured);
-        if (url.protocol === "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
-          return url.origin;
-        }
-      } catch {
-        // Use the verified production domain if the configuration is invalid.
-      }
-    }
-    return "https://digital-estate-nu.vercel.app";
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") {
+    const origin = productionOrigin(configured, "NEXT_PUBLIC_APP_URL");
+    const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+    return vercelHost ? productionOrigin("https://" + vercelHost, "VERCEL_PROJECT_PRODUCTION_URL") : origin;
   }
   return configured?.replace(/\/+$/, "") || "http://localhost:3000";
 }

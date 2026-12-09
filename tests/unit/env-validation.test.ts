@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { encryptBuffer } from "@/lib/security/crypto";
+import { getAppUrl } from "@/lib/config";
 import { assertSecurityConfig } from "@/lib/security/env-validation";
 
 beforeEach(() => {
@@ -48,4 +49,15 @@ it("rejects placeholders at Next production server startup but permits building"
   vi.stubEnv("VAULT_ENCRYPTION_KEY", "replace-with-64-hex-characters-generated-via-crypto-randomBytes-32");
   expect(() => configure(PHASE_PRODUCTION_SERVER)).toThrow(/VAULT_ENCRYPTION_KEY/);
   expect(() => configure(PHASE_PRODUCTION_BUILD)).not.toThrow();
+});
+
+it("uses the Vercel production host and rejects loopback in production", () => {
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "estate-production.vercel.app");
+  expect(getAppUrl()).toBe("https://estate-production.vercel.app");
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://127.0.0.2");
+  expect(getAppUrl).toThrow();
+  expect(assertSecurityConfig).toThrow();
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
+  expect(getAppUrl).toThrow();
 });

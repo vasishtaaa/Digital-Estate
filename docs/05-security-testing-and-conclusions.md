@@ -107,3 +107,5 @@ Asset descriptions, institution names and masked references use field-specific a
 Configure a trusted clamd endpoint through `CLAMAV_HOST` and `CLAMAV_PORT` (default 3310). When configured, the application rejects an upload if scanning fails. Without the service, uploads receive format checks only. The server logs a production warning on the first upload. DOCX archives have a 64 MiB expanded limit. Database deletion releases the quota before private-object cleanup.
 
 Use the request ID from an unexpected API failure to correlate the response with the server log. Dynamic private resource routes validate UUIDs before querying the database.
+
+Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.

@@ -1,5 +1,5 @@
 import { isEmailDeliveryConfigured } from "../email-config";
-import { isSupabaseConfigured } from "../config";
+import { getAppUrl, isSupabaseConfigured } from "../config";
 
 export function readSecret(name: "AUTH_SESSION_SECRET" | "VAULT_ENCRYPTION_KEY" | "CRON_SECRET") {
   const value = process.env[name]?.trim();
@@ -37,10 +37,7 @@ export function readVaultKeys(): Map<string, string | undefined> {
 export function assertSecurityConfig() {
   if (process.env.NODE_ENV === "production") {
     readSecret("CRON_SECRET");
-    const url = URL.parse(process.env.NEXT_PUBLIC_APP_URL ?? "");
-    if (!url || url.protocol !== "https:" || url.username || url.password) {
-      throw new Error("NEXT_PUBLIC_APP_URL must be an HTTPS URL without credentials.");
-    }
+    getAppUrl();
     if (!isSupabaseConfigured() && !isEmailDeliveryConfigured()) {
       throw new Error("Configure SMTP or Resend for local production email delivery.");
     }

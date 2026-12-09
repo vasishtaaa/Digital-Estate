@@ -57,3 +57,5 @@ Asset metadata encryption and removal of direct authenticated asset reads requir
 Uploads now enforce byte limits while reading the request and reserve estate storage before saving encrypted files. Evidence uploads accept up to ten files per open request.
 
 Public API error handling distinguishes access denials, missing records, validation errors and workflow conflicts. Estate permission revocation checks the owning estate in the database update.
+
+Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
