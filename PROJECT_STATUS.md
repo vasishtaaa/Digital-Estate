@@ -55,3 +55,5 @@ Local password hashes upgrade on successful login. Vault records carry a key ID 
 Asset metadata encryption and removal of direct authenticated asset reads require migration 006 in Supabase.
 
 Uploads now enforce byte limits while reading the request and reserve estate storage before saving encrypted files. Evidence uploads accept up to ten files per open request.
+
+Public API error handling distinguishes access denials, missing records, validation errors and workflow conflicts. Estate permission revocation checks the owning estate in the database update.

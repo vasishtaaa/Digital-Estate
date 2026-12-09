@@ -19,7 +19,7 @@ BEGIN
   PERFORM 1 FROM public.estates e JOIN public.checkin_settings c
     ON e.id=c.estate_id AND e.owner_id=c.owner_id
     WHERE e.id=target AND e.status IN ('active','checkin_overdue') FOR UPDATE OF e;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Invalid estate state'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Invalid estate state' USING ERRCODE='PT400'; END IF;
   IF p_next<>p_status THEN
     UPDATE public.estates SET status=CASE WHEN p_next='overdue' THEN 'checkin_overdue'
       ELSE 'verification_required' END WHERE id=target;
@@ -90,7 +90,7 @@ BEGIN
       WHERE id=inv.target_record_id AND estate_id=inv.estate_id AND status='invited'
         AND revoked_at IS NULL AND lower(email)=lower(inv.invitee_email);
   END IF;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Invitation target unavailable'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Invitation target unavailable' USING ERRCODE='PT403'; END IF;
   RETURN to_jsonb(inv);
 END $$;
 REVOKE ALL ON FUNCTION public.respond_pending_invitation FROM PUBLIC, anon, authenticated;
@@ -119,7 +119,7 @@ DECLARE
   v_waiting_ends TIMESTAMPTZ;
 BEGIN
   IF p_decision NOT IN ('approve', 'reject', 'request_more_evidence') THEN
-    RAISE EXCEPTION 'Invalid verification decision';
+    RAISE EXCEPTION 'Invalid verification decision' USING ERRCODE='PT400';
   END IF;
 
   -- Lock the request row to serialize concurrent verification votes
@@ -129,16 +129,16 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Access request not found';
+    RAISE EXCEPTION 'Access request not found' USING ERRCODE='PT404';
   END IF;
 
   IF v_req.status IN ('approved', 'cancelled', 'rejected', 'expired', 'revoked', 'access_granted') THEN
-    RAISE EXCEPTION 'Access request is already in terminal or released state: %', v_req.status;
+    RAISE EXCEPTION 'Access request is already in terminal or released state: %', v_req.status USING ERRCODE='PT409';
   END IF;
 
   -- Prevent self-approval by a beneficiary who is also registered as a verifier
   IF v_req.requester_user_id = p_verifier_user_id THEN
-    RAISE EXCEPTION 'Self-verification is strictly forbidden';
+    RAISE EXCEPTION 'Self-verification is strictly forbidden' USING ERRCODE='PT403';
   END IF;
 
   SELECT * INTO v_verifier
@@ -148,7 +148,7 @@ BEGIN
     AND status = 'accepted' FOR SHARE;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'User is not an accepted trusted verifier for this estate';
+    RAISE EXCEPTION 'User is not an accepted trusted verifier for this estate' USING ERRCODE='PT403';
   END IF;
 
   -- Unique constraint (access_request_id, verifier_id) prevents duplicate votes
@@ -223,19 +223,19 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Access request not found';
+    RAISE EXCEPTION 'Access request not found' USING ERRCODE='PT404';
   END IF;
 
   IF v_req.status <> 'approved' THEN
-    RAISE EXCEPTION 'Request must be in approved state before release (current: %)', v_req.status;
+    RAISE EXCEPTION 'Request must be in approved state before release (current: %)', v_req.status USING ERRCODE='PT409';
   END IF;
 
   IF v_req.cancelled_by_owner_at IS NOT NULL THEN
-    RAISE EXCEPTION 'Request was cancelled by estate owner';
+    RAISE EXCEPTION 'Request was cancelled by estate owner' USING ERRCODE='PT409';
   END IF;
 
   IF v_req.waiting_period_ends_at IS NULL OR v_req.waiting_period_ends_at > NOW() THEN
-    RAISE EXCEPTION 'Waiting period has not expired yet';
+    RAISE EXCEPTION 'Waiting period has not expired yet' USING ERRCODE='PT409';
   END IF;
 
   PERFORM 1 FROM public.trusted_verifiers WHERE estate_id=v_req.estate_id FOR SHARE;
@@ -243,7 +243,7 @@ BEGIN
       JOIN public.trusted_verifiers tv ON tv.id=v.verifier_id AND tv.user_id=v.verifier_user_id
       WHERE v.access_request_id=p_request_id AND tv.estate_id=v_req.estate_id AND tv.status='accepted'
         AND tv.user_id<>v_req.requester_user_id AND v.decision='approve') < v_req.required_approvals_snapshot
-  THEN RAISE EXCEPTION 'Active quorum required'; END IF;
+  THEN RAISE EXCEPTION 'Active quorum required' USING ERRCODE='PT409'; END IF;
 
   SELECT * INTO v_beneficiary
   FROM public.beneficiaries
@@ -251,7 +251,7 @@ BEGIN
     AND user_id=v_req.requester_user_id FOR SHARE;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Beneficiary is no longer active';
+    RAISE EXCEPTION 'Beneficiary is no longer active' USING ERRCODE='PT403';
   END IF;
 
   FOR v_asset_row IN
@@ -278,7 +278,7 @@ BEGIN
   END LOOP;
 
   IF v_granted_count = 0 THEN
-    RAISE EXCEPTION 'No authorized assets remain assigned to this beneficiary';
+    RAISE EXCEPTION 'No authorized assets remain assigned to this beneficiary' USING ERRCODE='PT403';
   END IF;
 
   UPDATE public.access_requests
@@ -310,11 +310,11 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_req public.access_requests%ROWTYPE;
 BEGIN
   SELECT * INTO v_req FROM public.access_requests WHERE id=p_request_id FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Access request not found'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Access request not found' USING ERRCODE='PT404'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.estates WHERE id=v_req.estate_id AND owner_id=p_owner_id)
-    THEN RAISE EXCEPTION 'Forbidden: estate owner permissions required'; END IF;
+    THEN RAISE EXCEPTION 'Forbidden: estate owner permissions required' USING ERRCODE='PT403'; END IF;
   IF v_req.status IN ('cancelled','rejected','access_granted','expired','revoked')
-    THEN RAISE EXCEPTION 'Cannot cancel request in current state'; END IF;
+    THEN RAISE EXCEPTION 'Cannot cancel request in current state' USING ERRCODE='PT409'; END IF;
   UPDATE public.access_requests SET status='cancelled', cancelled_by_owner_at=now(),
     cancellation_reason=p_reason WHERE id=p_request_id RETURNING * INTO v_req;
   UPDATE public.access_grants SET status='revoked', revoked_at=now(), revoked_by=p_owner_id
@@ -357,7 +357,7 @@ BEGIN
   r := jsonb_populate_record(NULL::public.access_requests,p_request);
   PERFORM 1 FROM public.beneficiaries WHERE id=r.beneficiary_id AND estate_id=r.estate_id
     AND user_id=r.requester_user_id AND status='accepted' FOR UPDATE;
-  IF NOT FOUND OR coalesce(cardinality(p_assets),0)=0 THEN RAISE EXCEPTION 'Invalid request'; END IF;
+  IF NOT FOUND OR coalesce(cardinality(p_assets),0)=0 THEN RAISE EXCEPTION 'Invalid request' USING ERRCODE='PT400'; END IF;
   IF EXISTS (SELECT 1 FROM public.access_requests ar JOIN public.request_assets ra ON ar.id=ra.access_request_id
     WHERE ar.beneficiary_id=r.beneficiary_id AND ar.estate_id=r.estate_id AND ra.asset_id=ANY(p_assets)
       AND ar.status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved'))
@@ -438,7 +438,7 @@ BEGIN
   PERFORM 1 FROM public.access_requests WHERE id=NEW.access_request_id AND estate_id=NEW.estate_id
     AND status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved') FOR UPDATE;
   IF NOT FOUND OR (SELECT count(*) FROM public.verification_evidence WHERE access_request_id=NEW.access_request_id)>=10 THEN
-    RAISE EXCEPTION 'Evidence upload limit reached or request closed';
+    RAISE EXCEPTION 'Evidence upload limit reached or request closed' USING ERRCODE='PT409';
   END IF;
   RETURN NEW;
 END $$;

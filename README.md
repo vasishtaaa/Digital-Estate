@@ -189,3 +189,5 @@ The server can read historical key IDs from `VAULT_ENCRYPTION_KEYS` and uses `VA
 Asset descriptions, institutions and masked references are encrypted on write. Existing assets migrate when edited.
 
 Vault files, evidence and legacy attachments share the estate quota. Set `CLAMAV_HOST` and optionally `CLAMAV_PORT` to enable malware scanning before storage.
+
+Unexpected API errors include a request ID for support. Private storage and database error messages stay on the server.

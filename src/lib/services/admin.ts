@@ -1,3 +1,4 @@
+import { Forbidden } from "@/lib/errors";
 import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "./audit";
 import type { Profile } from "@/types/database";
@@ -13,7 +14,7 @@ export async function requireAdmin(user: Profile) {
       resourceId: "admin",
       status: "denied",
     });
-    throw new Error("Forbidden: System administrator privileges required.");
+    throw new Forbidden("Forbidden: System administrator privileges required.");
   }
 }
 

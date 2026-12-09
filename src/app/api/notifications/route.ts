@@ -4,7 +4,7 @@ import { jsonOk, parseBodyWithSchema, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 
 const markReadSchema = z.object({
-  notificationId: z.string().optional(),
+  notificationId: z.uuid().optional(),
   markAll: z.boolean().optional(),
 });
 

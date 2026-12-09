@@ -34,7 +34,7 @@ const demoActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("simulate_grace_expired") }),
   z.object({
     action: z.literal("simulate_waiting_period_release"),
-    requestId: z.string().min(1),
+    requestId: z.uuid(),
   }),
   z.object({
     action: z.literal("test_unauthorized_access"),

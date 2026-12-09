@@ -5,7 +5,7 @@ import { getAppUrl } from "@/lib/config";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   requireApiAuth,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
@@ -57,9 +57,6 @@ export async function PUT(req: NextRequest) {
     const res = await upsertOwnerEmergencyCard(auth.user, parsed.data);
     return jsonOk(res);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to update emergency card.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

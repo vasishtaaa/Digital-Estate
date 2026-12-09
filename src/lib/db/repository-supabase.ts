@@ -1,3 +1,4 @@
+import { Conflict, Forbidden, NotFound, Validation } from "@/lib/errors";
 import { encryptMetadata } from "../security/asset-metadata";
 import crypto from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -46,6 +47,17 @@ import type {
 } from "@/types/database";
 
 const admin = () => createSupabaseAdminClient();
+
+function workflowError(error: { code?: string } | null) {
+  switch (error?.code) {
+    case "PT400": return new Validation("Invalid workflow input.");
+    case "PT403": return new Forbidden("Permission denied for this action.");
+    case "PT404": return new NotFound("Record not found.");
+    case "23505":
+    case "PT409": return new Conflict("The record no longer permits this action.");
+    default: return error ?? new Error("Missing workflow response.");
+  }
+}
 
 function unwrap<T>(data: T | null, error: { message: string } | null, msg: string): T {
   if (error || data == null) {
@@ -481,7 +493,7 @@ export const supabaseRepo = {
     const { data, error } = await admin().rpc("respond_pending_invitation", {
       p_id: id, p_status: status, p_user: userId,
     });
-    if (error) throw new Error("Forbidden: Invitation target unavailable.");
+    if (error) throw workflowError(error);
     return data ? mapInvitation(data) : null;
   },
 
@@ -523,11 +535,13 @@ export const supabaseRepo = {
       .single();
     return mapAssetPermission(unwrap(data, error, "Failed to update permission"));
   },
-  async revokeAssetPermission(id: string): Promise<void> {
-    await admin()
+  async revokeAssetPermission(id: string, estateId: string): Promise<boolean> {
+    const { data, error } = await admin()
       .from("asset_permissions")
       .update({ revoked_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id).eq("estate_id", estateId).is("revoked_at", null).select("id").maybeSingle();
+    if (error) throw error;
+    return Boolean(data);
   },
 
   async getCheckinSettingsByEstate(estateId: string): Promise<CheckinSettings | null> {
@@ -632,7 +646,7 @@ export const supabaseRepo = {
     const { data, error } = await admin().rpc("submit_access_request", {
       p_request: input, p_assets: assetIds,
     });
-    if (error?.code === "23505") throw new Error("An access request is already open for this asset.");
+    if (error?.code === "23505") throw new Conflict("An access request is already open for this asset.");
     return mapAccessRequest(unwrap(data, error, "Failed to submit access request"));
   },
   async updateAccessRequest(
@@ -684,7 +698,7 @@ export const supabaseRepo = {
     const { data, error } = await admin().rpc("cancel_access_request", {
       p_request_id: id, p_owner_id: owner, p_reason: reason,
     });
-    if (error || !data) throw new Error("Cannot cancel request in its current state.");
+    if (error || !data) throw workflowError(error);
     return mapAccessRequest(data);
   },
   async castVerificationVoteAtomic(input: {
@@ -704,7 +718,7 @@ export const supabaseRepo = {
       p_comment: input.comment,
     });
     if (error || !data) {
-      throw new Error(error?.message ?? "Failed to record verification vote.");
+      throw workflowError(error);
     }
     const req = await this.getAccessRequestById(input.requestId);
     if (!req) throw new Error("Access request missing after vote.");
@@ -723,7 +737,7 @@ export const supabaseRepo = {
       p_grant_duration_days: input.grantDurationDays ?? 30,
     });
     if (error || !data) {
-      throw new Error(error?.message ?? "Failed to finalize access grant.");
+      throw workflowError(error);
     }
     const req = await this.getAccessRequestById(input.requestId);
     if (!req) throw new Error("Access request missing after release.");
@@ -760,6 +774,7 @@ export const supabaseRepo = {
       .insert(input)
       .select("*")
       .single();
+    if (error) throw workflowError(error);
     return mapVerificationEvidence(unwrap(data, error, "Failed to save evidence metadata"));
   },
 

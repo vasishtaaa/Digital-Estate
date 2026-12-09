@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { ZodType } from "zod";
+import { AppError } from "../errors";
+import { randomUUID } from "node:crypto";
+import { z, type ZodType } from "zod";
 import { getCurrentSession } from "@/lib/services/auth";
 import { getClientIp } from "./client-ip";
 import { limitKey, rateLimiter } from "@/lib/security/rate-limit";
@@ -70,11 +72,14 @@ export async function parseBodyWithSchema<T>(
   return { ok: true, data: parsed.data };
 }
 
-export function mapServiceErrorToStatus(err: unknown): number {
-  const msg = err instanceof Error ? err.message : "";
-  if (/forbidden|unauthorized|self-verification/i.test(msg)) return 403;
-  if (/not found/i.test(msg)) return 404;
-  if (/already exists|already open|duplicate/i.test(msg)) return 409;
-  if (/rate limit|locked/i.test(msg)) return 429;
-  return 400;
+export function toErrorResponse(error: unknown) {
+  if (error instanceof AppError) return jsonError(error.message, error.status);
+  const requestId = randomUUID();
+  console.error("Unhandled API error", { requestId, type: error instanceof Error ? error.name : typeof error });
+  return NextResponse.json({ error: "Something went wrong.", requestId }, { status: 500 });
+}
+
+const routeId = z.uuid();
+export function parseUuidParam(value: string) {
+  return routeId.safeParse(value).success ? null : jsonError("Invalid identifier.", 400);
 }

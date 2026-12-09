@@ -1,9 +1,8 @@
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
-  jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -111,9 +110,6 @@ export async function POST(req: NextRequest) {
     const request = await submitEmergencyAccessRequest(auth.user, parsed.data);
     return jsonOk({ request }, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to submit emergency request.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

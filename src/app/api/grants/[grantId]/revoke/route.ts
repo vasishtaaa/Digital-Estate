@@ -1,8 +1,8 @@
+import { parseUuidParam } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
-  jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   requireApiAuth,
 } from "@/lib/api/http";
 import { revokeActiveAccessGrant } from "@/lib/services/verification";
@@ -15,13 +15,12 @@ export async function POST(
   if (auth instanceof Response) return auth;
 
   const { grantId } = await context.params;
+  const invalidId = parseUuidParam(grantId);
+  if (invalidId) return invalidId;
   try {
     await revokeActiveAccessGrant(auth.user, grantId);
     return jsonOk({ ok: true });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to revoke grant.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

@@ -1,3 +1,4 @@
+import { Forbidden, NotFound, Validation } from "@/lib/errors";
 import { scanUpload } from "@/lib/security/scan-upload";
 import { storeReservedUpload } from "@/lib/storage/reserved-upload";
 import crypto from "node:crypto";
@@ -36,7 +37,7 @@ export async function createVaultAsset(
     Object.values(input).filter((value) => typeof value === "string").join(" ")
   );
   if (warning) {
-    throw new Error(warning);
+    throw new Validation(warning);
   }
 
   const asset = await getDbRepo().createAsset({
@@ -78,7 +79,7 @@ export async function uploadEncryptedAssetFile(params: {
 }): Promise<AssetFile> {
   const repo = getDbRepo();
   const asset = await repo.getAssetById(params.assetId);
-  if (!asset) throw new Error("Asset not found.");
+  if (!asset) throw new NotFound("Asset not found.");
   const estate = await requireEstateOwner(asset.estate_id, params.user);
 
   const validation = validateUploadedFile(
@@ -98,7 +99,7 @@ export async function uploadEncryptedAssetFile(params: {
       status: "denied",
       metadata: { reason: validation.error },
     });
-    throw new Error(validation.error);
+    throw new Validation(validation.error);
   }
 
   await scanUpload(params.plaintextBuffer);
@@ -173,13 +174,11 @@ export async function decryptAuthorizedAssetFile(params: {
       status: "denied",
       metadata: { reason: authz.reason ?? "Unauthorized" },
     });
-    throw new Error(authz.reason ?? "Unauthorized document access.");
+    throw new Forbidden(authz.reason ?? "Unauthorized document access.");
   }
 
   if (params.mode === "preview" && !file.preview_safe) {
-    throw new Error(
-      "Inline preview is disabled for this file type to prevent unsafe execution. Use secure download."
-    );
+    throw new Forbidden("Inline preview is disabled for this file type to prevent unsafe execution. Use secure download.");
   }
 
   const ciphertext = await getEncryptedBlob(file.storage_bucket, file.storage_path);
@@ -208,7 +207,7 @@ export async function decryptAuthorizedAssetFile(params: {
 export async function deleteVaultAsset(user: Profile, assetId: string): Promise<void> {
   const repo = getDbRepo();
   const asset = await repo.getAssetById(assetId);
-  if (!asset) throw new Error("Asset not found.");
+  if (!asset) throw new NotFound("Asset not found.");
   const estate = await requireEstateOwner(asset.estate_id, user);
 
   const files = await repo.listAssetFilesByAsset(assetId);

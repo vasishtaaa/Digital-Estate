@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -13,7 +13,7 @@ import { confirmOwnerCheckin, updateCheckinConfiguration } from "@/lib/services/
 import { updateCheckinSchema } from "@/lib/validation/schemas";
 
 const confirmSchema = z.object({
-  estateId: z.string().min(1),
+  estateId: z.uuid(),
 });
 
 export async function GET(req: NextRequest) {
@@ -47,10 +47,7 @@ export async function PUT(req: NextRequest) {
     const settings = await updateCheckinConfiguration(auth.user, parsed.data);
     return jsonOk({ settings });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to update check-in settings.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }
 
@@ -65,9 +62,6 @@ export async function POST(req: NextRequest) {
     const settings = await confirmOwnerCheckin(auth.user, parsed.data.estateId);
     return jsonOk({ settings });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to confirm check-in.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

@@ -1,3 +1,4 @@
+import { Conflict, Forbidden, NotFound, Validation } from "@/lib/errors";
 import { scanUpload } from "@/lib/security/scan-upload";
 import { storeReservedUpload } from "@/lib/storage/reserved-upload";
 import crypto from "node:crypto";
@@ -34,7 +35,7 @@ export async function submitEmergencyAccessRequest(
   requireVerifiedEmail(user);
   const repo = getDbRepo();
   const estate = await repo.getEstateById(input.estateId);
-  if (!estate) throw new Error("Estate not found.");
+  if (!estate) throw new NotFound("Estate not found.");
 
   const ben = await getAcceptedBeneficiaryForEstate(estate.id, user);
   if (!ben) {
@@ -49,9 +50,7 @@ export async function submitEmergencyAccessRequest(
       status: "denied",
       metadata: { reason: "not_accepted_beneficiary" },
     });
-    throw new Error(
-      "Unauthorized: Only accepted beneficiaries of this estate can submit emergency requests."
-    );
+    throw new Forbidden("Unauthorized: Only accepted beneficiaries of this estate can submit emergency requests.");
   }
 
   // Strictly validate that every requested asset was assigned to THIS beneficiary
@@ -72,9 +71,7 @@ export async function submitEmergencyAccessRequest(
       status: "denied",
       metadata: { invalidAssetIds },
     });
-    throw new Error(
-      "Authorization violation: One or more requested assets are not assigned to you."
-    );
+    throw new Forbidden("Authorization violation: One or more requested assets are not assigned to you.");
   }
 
   const checkin = await repo.getCheckinSettingsByEstate(estate.id);
@@ -146,22 +143,22 @@ export async function uploadVerificationEvidence(params: {
   requireVerifiedEmail(params.user);
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
-  if (!req) throw new Error("Access request not found.");
+  if (!req) throw new NotFound("Access request not found.");
   if (req.requester_user_id !== params.user.id) {
-    throw new Error("Only the requesting beneficiary may upload supporting evidence.");
+    throw new Forbidden("Only the requesting beneficiary may upload supporting evidence.");
   }
 
   if (!["submitted", "awaiting_verification", "under_review", "additional_evidence_required", "approved"].includes(req.status)) {
-    throw new Error("Evidence uploads are closed for this request.");
+    throw new Conflict("Evidence uploads are closed for this request.");
   }
-  if (params.description.length > 500) throw new Error("Evidence description exceeds 500 characters.");
+  if (params.description.length > 500) throw new Validation("Evidence description exceeds 500 characters.");
   const validation = validateUploadedFile(
     params.originalFilename,
     params.mimeType,
     params.plaintextBuffer
   );
   if (!validation.ok) {
-    throw new Error(validation.error);
+    throw new Validation(validation.error);
   }
 
   await scanUpload(params.plaintextBuffer);
@@ -212,9 +209,9 @@ export async function decryptAuthorizedEvidence(params: {
 }): Promise<{ evidence: VerificationEvidence; plaintext: Buffer }> {
   const repo = getDbRepo();
   const ev = await repo.getVerificationEvidenceById(params.evidenceId);
-  if (!ev) throw new Error("Evidence record not found.");
+  if (!ev) throw new NotFound("Evidence record not found.");
   const estate = await repo.getEstateById(ev.estate_id);
-  if (!estate) throw new Error("Estate not found.");
+  if (!estate) throw new NotFound("Estate not found.");
 
   const isOwner = estate.owner_id === params.user.id;
   const isUploader = params.user.email_verified && ev.uploaded_by === params.user.id;
@@ -233,7 +230,7 @@ export async function decryptAuthorizedEvidence(params: {
       resourceId: ev.id,
       status: "denied",
     });
-    throw new Error("Unauthorized: Only estate reviewers may inspect private evidence.");
+    throw new Forbidden("Unauthorized: Only estate reviewers may inspect private evidence.");
   }
 
   const ciphertext = await getEncryptedBlob(ev.storage_bucket, ev.storage_path);
@@ -335,7 +332,7 @@ export async function ownerCancelAccessRequest(params: {
 }): Promise<AccessRequest> {
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
-  if (!req) throw new Error("Access request not found.");
+  if (!req) throw new NotFound("Access request not found.");
   await requireEstateOwner(req.estate_id, params.owner);
 
   const updated = await repo.cancelAccessRequestAtomic(req.id, params.owner.id, params.reason);
@@ -369,7 +366,7 @@ export async function releaseApprovedAccessRequest(params: {
 }): Promise<{ request: AccessRequest; grantedCount: number }> {
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
-  if (!req) throw new Error("Access request not found.");
+  if (!req) throw new NotFound("Access request not found.");
 
   // Verify caller is authorized (either requester, estate owner, or accepted verifier)
   const estate = await repo.getEstateById(req.estate_id);
@@ -379,7 +376,7 @@ export async function releaseApprovedAccessRequest(params: {
     await getAcceptedVerifierForEstate(req.estate_id, params.actor)
   );
   if (!isOwner && !isRequester && !isVerifier) {
-    throw new Error("Forbidden: Unauthorized to finalize access release.");
+    throw new Forbidden("Forbidden: Unauthorized to finalize access release.");
   }
 
   await recordAuditEventStrict({
@@ -426,7 +423,7 @@ export async function revokeActiveAccessGrant(owner: Profile, grantId: string) {
   );
   const grant = grants.find((g) => g.id === grantId);
   if (!grant) {
-    throw new Error("Access grant not found in your estate.");
+    throw new NotFound("Access grant not found in your estate.");
   }
   await requireEstateOwner(grant.estate_id, owner);
 

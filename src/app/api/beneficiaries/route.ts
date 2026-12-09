@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -51,10 +51,7 @@ export async function POST(req: NextRequest) {
     const res = await inviteBeneficiary(auth.user, parsed.data);
     return jsonOk(res, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to invite beneficiary.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }
 
@@ -69,9 +66,6 @@ export async function DELETE(req: NextRequest) {
     await revokeBeneficiaryRole(auth.user, beneficiaryId);
     return jsonOk({ ok: true });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to revoke beneficiary.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

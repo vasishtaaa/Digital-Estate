@@ -1,3 +1,4 @@
+import { parseUuidParam } from "@/lib/api/http";
 import { readUploadForm } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
@@ -5,7 +6,7 @@ import {
   enforceRateLimit,
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   requireApiAuth,
 } from "@/lib/api/http";
 import { uploadVerificationEvidence } from "@/lib/services/verification";
@@ -29,6 +30,8 @@ export async function POST(
   if (auth instanceof Response) return auth;
 
   const { requestId } = await context.params;
+  const invalidId = parseUuidParam(requestId);
+  if (invalidId) return invalidId;
   const throttled = await enforceIdentityLimit("evidence", requestId + ":" + auth.user.id, 10, 3600000);
   if (throttled) return throttled;
   const formData = await readUploadForm(req);
@@ -61,9 +64,6 @@ export async function POST(
     });
     return jsonOk({ evidence }, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to upload evidence.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

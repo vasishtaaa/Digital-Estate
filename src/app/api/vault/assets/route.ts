@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -64,9 +64,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk({ asset }, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to create asset.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

@@ -1,8 +1,7 @@
 import { NextRequest } from "next/server";
 import {
-  jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   requireApiAuth,
 } from "@/lib/api/http";
 import { getPrimaryEstateForOwner } from "@/lib/services/access-control";
@@ -20,9 +19,6 @@ export async function GET(req: NextRequest) {
     const graph = await buildScopedTrustGraph(estateId, auth.user);
     return jsonOk(graph);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to load trust graph.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

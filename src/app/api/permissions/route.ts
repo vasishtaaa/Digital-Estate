@@ -2,8 +2,9 @@ import { NextRequest } from "next/server";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
+  parseUuidParam,
   requireApiAuth,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
@@ -23,10 +24,7 @@ export async function POST(req: NextRequest) {
     const permission = await assignAssetPermission(auth.user, parsed.data);
     return jsonOk({ permission }, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to assign permission.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }
 
@@ -40,9 +38,12 @@ export async function DELETE(req: NextRequest) {
     return jsonError("permissionId and estateId are required.", 400);
   }
 
+  const invalidId = parseUuidParam(permissionId) ?? parseUuidParam(estateId);
+  if (invalidId) return invalidId;
+
   try {
     await requireEstateOwner(estateId, auth.user);
-    await getDbRepo().revokeAssetPermission(permissionId);
+    if (!await getDbRepo().revokeAssetPermission(permissionId, estateId)) return jsonError("Permission not found.", 404);
     await recordAuditEvent({
       estateId,
       actorId: auth.user.id,
@@ -55,9 +56,6 @@ export async function DELETE(req: NextRequest) {
     });
     return jsonOk({ ok: true });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to revoke permission.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

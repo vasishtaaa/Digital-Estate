@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import {
   enforceRateLimit,
-  jsonError,
+  toErrorResponse,
   jsonOk,
   parseBodyWithSchema,
 } from "@/lib/api/http";
@@ -31,9 +31,6 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    if (err instanceof Error && err.message === "Rate limit exceeded.") {
-      return jsonError("Too many attempts. Please try again later.", 429);
-    }
-    return jsonError("Invalid email or password.", 401);
+    return toErrorResponse(err);
   }
 }

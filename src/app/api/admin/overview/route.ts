@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -14,12 +14,12 @@ import { recordAuditEvent } from "@/lib/services/audit";
 const adminActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set_account_status"),
-    userId: z.string().min(1),
+    userId: z.uuid(),
     accountStatus: z.enum(["active", "suspended", "locked"]),
   }),
   z.object({
     action: z.literal("update_misuse_report"),
-    reportId: z.string().min(1),
+    reportId: z.uuid(),
     status: z.enum(["open", "investigating", "resolved", "dismissed"]),
     adminNotes: z.string().max(1000).default(""),
   }),
@@ -33,10 +33,7 @@ export async function GET() {
     const data = await getAdminOverviewData(auth.user);
     return jsonOk(data);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }
 
@@ -48,10 +45,7 @@ export async function PATCH(req: NextRequest) {
     await requireAdmin(auth.user);
     if (auth.user.is_demo_account) return jsonError("Demo administration is read-only.", 403);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 
   const parsed = await parseBodyWithSchema(req, adminActionSchema);

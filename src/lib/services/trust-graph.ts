@@ -1,3 +1,4 @@
+import { Forbidden, NotFound } from "@/lib/errors";
 import { getDbRepo } from "@/lib/db/repository";
 import { ASSET_CATEGORY_LABELS, type Profile } from "@/types/database";
 
@@ -34,7 +35,7 @@ export async function buildScopedTrustGraph(
 ): Promise<TrustGraphData> {
   const repo = getDbRepo();
   const estate = await repo.getEstateById(estateId);
-  if (!estate) throw new Error("Estate not found.");
+  if (!estate) throw new NotFound("Estate not found.");
 
   const ownerProfile = await repo.getProfileById(estate.owner_id);
   const ownerName = ownerProfile?.full_name || "Estate Owner";
@@ -58,7 +59,7 @@ export async function buildScopedTrustGraph(
   );
 
   if (!isOwner && !myBeneficiary && !myVerifier) {
-    throw new Error("Unauthorized: No trust relationship with this estate.");
+    throw new Forbidden("Unauthorized: No trust relationship with this estate.");
   }
 
   const viewerScope: TrustGraphData["viewerScope"] = isOwner

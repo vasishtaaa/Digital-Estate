@@ -221,7 +221,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     });
 
     // 4. Assign Insurance -> Spouse (ben1), Property -> Sibling (ben2)
-    await assignAssetPermission(owner, {
+    const insurancePermission = await assignAssetPermission(owner, {
       estateId: estate.id,
       assetId: insuranceAsset.id,
       beneficiaryId: ben1Inv.beneficiary.id,
@@ -233,6 +233,8 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       beneficiaryId: ben2Inv.beneficiary.id,
       permissionLevel: "view",
     });
+
+    expect(await repo.revokeAssetPermission(insurancePermission.id, "unrelated-estate")).toBe(false);
 
     // Sealed legacy message for Spouse
     const legacyMsg = await createEncryptedLegacyMessage(owner, {

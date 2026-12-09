@@ -26,7 +26,7 @@ function request(body: object) {
     headers: { "content-type": "application/json" } });
 }
 it("rejects unverified invitation actions and hides the inbox", async () => {
-  expect((await POST(request({ invitationId: "inv", decision: "accept" }))).status).toBe(403);
+  expect((await POST(request({ invitationId: "a7cd7d06-e6d9-4104-9b33-4e94fd700268", decision: "accept" }))).status).toBe(403);
   expect((await GET()).status).toBe(403);
 });
 it("returns only public invitation fields and rejects email-only memberships", async () => {

@@ -1,10 +1,11 @@
+import { parseUuidParam } from "@/lib/api/http";
 import { downloadDisposition } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   requireApiAuth,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
@@ -23,6 +24,8 @@ export async function GET(
   if (throttled) return throttled;
 
   const { fileId } = await context.params;
+  const invalidId = parseUuidParam(fileId);
+  if (invalidId) return invalidId;
   const mode =
     req.nextUrl.searchParams.get("mode") === "preview" ? "preview" : "download";
 
@@ -47,10 +50,7 @@ export async function GET(
       },
     });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Access denied.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }
 
@@ -62,6 +62,8 @@ export async function DELETE(
   if (auth instanceof Response) return auth;
 
   const { fileId } = await context.params;
+  const invalidId = parseUuidParam(fileId);
+  if (invalidId) return invalidId;
   const repo = getDbRepo();
   const file = await repo.getAssetFileById(fileId);
   if (!file) return jsonError("File not found.", 404);
@@ -82,9 +84,6 @@ export async function DELETE(
     });
     return jsonOk({ ok: true });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to delete file.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

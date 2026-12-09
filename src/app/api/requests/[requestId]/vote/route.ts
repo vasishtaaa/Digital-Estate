@@ -1,8 +1,8 @@
+import { parseUuidParam } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
-  jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -17,6 +17,8 @@ export async function POST(
   if (auth instanceof Response) return auth;
 
   const { requestId } = await context.params;
+  const invalidId = parseUuidParam(requestId);
+  if (invalidId) return invalidId;
   const parsed = await parseBodyWithSchema(req, castVoteSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -29,9 +31,6 @@ export async function POST(
     });
     return jsonOk(result);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to submit vote.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

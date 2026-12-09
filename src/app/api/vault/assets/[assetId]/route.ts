@@ -1,8 +1,9 @@
+import { parseUuidParam } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -27,6 +28,8 @@ export async function GET(
   if (auth instanceof Response) return auth;
 
   const { assetId } = await context.params;
+  const invalidId = parseUuidParam(assetId);
+  if (invalidId) return invalidId;
   const repo = getDbRepo();
   const asset = await repo.getAssetById(assetId);
   if (!asset) return jsonError("Asset not found.", 404);
@@ -94,6 +97,8 @@ export async function PATCH(
   if (auth instanceof Response) return auth;
 
   const { assetId } = await context.params;
+  const invalidId = parseUuidParam(assetId);
+  if (invalidId) return invalidId;
   const repo = getDbRepo();
   const existing = await repo.getAssetById(assetId);
   if (!existing) return jsonError("Asset not found.", 404);
@@ -101,10 +106,7 @@ export async function PATCH(
   try {
     await requireEstateOwner(existing.estate_id, auth.user);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 
   const parsed = await parseBodyWithSchema(req, updateAssetSchema);
@@ -152,13 +154,12 @@ export async function DELETE(
   if (auth instanceof Response) return auth;
 
   const { assetId } = await context.params;
+  const invalidId = parseUuidParam(assetId);
+  if (invalidId) return invalidId;
   try {
     await deleteVaultAsset(auth.user, assetId);
     return jsonOk({ ok: true });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to delete asset.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

@@ -1,3 +1,4 @@
+import { NotFound, Validation } from "@/lib/errors";
 import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "./audit";
 import { safeDispatch } from "./notifications";
@@ -31,7 +32,7 @@ export async function updateCheckinConfiguration(
   const eligible = (await repo.listVerifiersByEstate(estate.id))
     .filter((v) => v.status === "invited" || v.status === "accepted");
   if (input.requiredVerifierApprovals > eligible.length) {
-    throw new Error("Invite enough trusted verifiers before choosing this approval count.");
+    throw new Validation("Invite enough trusted verifiers before choosing this approval count.");
   }
 
   const intervalDays =
@@ -153,10 +154,10 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
 }): Promise<CheckinSettings> {
   const repo = getDbRepo();
   const estate = await repo.getEstateById(params.estateId);
-  if (!estate) throw new Error("Estate not found.");
+  if (!estate) throw new NotFound("Estate not found.");
   const current = params.snapshot ?? await repo.getCheckinSettingsByEstate(estate.id);
   if (!current || current.estate_id !== estate.id || current.owner_id !== estate.owner_id) {
-    throw new Error("Invalid check-in settings.");
+    throw new Validation("Invalid check-in settings.");
   }
   const now = params.now ?? new Date();
   const missed = params.stage === "missed";

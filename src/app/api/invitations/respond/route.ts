@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -11,7 +11,7 @@ import { getDbRepo } from "@/lib/db/repository";
 import { respondToInvitation } from "@/lib/services/people";
 
 const respondSchema = z.object({
-  invitationId: z.string().optional(),
+  invitationId: z.uuid().optional(),
   token: z.string().optional(),
   decision: z.enum(["accept", "decline"]),
 });
@@ -54,9 +54,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk({ invitation: { id: invitation.id, status: invitation.status } });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to respond to invitation.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

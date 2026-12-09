@@ -1,10 +1,11 @@
+import { Conflict } from "@/lib/errors";
 import { getDbRepo } from "@/lib/db/repository";
 import { cleanupEncryptedBlob, putEncryptedBlob } from "./private-storage";
 
 export async function storeReservedUpload<T>(estateId: string, bucket: string, path: string,
   ciphertext: Buffer, insert: () => Promise<T>, verify: () => Promise<T | null>) {
   const repo = getDbRepo();
-  if (!await repo.reserveStorage(estateId, ciphertext.length)) throw new Error("Estate encrypted storage quota exceeded.");
+  if (!await repo.reserveStorage(estateId, ciphertext.length)) throw new Conflict("Estate encrypted storage quota exceeded.");
   try {
     await putEncryptedBlob(bucket, path, ciphertext);
     try { return await insert(); }

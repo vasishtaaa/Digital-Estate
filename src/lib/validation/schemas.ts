@@ -99,21 +99,21 @@ export const createAssetSchema = z.object({
 });
 
 export const invitePersonSchema = z.object({
-  estateId: z.string().min(1),
+  estateId: z.uuid(),
   fullName: z.string().trim().min(2).max(120),
   email: z.string().trim().email().toLowerCase(),
   relationship: z.string().trim().min(2).max(80),
 });
 
 export const assignPermissionSchema = z.object({
-  estateId: z.string().min(1),
-  assetId: z.string().min(1),
-  beneficiaryId: z.string().min(1),
+  estateId: z.uuid(),
+  assetId: z.uuid(),
+  beneficiaryId: z.uuid(),
   permissionLevel: permissionLevelEnum,
 });
 
 export const updateCheckinSchema = z.object({
-  estateId: z.string().min(1),
+  estateId: z.uuid(),
   intervalPreset: z.enum(["7", "15", "30", "60", "90", "custom"]),
   customIntervalDays: z.number().int().min(1).max(365).optional(),
   gracePeriodDays: z.number().int().min(1).max(60).default(7),
@@ -123,10 +123,10 @@ export const updateCheckinSchema = z.object({
 });
 
 export const createAccessRequestSchema = z.object({
-  estateId: z.string().min(1),
+  estateId: z.uuid(),
   reason: z.enum(["deceased", "incapacitated", "medical_emergency", "other"]),
   explanation: z.string().trim().min(15, "Provide a clear supporting explanation").max(3000),
-  assetIds: z.array(z.string().min(1)).min(1, "Select at least one assigned asset"),
+  assetIds: z.array(z.uuid()).min(1, "Select at least one assigned asset").max(50).transform(ids => [...new Set(ids)]),
 });
 
 export const castVoteSchema = z.object({
@@ -139,8 +139,8 @@ export const cancelRequestSchema = z.object({
 });
 
 export const createLegacyMessageSchema = z.object({
-  estateId: z.string().min(1),
-  beneficiaryId: z.string().min(1),
+  estateId: z.uuid(),
+  beneficiaryId: z.uuid(),
   title: z.string().trim().min(2).max(160),
   body: z.string().trim().min(5).max(20000),
   releaseCondition: z
@@ -150,7 +150,7 @@ export const createLegacyMessageSchema = z.object({
 });
 
 export const updateEmergencyCardSchema = z.object({
-  estateId: z.string().min(1),
+  estateId: z.uuid(),
   preferredName: z.string().trim().min(2).max(100),
   emergencyContactName: z.string().trim().min(2).max(100),
   emergencyContactPhone: z.string().trim().min(6).max(30),
@@ -161,7 +161,7 @@ export const updateEmergencyCardSchema = z.object({
 });
 
 export const misuseReportSchema = z.object({
-  estateId: z.string().optional(),
+  estateId: z.uuid().optional(),
   category: z.enum([
     "fraudulent_request",
     "unauthorized_access",

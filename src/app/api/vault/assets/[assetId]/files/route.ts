@@ -1,10 +1,11 @@
+import { parseUuidParam } from "@/lib/api/http";
 import { readUploadForm } from "@/lib/api/upload";
 import { NextRequest } from "next/server";
 import {
   enforceRateLimit,
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   requireApiAuth,
 } from "@/lib/api/http";
 import { uploadEncryptedAssetFile } from "@/lib/services/vault";
@@ -20,6 +21,8 @@ export async function POST(
   if (auth instanceof Response) return auth;
 
   const { assetId } = await context.params;
+  const invalidId = parseUuidParam(assetId);
+  if (invalidId) return invalidId;
   const formData = await readUploadForm(req);
   if (formData instanceof Response) return formData;
   const file = formData?.get("file");
@@ -39,9 +42,6 @@ export async function POST(
     });
     return jsonOk({ file: saved }, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Encrypted file upload failed.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

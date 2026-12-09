@@ -1,3 +1,4 @@
+import { Forbidden } from "@/lib/errors";
 import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "./audit";
 import type {
@@ -36,12 +37,12 @@ export async function requireEstateOwner(
       resourceId: estateId,
       status: "denied",
     });
-    throw new Error("Forbidden: Estate owner permissions required.");
+    throw new Forbidden("Forbidden: Estate owner permissions required.");
   }
   return estate;
 }
 
-export class ForbiddenError extends Error {}
+export class ForbiddenError extends Forbidden {}
 
 export function requireVerifiedEmail(user: Profile) {
   if (!user.email_verified) throw new ForbiddenError("Forbidden: Verify your email address first.");

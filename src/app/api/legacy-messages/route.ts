@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   requireApiAuth,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
@@ -101,9 +101,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk({ message }, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to save legacy message.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

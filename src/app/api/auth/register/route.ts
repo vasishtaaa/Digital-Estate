@@ -2,9 +2,8 @@ import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
   enforceRateLimit,
-  jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
 } from "@/lib/api/http";
 import { registerSchema } from "@/lib/validation/schemas";
@@ -38,9 +37,6 @@ export async function POST(req: NextRequest) {
       201
     );
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Registration failed.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

@@ -1,3 +1,4 @@
+import { Conflict, RateLimited, Unauthorized } from "@/lib/errors";
 import { isEmailDeliveryConfigured } from "@/lib/email-config";
 import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
@@ -78,7 +79,7 @@ export async function clearSessionCookie() {
 async function proofId(client: Awaited<ReturnType<typeof createSupabaseServerClient>>, packed: string) {
   const { data, error } = await client.auth.getClaims();
   const session = data?.claims.session_id;
-  if (error || typeof session !== "string" || !session) throw new Error("Invalid session");
+  if (error || typeof session !== "string" || !session) throw new Unauthorized("Invalid session");
   return hashToken(session + ":" + packed);
 }
 
@@ -174,7 +175,7 @@ export async function registerUser(input: {
   }
   const existing = await repo.getProfileByEmail(email);
   if (existing) {
-    throw new Error("An account with this email address already exists.");
+    throw new Conflict("An account with this email address already exists.");
   }
 
   let userId: string = crypto.randomUUID();
@@ -286,7 +287,7 @@ export async function loginWithPassword(input: {
   const accountLimit = await limiter.check(limitKey("login-account", email), 10, 900000);
   const pairLimit = await limiter.check(limitKey("login-pair", email + ":" + ip), 8, 900000);
   if (!accountLimit.allowed || !pairLimit.allowed) {
-    throw new Error("Rate limit exceeded.");
+    throw new RateLimited("Rate limit exceeded.");
   }
 
   if (isSupabaseConfigured()) {
@@ -305,7 +306,7 @@ export async function loginWithPassword(input: {
         status: "denied",
         ipAddress: ip,
       });
-      throw new Error("Invalid email or password.");
+      throw new Unauthorized("Invalid email or password.");
     }
     if (["owner", "reviewer"].includes(data.user.app_metadata.demo_role)) {
       return { status: "hosted_demo" };
@@ -313,13 +314,13 @@ export async function loginWithPassword(input: {
     const profile = await getDbRepo().getProfileById(data.user.id);
     if (!profile || profile.is_demo_account || profile.account_status !== "active") {
       await supabase.auth.signOut();
-      throw new Error("Invalid email or password.");
+      throw new Unauthorized("Invalid email or password.");
     }
     if (profile.mfa_enabled) {
       let verified = false;
       try {
         if (!input.totpCode) return { status: "mfa_required" };
-        if (!await checkFactor(profile, input.totpCode, "login")) throw new Error("Invalid authentication code.");
+        if (!await checkFactor(profile, input.totpCode, "login")) throw new Unauthorized("Invalid authentication code.");
         await setSessionCookie(profile.id, await proofId(supabase, profile.mfa_secret_encrypted!));
         verified = true;
       } finally {
@@ -352,7 +353,7 @@ export async function loginWithPassword(input: {
       metadata: { reason: "unknown_email" },
       ipAddress: ip,
     });
-    throw new Error("Invalid email or password.");
+    throw new Unauthorized("Invalid email or password.");
   }
 
   const creds = await localRepo.getLocalCredentials(profile.id);
@@ -373,18 +374,18 @@ export async function loginWithPassword(input: {
       metadata: { failedAttempts: attempts },
       ipAddress: ip,
     });
-    throw new Error("Invalid email or password.");
+    throw new Unauthorized("Invalid email or password.");
   }
 
   if (profile.mfa_enabled) {
     if (!input.totpCode) return { status: "mfa_required" };
-    if (!await checkFactor(profile, input.totpCode, "login")) throw new Error("Invalid authentication code.");
+    if (!await checkFactor(profile, input.totpCode, "login")) throw new Unauthorized("Invalid authentication code.");
   }
 
   if (!creds.password_hash.startsWith("scrypt$")) {
     const upgraded = await hashPassword(input.password);
     if (!localRepo.upgradePasswordHash(profile.id, creds.password_hash, upgraded)) {
-      throw new Error("Please sign in again.");
+      throw new Unauthorized("Please sign in again.");
     }
   }
   await localRepo.updateProfile(profile.id, {
@@ -420,7 +421,7 @@ export async function loginWithPassword(input: {
 }
 
 export async function createDirectSessionForUser(user: Profile): Promise<string> {
-  if (user.mfa_enabled) throw new Error("Authentication code required.");
+  if (user.mfa_enabled) throw new Unauthorized("Authentication code required.");
   const rawToken = generateRandomToken(24);
   const sessionId = crypto.randomUUID();
   await localRepo.createLocalSession({
@@ -516,7 +517,7 @@ export async function beginTotpEnrollment(user: Profile): Promise<{
   const secret = generateTotpSecret();
   const packed = packMfaSecret(secret, user.id);
   if (user.mfa_enabled || !await getDbRepo().stageMfa(user.id, packed)) {
-    throw new Error("MFA already enabled.");
+    throw new Conflict("MFA already enabled.");
   }
   return {
     secret,

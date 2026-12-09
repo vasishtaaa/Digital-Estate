@@ -1,3 +1,4 @@
+import { Conflict, Forbidden, NotFound } from "@/lib/errors";
 import { encryptMetadata } from "../security/asset-metadata";
 import crypto from "node:crypto";
 import { getLocalDb, runInTransaction } from "./local-db";
@@ -772,7 +773,7 @@ export const localRepo = {
       const change = db.prepare(`UPDATE ${table} SET status=?, user_id=?, accepted_at=?, updated_at=?
         WHERE id=? AND estate_id=? AND status='invited' AND revoked_at IS NULL AND lower(email)=lower(?)`)
         .run(status, userId, status === "accepted" ? now : null, now, inv.target_record_id, inv.estate_id, inv.invitee_email);
-      if (!change.changes) throw new Error("Forbidden: Invitation target unavailable.");
+      if (!change.changes) throw new Forbidden("Forbidden: Invitation target unavailable.");
       return inv;
     });
   },
@@ -834,11 +835,11 @@ export const localRepo = {
       queryOne("SELECT * FROM asset_permissions WHERE id = ?", [id])!
     );
   },
-  async revokeAssetPermission(id: string): Promise<void> {
+  async revokeAssetPermission(id: string, estateId: string): Promise<boolean> {
     const now = nowIso();
-    getLocalDb()
-      .prepare("UPDATE asset_permissions SET revoked_at = ?, updated_at = ? WHERE id = ?")
-      .run(now, now, id);
+    return getLocalDb()
+      .prepare("UPDATE asset_permissions SET revoked_at = ?, updated_at = ? WHERE id = ? AND estate_id = ? AND revoked_at IS NULL")
+      .run(now, now, id, estateId).changes === 1;
   },
 
   // ---- Check-ins ----
@@ -994,7 +995,7 @@ export const localRepo = {
         WHERE r.estate_id=? AND r.beneficiary_id=? AND ra.asset_id=?
         AND r.status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved')`);
       if (assetIds.some((assetId) => duplicate.get(input.estate_id, input.beneficiary_id, assetId))) {
-        throw new Error("An access request is already open for this asset.");
+        throw new Conflict("An access request is already open for this asset.");
       }
       db.prepare(
         `INSERT INTO access_requests (
@@ -1092,7 +1093,7 @@ export const localRepo = {
         AND status NOT IN ('cancelled','rejected','access_granted','expired','revoked')
         AND estate_id IN (SELECT id FROM estates WHERE owner_id=?) RETURNING *`,
         [now, reason, now, id, owner]);
-      if (!row) throw new Error("Cannot cancel request in its current state.");
+      if (!row) throw new Conflict("Cannot cancel request in its current state.");
       db.prepare(`UPDATE access_grants SET status='revoked', revoked_at=?, revoked_by=?, updated_at=?
         WHERE access_request_id=? AND status='active'`).run(now, owner, now, id);
       return mapAccessRequest(row);
@@ -1113,7 +1114,7 @@ export const localRepo = {
         .prepare("SELECT * FROM access_requests WHERE id = ?")
         .get(input.requestId) as Row | undefined;
       if (!reqRow) {
-        throw new Error("Access request not found.");
+        throw new NotFound("Access request not found.");
       }
       const req = mapAccessRequest(reqRow);
       if (
@@ -1121,12 +1122,10 @@ export const localRepo = {
           req.status
         )
       ) {
-        throw new Error(
-          `Request is already in '${req.status}' state and cannot accept votes.`
-        );
+        throw new Conflict(`Request is already in '${req.status}' state and cannot accept votes.`);
       }
       if (req.requester_user_id === input.verifierUserId) {
-        throw new Error("Self-verification by the requesting beneficiary is forbidden.");
+        throw new Forbidden("Self-verification by the requesting beneficiary is forbidden.");
       }
       const verifierRow = db
         .prepare(
@@ -1134,7 +1133,7 @@ export const localRepo = {
         )
         .get(req.estate_id, input.verifierUserId) as Row | undefined;
       if (!verifierRow) {
-        throw new Error("You are not an accepted trusted verifier for this estate.");
+        throw new Forbidden("You are not an accepted trusted verifier for this estate.");
       }
       const existingVote = db
         .prepare(
@@ -1142,7 +1141,7 @@ export const localRepo = {
         )
         .get(input.requestId, String(verifierRow.id));
       if (existingVote) {
-        throw new Error("Duplicate verification vote rejected.");
+        throw new Conflict("Duplicate verification vote rejected.");
       }
 
       const now = nowIso();
@@ -1214,32 +1213,32 @@ export const localRepo = {
       const reqRow = db
         .prepare("SELECT * FROM access_requests WHERE id = ?")
         .get(input.requestId) as Row | undefined;
-      if (!reqRow) throw new Error("Access request not found.");
+      if (!reqRow) throw new NotFound("Access request not found.");
       const req = mapAccessRequest(reqRow);
 
       if (req.status !== "approved") {
-        throw new Error(`Request must be approved before release (current: ${req.status}).`);
+        throw new Conflict(`Request must be approved before release (current: ${req.status}).`);
       }
       if (req.cancelled_by_owner_at) {
-        throw new Error("Request was cancelled by the estate owner.");
+        throw new Conflict("Request was cancelled by the estate owner.");
       }
       if (
         !req.waiting_period_ends_at || !Number.isFinite(Date.parse(req.waiting_period_ends_at)) ||
         new Date(req.waiting_period_ends_at).getTime() > Date.now()
       ) {
-        throw new Error("Waiting period has not expired yet.");
+        throw new Conflict("Waiting period has not expired yet.");
       }
 
       const approvals = queryOne(`SELECT COUNT(DISTINCT tv.user_id) AS n FROM verification_votes v
         JOIN trusted_verifiers tv ON tv.id=v.verifier_id AND tv.user_id=v.verifier_user_id
         WHERE v.access_request_id=? AND tv.estate_id=? AND tv.status='accepted' AND v.decision='approve'
           AND tv.user_id<>?`, [req.id, req.estate_id, req.requester_user_id]);
-      if (Number(approvals?.n ?? 0) < req.required_approvals_snapshot) throw new Error("Active quorum required.");
+      if (Number(approvals?.n ?? 0) < req.required_approvals_snapshot) throw new Conflict("Active quorum required.");
       const benRow = db
         .prepare("SELECT * FROM beneficiaries WHERE id = ? AND estate_id=? AND user_id=? AND status = 'accepted'")
         .get(req.beneficiary_id, req.estate_id, req.requester_user_id) as Row | undefined;
       if (!benRow) {
-        throw new Error("Beneficiary is no longer accepted or active.");
+        throw new Forbidden("Beneficiary is no longer accepted or active.");
       }
 
       const permRows = db
@@ -1255,7 +1254,7 @@ export const localRepo = {
         .all(req.beneficiary_id, req.id) as Row[];
 
       if (permRows.length === 0) {
-        throw new Error("No active asset permissions remain for this request.");
+        throw new Forbidden("No active asset permissions remain for this request.");
       }
 
       const now = nowIso();
@@ -1282,7 +1281,7 @@ export const localRepo = {
         );
         grantedCount += Number(inserted.changes);
       }
-      if (!grantedCount) throw new Error("No new grants created.");
+      if (!grantedCount) throw new Conflict("No new grants created.");
 
       db.prepare(
         `UPDATE access_requests SET status = 'access_granted', access_granted_at = ?, updated_at = ? WHERE id = ?`

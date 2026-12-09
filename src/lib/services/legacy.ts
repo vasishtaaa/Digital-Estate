@@ -1,3 +1,4 @@
+import { Forbidden, NotFound, Validation } from "@/lib/errors";
 import { scanUpload } from "@/lib/security/scan-upload";
 import { storeReservedUpload } from "@/lib/storage/reserved-upload";
 import crypto from "node:crypto";
@@ -38,7 +39,7 @@ export async function createEncryptedLegacyMessage(
   const repo = getDbRepo();
   const ben = await repo.getBeneficiaryById(input.beneficiaryId);
   if (!ben || ben.estate_id !== estate.id || ben.status === "revoked") {
-    throw new Error("Selected beneficiary is invalid or revoked.");
+    throw new Validation("Selected beneficiary is invalid or revoked.");
   }
 
   const messageId = crypto.randomUUID();
@@ -70,7 +71,7 @@ export async function createEncryptedLegacyMessage(
       input.attachment.buffer
     );
     if (!val.ok) {
-      throw new Error(val.error);
+      throw new Validation(val.error);
     }
     await scanUpload(input.attachment.buffer);
     const encFile = encryptBuffer(
@@ -135,15 +136,13 @@ export async function decryptLegacyMessageForUser(
 ): Promise<{ message: LegacyMessage; plaintextBody: string }> {
   const repo = getDbRepo();
   const msg = await repo.getLegacyMessageById(messageId);
-  if (!msg) throw new Error("Legacy message not found.");
+  if (!msg) throw new NotFound("Legacy message not found.");
 
   const isOwner = msg.owner_id === user.id;
   if (!isOwner) {
     const ben = await getAcceptedBeneficiaryForEstate(msg.estate_id, user);
     if (!ben || ben.id !== msg.beneficiary_id || msg.status !== "released") {
-      throw new Error(
-        "Unauthorized: This personal legacy message has not been released to you."
-      );
+      throw new Forbidden("Unauthorized: This personal legacy message has not been released to you.");
     }
   }
 
@@ -173,7 +172,7 @@ export async function downloadLegacyAttachment(
     !message.attachment_key_id ||
     !message.attachment_auth_tag
   ) {
-    throw new Error("No attachment exists on this legacy message.");
+    throw new NotFound("No attachment exists on this legacy message.");
   }
   const ciphertext = await getEncryptedBlob(
     getStorageBuckets().legacy,
@@ -200,7 +199,7 @@ export async function downloadLegacyAttachment(
 export async function deleteLegacyMessageForOwner(owner: Profile, messageId: string) {
   const repo = getDbRepo();
   const msg = await repo.getLegacyMessageById(messageId);
-  if (!msg) throw new Error("Legacy message not found.");
+  if (!msg) throw new NotFound("Legacy message not found.");
   await requireEstateOwner(msg.estate_id, owner);
 
   await repo.deleteLegacyMessage(msg.id);

@@ -1,3 +1,4 @@
+import { parseUuidParam } from "@/lib/api/http";
 import { downloadDisposition } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
@@ -5,7 +6,7 @@ import { z } from "zod";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
@@ -31,6 +32,8 @@ export async function GET(
   if (throttled) return throttled;
 
   const { messageId } = await context.params;
+  const invalidId = parseUuidParam(messageId);
+  if (invalidId) return invalidId;
   const download = req.nextUrl.searchParams.get("attachment") === "1";
 
   try {
@@ -54,10 +57,7 @@ export async function GET(
       status: res.message.status,
     });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }
 
@@ -69,16 +69,15 @@ export async function PATCH(
   if (auth instanceof Response) return auth;
 
   const { messageId } = await context.params;
+  const invalidId = parseUuidParam(messageId);
+  if (invalidId) return invalidId;
   const msg = await getDbRepo().getLegacyMessageById(messageId);
   if (!msg) return jsonError("Legacy message not found.", 404);
 
   try {
     await requireEstateOwner(msg.estate_id, auth.user);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 
   const parsed = await parseBodyWithSchema(req, patchSchema);
@@ -99,13 +98,12 @@ export async function DELETE(
   if (auth instanceof Response) return auth;
 
   const { messageId } = await context.params;
+  const invalidId = parseUuidParam(messageId);
+  if (invalidId) return invalidId;
   try {
     await deleteLegacyMessageForOwner(auth.user, messageId);
     return jsonOk({ ok: true });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Delete failed.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }

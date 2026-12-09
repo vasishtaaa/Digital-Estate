@@ -1,9 +1,9 @@
+import { parseUuidParam } from "@/lib/api/http";
 import { downloadDisposition } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
 import {
-  jsonError,
-  mapServiceErrorToStatus,
+  toErrorResponse,
   requireApiAuth,
 } from "@/lib/api/http";
 import { decryptAuthorizedEvidence } from "@/lib/services/verification";
@@ -18,6 +18,8 @@ export async function GET(
   if (throttled) return throttled;
 
   const { evidenceId } = await context.params;
+  const invalidId = parseUuidParam(evidenceId);
+  if (invalidId) return invalidId;
   try {
     const { evidence, plaintext } = await decryptAuthorizedEvidence({
       evidenceId,
@@ -35,9 +37,6 @@ export async function GET(
       },
     });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 }
