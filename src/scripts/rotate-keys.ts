@@ -1,3 +1,4 @@
+import { encryptMetadata, decryptMetadata, metadataFields } from "@/lib/security/asset-metadata";
 import { randomUUID } from "node:crypto";
 import { getStorageBuckets, isSupabaseConfigured } from "@/lib/config";
 import { getLocalDb } from "@/lib/db/local-db";
@@ -8,6 +9,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 type Row = Record<string, string | null> & { id: string };
 const columns = {
+  assets: "id,estate_id,description,institution_name,masked_reference,metadata_encrypted,updated_at",
   asset_files: "id,estate_id,asset_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id",
   verification_evidence: "id,estate_id,access_request_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id",
   legacy_messages: "id,estate_id,encrypted_body,body_iv,body_auth_tag,body_key_id,attachment_storage_path,attachment_iv,attachment_auth_tag,attachment_key_id",
@@ -30,7 +32,7 @@ async function page(table: Table, after: string | undefined): Promise<Row[]> {
 
 async function save(table: Table, row: Row, patch: Record<string, string>) {
   const keys = Object.keys(patch);
-  const guards = Object.keys(row).filter(k => k !== "encrypted_body");
+  const guards = Object.keys(row).filter(k => k !== "encrypted_body" && !metadataFields.some(field => field === k));
   if (isSupabaseConfigured()) {
     let query = createSupabaseAdminClient().from(table).update(patch);
     for (const key of guards) query = row[key] === null ? query.is(key, null) : query.eq(key, row[key]);
@@ -48,7 +50,14 @@ async function save(table: Table, row: Row, patch: Record<string, string>) {
 async function rotateRow(table: Table, row: Row) {
   const active = getActiveKeyId();
   const patch: Record<string, string> = {};
-  if (table === "profiles") {
+  if (table === "assets") {
+    if (!row.metadata_encrypted) return false;
+    const activePrefix = "enc:v1:" + Buffer.from(active).toString("base64url") + ".";
+    for (const field of metadataFields) {
+      const plain = decryptMetadata(row.estate_id!, row.id, field, row[field]!);
+      if (!row[field]!.startsWith(activePrefix)) Object.assign(patch, encryptMetadata(row.estate_id!, row.id, { [field]: plain }));
+    }
+  } else if (table === "profiles") {
     for (const column of ["mfa_secret_encrypted", "mfa_pending_secret_encrypted"]) {
       const packed = row[column];
       if (!packed) continue;

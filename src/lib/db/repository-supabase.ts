@@ -1,3 +1,4 @@
+import { encryptMetadata } from "../security/asset-metadata";
 import crypto from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
@@ -212,9 +213,10 @@ export const supabaseRepo = {
   async createAsset(
     input: Omit<Asset, "id" | "created_at" | "updated_at"> & { id?: string }
   ): Promise<Asset> {
+    const id = input.id ?? crypto.randomUUID();
     const { data, error } = await admin()
       .from("assets")
-      .insert({ ...input, id: input.id ?? crypto.randomUUID() })
+      .insert({ ...input, ...encryptMetadata(input.estate_id, id, input), id, metadata_encrypted: true })
       .select("*")
       .single();
     return mapAsset(unwrap(data, error, "Failed to create asset"));
@@ -223,6 +225,18 @@ export const supabaseRepo = {
     id: string,
     patch: Partial<Omit<Asset, "id" | "estate_id" | "owner_id" | "created_at" | "updated_at">>
   ): Promise<Asset | null> {
+    const prior = await admin().from("assets").select("*").eq("id", id).maybeSingle();
+    if (prior.error) throw prior.error;
+    if (!prior.data) return null;
+    const estate = prior.data.estate_id;
+    if (!prior.data.metadata_encrypted) {
+      // The first concurrent writer migrates all legacy fields. Each writer then applies its own sparse patch.
+      const migration = await admin().from("assets")
+        .update({ ...encryptMetadata(estate, id, mapAsset(prior.data)), metadata_encrypted: true })
+        .eq("id", id).eq("metadata_encrypted", false);
+      if (migration.error) throw migration.error;
+    }
+    patch = { ...patch, ...encryptMetadata(estate, id, patch) };
     const { data, error } = await admin()
       .from("assets")
       .update(Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)))

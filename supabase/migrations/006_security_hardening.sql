@@ -398,3 +398,24 @@ GRANT EXECUTE ON FUNCTION public.claim_failed_notifications TO service_role;
 CREATE TRIGGER trg_audit_logs_immutable_truncate BEFORE TRUNCATE ON public.audit_logs
   FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_audit_log_mutation();
 COMMIT;
+
+-- Private asset metadata is served through authorized server routes.
+ALTER TABLE public.assets ADD COLUMN metadata_encrypted boolean NOT NULL DEFAULT false;
+REVOKE SELECT ON public.assets FROM authenticated;
+DROP POLICY "Beneficiaries read only assigned or granted assets" ON public.assets;
+ALTER POLICY "Beneficiaries read released legacy messages" ON public.legacy_messages
+  USING (status = 'released' AND EXISTS (SELECT 1 FROM public.beneficiaries b
+    WHERE b.id = legacy_messages.beneficiary_id AND b.estate_id = legacy_messages.estate_id
+      AND b.user_id = auth.uid() AND b.status = 'accepted'));
+ALTER FUNCTION public.is_platform_admin() SET search_path = '';
+REVOKE EXECUTE ON FUNCTION public.is_platform_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_platform_admin() TO authenticated, service_role;
+ALTER FUNCTION public.is_estate_owner(uuid) SET search_path = '';
+REVOKE EXECUTE ON FUNCTION public.is_estate_owner(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_estate_owner(uuid) TO authenticated, service_role;
+ALTER FUNCTION public.is_accepted_beneficiary(uuid) SET search_path = '';
+REVOKE EXECUTE ON FUNCTION public.is_accepted_beneficiary(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_accepted_beneficiary(uuid) TO authenticated, service_role;
+ALTER FUNCTION public.is_accepted_verifier(uuid) SET search_path = '';
+REVOKE EXECUTE ON FUNCTION public.is_accepted_verifier(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_accepted_verifier(uuid) TO authenticated, service_role;

@@ -1,3 +1,4 @@
+import { decryptMetadata, metadataFields } from "../security/asset-metadata";
 import type {
   AccessGrant,
   AccessRequest,
@@ -68,15 +69,19 @@ export function mapEstate(row: Row): Estate {
 }
 
 export function mapAsset(row: Row): Asset {
+  const fields = { description: toStr(row.description), institution_name: toStr(row.institution_name), masked_reference: toStr(row.masked_reference) };
+  if (toBool(row.metadata_encrypted)) {
+    for (const field of metadataFields) {
+      fields[field] = decryptMetadata(toStr(row.estate_id), toStr(row.id), field, fields[field]);
+    }
+  }
   return {
     id: toStr(row.id),
     estate_id: toStr(row.estate_id),
     owner_id: toStr(row.owner_id),
     name: toStr(row.name),
     category: row.category as Asset["category"],
-    description: toStr(row.description),
-    institution_name: toStr(row.institution_name),
-    masked_reference: toStr(row.masked_reference),
+    ...fields,
     estimated_value: row.estimated_value == null ? null : Number(row.estimated_value),
     currency: toStr(row.currency, "USD"),
     access_conditions: toStr(row.access_conditions),

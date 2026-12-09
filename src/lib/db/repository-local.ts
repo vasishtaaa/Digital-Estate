@@ -1,3 +1,4 @@
+import { encryptMetadata } from "../security/asset-metadata";
 import crypto from "node:crypto";
 import { getLocalDb, runInTransaction } from "./local-db";
 import {
@@ -428,14 +429,15 @@ export const localRepo = {
     input: Omit<Asset, "id" | "created_at" | "updated_at"> & { id?: string }
   ): Promise<Asset> {
     const id = input.id ?? crypto.randomUUID();
+    input = { ...input, ...encryptMetadata(input.estate_id, id, input) };
     const now = nowIso();
     getLocalDb()
       .prepare(
         `INSERT INTO assets (
           id, estate_id, owner_id, name, category, description, institution_name,
-          masked_reference, estimated_value, currency, access_conditions,
+          metadata_encrypted, masked_reference, estimated_value, currency, access_conditions,
           sensitivity_level, is_essential, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -460,9 +462,13 @@ export const localRepo = {
     id: string,
     patch: Partial<Omit<Asset, "id" | "estate_id" | "owner_id" | "created_at" | "updated_at">>
   ): Promise<Asset | null> {
+    const row = queryOne("SELECT * FROM assets WHERE id=?", [id]);
+    if (!row) return null;
+    const metadata = row.metadata_encrypted ? patch : { ...mapAsset(row), ...patch };
+    patch = { ...patch, ...encryptMetadata(String(row.estate_id), id, metadata) };
     const columns = ["name", "category", "description", "institution_name", "masked_reference",
       "estimated_value", "currency", "access_conditions", "sensitivity_level", "is_essential"] as const;
-    const assignments = ["updated_at = ?"];
+    const assignments = ["updated_at = ?", "metadata_encrypted = 1"];
     const values: SqlParam[] = [nowIso()];
     for (const key of columns) {
       const value = patch[key];

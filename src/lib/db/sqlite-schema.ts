@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS assets (
   ),
   description TEXT NOT NULL DEFAULT '',
   institution_name TEXT NOT NULL DEFAULT '',
+  metadata_encrypted INTEGER NOT NULL DEFAULT 0 CHECK (metadata_encrypted IN (0,1)),
   masked_reference TEXT NOT NULL DEFAULT '',
   estimated_value REAL CHECK (estimated_value IS NULL OR estimated_value >= 0),
   currency TEXT NOT NULL DEFAULT 'USD',

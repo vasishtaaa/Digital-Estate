@@ -7,7 +7,7 @@ import { registerUser } from "@/lib/services/auth";
 import { getPrimaryEstateForOwner } from "@/lib/services/access-control";
 import { createVaultAsset } from "@/lib/services/vault";
 import { localRepo } from "@/lib/db/repository";
-import { resetLocalDbConnectionForTests } from "@/lib/db/local-db";
+import { getLocalDb, resetLocalDbConnectionForTests } from "@/lib/db/local-db";
 
 afterEach(() => {
   resetLocalDbConnectionForTests();
@@ -34,10 +34,19 @@ it("persists only the renamed field and modification timestamp", async () => {
     estimatedValue: 500, currency: "INR", accessConditions: "On approval",
     sensitivityLevel: "standard", isEssential: false,
   });
+  const db = getLocalDb();
+  const raw = () => db.prepare("SELECT * FROM assets WHERE id=?").get(before.id)!;
+  expect(raw().description).not.toBe(before.description);
+  // Legacy plaintext may itself start with the envelope prefix.
+  db.prepare("UPDATE assets SET metadata_encrypted=0, description=?, institution_name=?, masked_reference=? WHERE id=?")
+    .run("enc:v1:original note", before.institution_name, before.masked_reference, before.id);
+  expect((await localRepo.getAssetById(before.id))?.description).toBe("enc:v1:original note");
   const res = await PATCH(new NextRequest("https://estate.test/api", {
     method: "PATCH", body: JSON.stringify({ name: "Renamed" }),
   }), { params: Promise.resolve({ assetId: before.id }) });
   expect(res.status).toBe(200);
   const after = await localRepo.getAssetById(before.id);
-  expect(after).toEqual({ ...before, name: "Renamed", updated_at: expect.any(String) });
+  expect(raw().metadata_encrypted).toBe(1);
+  expect(raw().institution_name).not.toBe(before.institution_name);
+  expect(after).toEqual({ ...before, description: "enc:v1:original note", name: "Renamed", updated_at: expect.any(String) });
 });
