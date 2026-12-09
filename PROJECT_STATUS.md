@@ -53,3 +53,5 @@ A rejection ends review only if the remaining eligible verifiers cannot meet the
 Local password hashes upgrade on successful login. Vault records carry a key ID and new encrypted files authenticate their record ID. Operators can migrate existing encrypted data with the key rotation utility.
 
 Asset metadata encryption and removal of direct authenticated asset reads require migration 006 in Supabase.
+
+Uploads now enforce byte limits while reading the request and reserve estate storage before saving encrypted files. Evidence uploads accept up to ten files per open request.

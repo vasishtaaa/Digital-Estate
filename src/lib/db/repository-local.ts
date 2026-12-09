@@ -389,6 +389,15 @@ export const localRepo = {
       );
     return (await this.getEstateById(id))!;
   },
+  async reserveStorage(id: string, bytes: number) {
+    if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new Error("Invalid reservation.");
+    return getLocalDb().prepare("UPDATE estates SET storage_used_bytes=storage_used_bytes+? WHERE id=? AND storage_used_bytes+?<=storage_quota_bytes")
+      .run(bytes, id, bytes).changes === 1;
+  },
+  async releaseStorage(id: string, bytes: number) {
+    if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new Error("Invalid reservation.");
+    getLocalDb().prepare("UPDATE estates SET storage_used_bytes=max(0,storage_used_bytes-?) WHERE id=?").run(bytes, id);
+  },
   async updateEstate(
     id: string,
     patch: Partial<{
@@ -402,13 +411,13 @@ export const localRepo = {
     if (!existing) return null;
     getLocalDb()
       .prepare(
-        `UPDATE estates SET name = ?, description = ?, status = ?, storage_used_bytes = ?, updated_at = ? WHERE id = ?`
+        `UPDATE estates SET name = ?, description = ?, status = ?, storage_used_bytes = COALESCE(?,storage_used_bytes), updated_at = ? WHERE id = ?`
       )
       .run(
         patch.name ?? existing.name,
         patch.description ?? existing.description,
         patch.status ?? existing.status,
-        patch.storage_used_bytes ?? existing.storage_used_bytes,
+        patch.storage_used_bytes ?? null,
         nowIso(),
         id
       );

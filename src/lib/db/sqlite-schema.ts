@@ -427,3 +427,24 @@ BEFORE UPDATE OF owner_id ON estates WHEN NEW.owner_id <> OLD.owner_id AND (
 BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
 CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL);
 `;
+
+export const STORAGE_ACCOUNTING_DDL = `
+UPDATE estates SET storage_used_bytes=(SELECT COALESCE(SUM(file_size_bytes),0) FROM asset_files WHERE estate_id=estates.id)+(SELECT COALESCE(SUM(file_size_bytes),0) FROM verification_evidence WHERE estate_id=estates.id)+(SELECT COALESCE(SUM(attachment_size_bytes),0) FROM legacy_messages WHERE estate_id=estates.id);
+CREATE TRIGGER release_asset_files_bytes AFTER DELETE ON asset_files BEGIN
+  UPDATE estates SET storage_used_bytes=max(0,storage_used_bytes-coalesce(OLD.file_size_bytes,0)) WHERE id=OLD.estate_id;
+END;
+CREATE TRIGGER release_verification_evidence_bytes AFTER DELETE ON verification_evidence BEGIN
+  UPDATE estates SET storage_used_bytes=max(0,storage_used_bytes-coalesce(OLD.file_size_bytes,0)) WHERE id=OLD.estate_id;
+END;
+CREATE TRIGGER release_legacy_messages_bytes AFTER DELETE ON legacy_messages BEGIN
+  UPDATE estates SET storage_used_bytes=max(0,storage_used_bytes-coalesce(OLD.attachment_size_bytes,0)) WHERE id=OLD.estate_id;
+END;
+
+CREATE TRIGGER evidence_insert_guard BEFORE INSERT ON verification_evidence
+WHEN NOT EXISTS (SELECT 1 FROM access_requests WHERE id=NEW.access_request_id AND estate_id=NEW.estate_id
+  AND status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved'))
+  OR (SELECT count(*) FROM verification_evidence WHERE access_request_id=NEW.access_request_id)>=10
+BEGIN
+  SELECT RAISE(ABORT,'Evidence upload limit reached or request closed');
+END;
+`;

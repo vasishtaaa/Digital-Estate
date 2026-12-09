@@ -187,3 +187,5 @@ A rejection ends review only if the remaining eligible verifiers cannot meet the
 The server can read historical key IDs from `VAULT_ENCRYPTION_KEYS` and uses `VAULT_ENCRYPTION_KEY_ID` for new writes. Single-key installations continue to work. See the [rotation procedure](docs/05-security-testing-and-conclusions.md#rotating-vault-keys) before changing keys. Local users sign in again after this upgrade and after 24 hours of inactivity. Local sessions expire seven days after sign-in.
 
 Asset descriptions, institutions and masked references are encrypted on write. Existing assets migrate when edited.
+
+Vault files, evidence and legacy attachments share the estate quota. Set `CLAMAV_HOST` and optionally `CLAMAV_PORT` to enable malware scanning before storage.

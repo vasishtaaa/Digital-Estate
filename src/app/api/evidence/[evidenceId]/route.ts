@@ -1,3 +1,4 @@
+import { downloadDisposition } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -26,7 +27,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": evidence.mime_type,
-        "Content-Disposition": `attachment; filename="${evidence.original_filename}"`,
+        "Content-Disposition": downloadDisposition(evidence.original_filename),
         "Content-Length": String(plaintext.length),
         "Cache-Control": "no-store, private",
         "X-Content-Type-Options": "nosniff",

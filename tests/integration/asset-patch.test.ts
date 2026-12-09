@@ -50,3 +50,16 @@ it("persists only the renamed field and modification timestamp", async () => {
   expect(raw().institution_name).not.toBe(before.institution_name);
   expect(after).toEqual({ ...before, description: "enc:v1:original note", name: "Renamed", updated_at: expect.any(String) });
 });
+
+it("allows only one competing reservation when both would exceed quota", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+  vi.stubEnv("DIGITALESTATE_DB_PATH", ":memory:");
+  vi.stubEnv("EMAIL_PROVIDER", "");
+  const { profile } = await registerUser({ fullName: "Quota Owner", email: "quota@test.local", password: "Password1234" });
+  const estate = await getPrimaryEstateForOwner(profile.id);
+  const bytes = Math.floor(estate.storage_quota_bytes * 0.6);
+  const results = await Promise.all([localRepo.reserveStorage(estate.id, bytes), localRepo.reserveStorage(estate.id, bytes)]);
+  expect(results.sort()).toEqual([false, true]);
+  await localRepo.releaseStorage(estate.id, bytes);
+  expect((await localRepo.getEstateById(estate.id))?.storage_used_bytes).toBe(0);
+});

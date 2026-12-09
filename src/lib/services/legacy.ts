@@ -1,3 +1,5 @@
+import { scanUpload } from "@/lib/security/scan-upload";
+import { storeReservedUpload } from "@/lib/storage/reserved-upload";
 import crypto from "node:crypto";
 import { getStorageBuckets } from "@/lib/config";
 import { getDbRepo } from "@/lib/db/repository";
@@ -9,9 +11,8 @@ import {
 } from "@/lib/security/crypto";
 import { validateUploadedFile } from "@/lib/security/file-validation";
 import {
-  deleteEncryptedBlob,
+  cleanupEncryptedBlob,
   getEncryptedBlob,
-  putEncryptedBlob,
 } from "@/lib/storage/private-storage";
 import { recordAuditEvent, recordAuditEventStrict } from "./audit";
 import { getAcceptedBeneficiaryForEstate, requireEstateOwner } from "./access-control";
@@ -43,6 +44,7 @@ export async function createEncryptedLegacyMessage(
   const messageId = crypto.randomUUID();
   const encryptedBody = encryptText(input.body, `legacy:${estate.id}`, messageId);
 
+  let blob: Buffer | undefined;
   let attachmentMeta: {
     filename: string | null;
     mimeType: string | null;
@@ -70,13 +72,13 @@ export async function createEncryptedLegacyMessage(
     if (!val.ok) {
       throw new Error(val.error);
     }
+    await scanUpload(input.attachment.buffer);
     const encFile = encryptBuffer(
       input.attachment.buffer,
       `legacy-file:${estate.id}`, messageId
     );
-    const bucket = getStorageBuckets().legacy;
     const path = `${estate.id}/${crypto.randomUUID()}-${val.data.sanitizedFilename}.enc`;
-    await putEncryptedBlob(bucket, path, encFile.ciphertext);
+    blob = encFile.ciphertext;
     attachmentMeta = {
       filename: val.data.sanitizedFilename,
       mimeType: val.data.mimeType,
@@ -88,7 +90,7 @@ export async function createEncryptedLegacyMessage(
     };
   }
 
-  const msg = await repo.createLegacyMessage({
+  const insert = () => repo.createLegacyMessage({
     id: messageId,
     estate_id: estate.id,
     owner_id: owner.id,
@@ -108,6 +110,9 @@ export async function createEncryptedLegacyMessage(
     attachment_auth_tag: attachmentMeta.authTag,
     attachment_key_id: attachmentMeta.keyId,
   });
+
+  const msg = blob && attachmentMeta.storagePath ? await storeReservedUpload(estate.id, getStorageBuckets().legacy,
+    attachmentMeta.storagePath, blob, insert, () => repo.getLegacyMessageById(messageId)) : await insert();
 
   await recordAuditEvent({
     estateId: estate.id,
@@ -198,10 +203,10 @@ export async function deleteLegacyMessageForOwner(owner: Profile, messageId: str
   if (!msg) throw new Error("Legacy message not found.");
   await requireEstateOwner(msg.estate_id, owner);
 
-  if (msg.attachment_storage_path) {
-    await deleteEncryptedBlob(getStorageBuckets().legacy, msg.attachment_storage_path);
-  }
   await repo.deleteLegacyMessage(msg.id);
+  if (msg.attachment_storage_path) {
+    await cleanupEncryptedBlob(getStorageBuckets().legacy, msg.attachment_storage_path);
+  }
 
   await recordAuditEvent({
     estateId: msg.estate_id,

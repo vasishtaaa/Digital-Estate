@@ -1,3 +1,4 @@
+import { readUploadForm } from "@/lib/api/upload";
 import { NextRequest } from "next/server";
 import {
   enforceRateLimit,
@@ -19,7 +20,8 @@ export async function POST(
   if (auth instanceof Response) return auth;
 
   const { assetId } = await context.params;
-  const formData = await req.formData().catch(() => null);
+  const formData = await readUploadForm(req);
+  if (formData instanceof Response) return formData;
   const file = formData?.get("file");
 
   if (!(file instanceof File)) {

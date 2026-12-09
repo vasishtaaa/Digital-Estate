@@ -179,6 +179,15 @@ export const supabaseRepo = {
       .single();
     return mapEstate(unwrap(data, error, "Failed to create estate"));
   },
+  async reserveStorage(id: string, bytes: number) {
+    const { data, error } = await admin().rpc("reserve_storage", { estate: id, bytes });
+    if (error) throw error;
+    return data === true;
+  },
+  async releaseStorage(id: string, bytes: number) {
+    const { error } = await admin().rpc("release_storage", { estate: id, bytes });
+    if (error) throw error;
+  },
   async updateEstate(
     id: string,
     patch: Partial<{
@@ -268,11 +277,12 @@ export const supabaseRepo = {
     return (data ?? []).map(mapAssetFile);
   },
   async getAssetFileById(id: string): Promise<AssetFile | null> {
-    const { data } = await admin()
+    const { data, error } = await admin()
       .from("asset_files")
       .select("*")
       .eq("id", id)
       .maybeSingle();
+    if (error) throw error;
     return data ? mapAssetFile(data) : null;
   },
   async createAssetFile(
@@ -286,7 +296,8 @@ export const supabaseRepo = {
     return mapAssetFile(unwrap(data, error, "Failed to save asset file metadata"));
   },
   async deleteAssetFile(id: string): Promise<void> {
-    await admin().from("asset_files").delete().eq("id", id);
+    const { error } = await admin().from("asset_files").delete().eq("id", id);
+    if (error) throw error;
   },
 
   async listBeneficiariesByEstate(estateId: string): Promise<Beneficiary[]> {
@@ -733,11 +744,12 @@ export const supabaseRepo = {
     return (data ?? []).map(mapVerificationEvidence);
   },
   async getVerificationEvidenceById(id: string): Promise<VerificationEvidence | null> {
-    const { data } = await admin()
+    const { data, error } = await admin()
       .from("verification_evidence")
       .select("*")
       .eq("id", id)
       .maybeSingle();
+    if (error) throw error;
     return data ? mapVerificationEvidence(data) : null;
   },
   async createVerificationEvidence(
@@ -886,11 +898,12 @@ export const supabaseRepo = {
     return (data ?? []).map(mapLegacyMessage);
   },
   async getLegacyMessageById(id: string): Promise<LegacyMessage | null> {
-    const { data } = await admin()
+    const { data, error } = await admin()
       .from("legacy_messages")
       .select("*")
       .eq("id", id)
       .maybeSingle();
+    if (error) throw error;
     return data ? mapLegacyMessage(data) : null;
   },
   async createLegacyMessage(
@@ -916,7 +929,8 @@ export const supabaseRepo = {
     return data ? mapLegacyMessage(data) : null;
   },
   async deleteLegacyMessage(id: string): Promise<void> {
-    await admin().from("legacy_messages").delete().eq("id", id);
+    const { error } = await admin().from("legacy_messages").delete().eq("id", id);
+    if (error) throw error;
   },
 
   async getEmergencyCardByEstate(estateId: string): Promise<EmergencyCard | null> {

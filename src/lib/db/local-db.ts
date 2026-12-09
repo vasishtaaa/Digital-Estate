@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SQLITE_DDL, NOTIFICATION_DDL } from "./sqlite-schema";
+import { SQLITE_DDL, NOTIFICATION_DDL, STORAGE_ACCOUNTING_DDL } from "./sqlite-schema";
 
 const globalForSqlite = globalThis as unknown as {
   __digitalEstateSqlite?: DatabaseSync;
@@ -53,6 +53,11 @@ export function getLocalDb(): DatabaseSync {
   }
   if (!db.prepare("PRAGMA table_info(assets)").all().some(c => c.name === "metadata_encrypted")) {
     db.exec("ALTER TABLE assets ADD COLUMN metadata_encrypted INTEGER NOT NULL DEFAULT 0 CHECK (metadata_encrypted IN (0,1))");
+  }
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='evidence_insert_guard'").get()) {
+    db.exec("BEGIN IMMEDIATE");
+    try { db.exec(STORAGE_ACCOUNTING_DDL); db.exec("COMMIT"); }
+    catch (error) { db.exec("ROLLBACK"); throw error; }
   }
   const columns = db.prepare("PRAGMA table_info(profiles)").all();
   if (!columns.some((c) => c.name === "mfa_pending_secret_encrypted")) {

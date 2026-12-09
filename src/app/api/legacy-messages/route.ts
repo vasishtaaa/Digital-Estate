@@ -1,3 +1,4 @@
+import { readUploadForm } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
@@ -66,7 +67,8 @@ export async function POST(req: NextRequest) {
   let attachment: { filename: string; mimeType: string; buffer: Buffer } | null = null;
 
   if (contentType.includes("multipart/form-data")) {
-    const formData = await req.formData();
+    const formData = await readUploadForm(req);
+    if (formData instanceof Response) return formData;
     bodyInput = {
       estateId: String(formData.get("estateId") || ""),
       beneficiaryId: String(formData.get("beneficiaryId") || ""),

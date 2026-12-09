@@ -419,3 +419,38 @@ GRANT EXECUTE ON FUNCTION public.is_accepted_beneficiary(uuid) TO authenticated,
 ALTER FUNCTION public.is_accepted_verifier(uuid) SET search_path = '';
 REVOKE EXECUTE ON FUNCTION public.is_accepted_verifier(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_accepted_verifier(uuid) TO authenticated, service_role;
+
+CREATE FUNCTION public.reserve_storage(estate uuid, bytes bigint) RETURNS boolean
+LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+BEGIN
+  UPDATE public.estates SET storage_used_bytes=storage_used_bytes+bytes WHERE id=estate
+    AND bytes>0 AND storage_used_bytes+bytes<=storage_quota_bytes;
+  RETURN FOUND;
+END $$;
+CREATE FUNCTION public.release_storage(estate uuid, bytes bigint) RETURNS void
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+  UPDATE public.estates SET storage_used_bytes=greatest(0,storage_used_bytes-bytes) WHERE id=estate AND bytes>0;
+$$;
+REVOKE ALL ON FUNCTION public.reserve_storage(uuid,bigint), public.release_storage(uuid,bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_storage(uuid,bigint), public.release_storage(uuid,bigint) TO service_role;
+CREATE FUNCTION public.guard_evidence_insert() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+BEGIN
+  PERFORM 1 FROM public.access_requests WHERE id=NEW.access_request_id AND estate_id=NEW.estate_id
+    AND status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved') FOR UPDATE;
+  IF NOT FOUND OR (SELECT count(*) FROM public.verification_evidence WHERE access_request_id=NEW.access_request_id)>=10 THEN
+    RAISE EXCEPTION 'Evidence upload limit reached or request closed';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER evidence_insert_guard BEFORE INSERT ON public.verification_evidence FOR EACH ROW EXECUTE FUNCTION public.guard_evidence_insert();
+CREATE FUNCTION public.release_deleted_storage() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+BEGIN
+  IF TG_TABLE_NAME='legacy_messages' THEN PERFORM public.release_storage(OLD.estate_id,OLD.attachment_size_bytes);
+  ELSE PERFORM public.release_storage(OLD.estate_id,OLD.file_size_bytes); END IF;
+  RETURN OLD;
+END $$;
+REVOKE ALL ON FUNCTION public.guard_evidence_insert(), public.release_deleted_storage() FROM PUBLIC, anon, authenticated;
+UPDATE public.estates SET storage_used_bytes=(SELECT COALESCE(SUM(file_size_bytes),0) FROM public.asset_files WHERE estate_id=estates.id)+(SELECT COALESCE(SUM(file_size_bytes),0) FROM public.verification_evidence WHERE estate_id=estates.id)+(SELECT COALESCE(SUM(attachment_size_bytes),0) FROM public.legacy_messages WHERE estate_id=estates.id);
+CREATE TRIGGER release_asset_files_bytes AFTER DELETE ON public.asset_files FOR EACH ROW EXECUTE FUNCTION public.release_deleted_storage();
+CREATE TRIGGER release_verification_evidence_bytes AFTER DELETE ON public.verification_evidence FOR EACH ROW EXECUTE FUNCTION public.release_deleted_storage();
+CREATE TRIGGER release_legacy_messages_bytes AFTER DELETE ON public.legacy_messages FOR EACH ROW EXECUTE FUNCTION public.release_deleted_storage();

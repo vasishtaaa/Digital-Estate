@@ -1,3 +1,4 @@
+import { readUploadForm } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
@@ -30,10 +31,12 @@ export async function POST(
   const { requestId } = await context.params;
   const throttled = await enforceIdentityLimit("evidence", requestId + ":" + auth.user.id, 10, 3600000);
   if (throttled) return throttled;
-  const formData = await req.formData().catch(() => null);
+  const formData = await readUploadForm(req);
+  if (formData instanceof Response) return formData;
   const file = formData?.get("file");
   const rawType = String(formData?.get("documentType") || "other");
-  const description = String(formData?.get("description") || "").slice(0, 500);
+  const description = String(formData?.get("description") || "");
+  if (description.length > 500) return jsonError("Evidence description exceeds 500 characters.", 400);
 
   if (!(file instanceof File)) {
     return jsonError("Supporting evidence file is required.", 400);

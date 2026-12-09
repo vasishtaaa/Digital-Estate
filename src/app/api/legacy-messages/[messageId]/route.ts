@@ -1,3 +1,4 @@
+import { downloadDisposition } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -39,7 +40,7 @@ export async function GET(
         status: 200,
         headers: {
           "Content-Type": att.mimeType,
-          "Content-Disposition": `attachment; filename="${att.filename}"`,
+          "Content-Disposition": downloadDisposition(att.filename),
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "sandbox; default-src 'none';",
         },

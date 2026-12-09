@@ -1,9 +1,11 @@
+import { scanUpload } from "@/lib/security/scan-upload";
+import { storeReservedUpload } from "@/lib/storage/reserved-upload";
 import crypto from "node:crypto";
 import { getStorageBuckets } from "@/lib/config";
 import { getDbRepo } from "@/lib/db/repository";
 import { decryptBuffer, encryptBuffer } from "@/lib/security/crypto";
 import { validateUploadedFile } from "@/lib/security/file-validation";
-import { getEncryptedBlob, putEncryptedBlob } from "@/lib/storage/private-storage";
+import { getEncryptedBlob } from "@/lib/storage/private-storage";
 import { recordAuditEvent, recordAuditEventStrict } from "./audit";
 import { safeDispatch } from "./notifications";
 import {
@@ -149,6 +151,10 @@ export async function uploadVerificationEvidence(params: {
     throw new Error("Only the requesting beneficiary may upload supporting evidence.");
   }
 
+  if (!["submitted", "awaiting_verification", "under_review", "additional_evidence_required", "approved"].includes(req.status)) {
+    throw new Error("Evidence uploads are closed for this request.");
+  }
+  if (params.description.length > 500) throw new Error("Evidence description exceeds 500 characters.");
   const validation = validateUploadedFile(
     params.originalFilename,
     params.mimeType,
@@ -158,6 +164,7 @@ export async function uploadVerificationEvidence(params: {
     throw new Error(validation.error);
   }
 
+  await scanUpload(params.plaintextBuffer);
   const evidenceId = crypto.randomUUID();
   const encrypted = encryptBuffer(
     params.plaintextBuffer,
@@ -166,16 +173,14 @@ export async function uploadVerificationEvidence(params: {
   const bucket = getStorageBuckets().evidence;
   const storagePath = `${req.estate_id}/${req.id}/${crypto.randomUUID()}-${validation.data.sanitizedFilename}.enc`;
 
-  await putEncryptedBlob(bucket, storagePath, encrypted.ciphertext);
-
-  const evidence = await repo.createVerificationEvidence({
+  const evidence = await storeReservedUpload(req.estate_id, bucket, storagePath, encrypted.ciphertext, () => repo.createVerificationEvidence({
     id: evidenceId,
     access_request_id: req.id,
     estate_id: req.estate_id,
     uploaded_by: params.user.id,
     document_type: params.documentType,
     description: params.description,
-    original_filename: params.originalFilename.slice(0, 140),
+    original_filename: validation.data.sanitizedFilename,
     mime_type: validation.data.mimeType,
     file_size_bytes: params.plaintextBuffer.length,
     sha256_checksum: encrypted.checksum,
@@ -184,7 +189,7 @@ export async function uploadVerificationEvidence(params: {
     encryption_iv: encrypted.iv,
     encryption_auth_tag: encrypted.authTag,
     encryption_key_id: encrypted.keyId,
-  });
+  }), () => repo.getVerificationEvidenceById(evidenceId));
 
   await recordAuditEvent({
     estateId: req.estate_id,

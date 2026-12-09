@@ -1,3 +1,4 @@
+import { downloadDisposition } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -9,7 +10,7 @@ import {
 import { getDbRepo } from "@/lib/db/repository";
 import { requireEstateOwner } from "@/lib/services/access-control";
 import { decryptAuthorizedAssetFile } from "@/lib/services/vault";
-import { deleteEncryptedBlob } from "@/lib/storage/private-storage";
+import { cleanupEncryptedBlob } from "@/lib/storage/private-storage";
 import { recordAuditEvent } from "@/lib/services/audit";
 
 export async function GET(
@@ -32,10 +33,7 @@ export async function GET(
       mode,
     });
 
-    const disposition =
-      mode === "preview"
-        ? `inline; filename="${file.sanitized_filename}"`
-        : `attachment; filename="${file.sanitized_filename}"`;
+    const disposition = downloadDisposition(file.sanitized_filename, mode === "preview");
 
     return new NextResponse(new Uint8Array(plaintext), {
       status: 200,
@@ -70,11 +68,8 @@ export async function DELETE(
 
   try {
     const estate = await requireEstateOwner(file.estate_id, auth.user);
-    await deleteEncryptedBlob(file.storage_bucket, file.storage_path);
     await repo.deleteAssetFile(file.id);
-    await repo.updateEstate(estate.id, {
-      storage_used_bytes: Math.max(0, estate.storage_used_bytes - file.file_size_bytes),
-    });
+    await cleanupEncryptedBlob(file.storage_bucket, file.storage_path);
     await recordAuditEvent({
       estateId: estate.id,
       actorId: auth.user.id,

@@ -103,3 +103,5 @@ Production uses persistent database counters. Only trust configured proxy hops. 
 4. Run it again and verify zero records rotated. Open sample documents, verification evidence, legacy letters and attachments and confirm MFA on the migrated copy. Old objects remain in private storage for recovery. A failed run can leave an unreferenced encrypted object. Keep historical keys available for backups through their retention period. Rotation of a Supabase MFA secret requires a fresh MFA sign-in.
 
 Asset descriptions, institution names and masked references use field-specific authenticated encryption. Existing plaintext remains readable and migrates on the next edit. SQL text searches cannot match encrypted values. Key rotation includes encrypted metadata.
+
+Configure a trusted clamd endpoint through `CLAMAV_HOST` and `CLAMAV_PORT` (default 3310). When configured, the application rejects an upload if scanning fails. Without the service, uploads receive format checks only. The server logs a production warning on the first upload. DOCX archives have a 64 MiB expanded limit. Database deletion releases the quota before private-object cleanup.
