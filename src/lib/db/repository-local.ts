@@ -1348,6 +1348,10 @@ export const localRepo = {
     return (await this.getVerificationEvidenceById(id))!;
   },
 
+  async getAccessGrantById(id: string): Promise<AccessGrant | null> {
+    const row = queryOne("SELECT * FROM access_grants WHERE id=?", [id]);
+    return row ? mapAccessGrant(row) : null;
+  },
   async listAccessGrantsByEstate(estateId: string): Promise<AccessGrant[]> {
     return queryAll(
       "SELECT * FROM access_grants WHERE estate_id = ? ORDER BY granted_at DESC",

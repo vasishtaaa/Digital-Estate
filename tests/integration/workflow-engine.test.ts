@@ -447,6 +447,8 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     // 12. Revocation immediately stops future downloads
     const grants = await repo.listAccessGrantsByEstate(estate.id);
     expect(grants.length).toBe(1);
+    const otherEstate = await repo.createEstate({ owner_id: owner.id, name: "Earlier estate" });
+    getLocalDb().prepare("UPDATE estates SET created_at=? WHERE id=?").run("2000-01-01T00:00:00.000Z", otherEstate.id);
     await revokeActiveAccessGrant(owner, grants[0].id);
 
     await expect(

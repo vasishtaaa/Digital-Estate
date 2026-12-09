@@ -778,6 +778,11 @@ export const supabaseRepo = {
     return mapVerificationEvidence(unwrap(data, error, "Failed to save evidence metadata"));
   },
 
+  async getAccessGrantById(id: string): Promise<AccessGrant | null> {
+    const { data, error } = await admin().from("access_grants").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? mapAccessGrant(data) : null;
+  },
   async listAccessGrantsByEstate(estateId: string): Promise<AccessGrant[]> {
     const { data } = await admin()
       .from("access_grants")

@@ -418,10 +418,7 @@ export async function releaseApprovedAccessRequest(params: {
 
 export async function revokeActiveAccessGrant(owner: Profile, grantId: string) {
   const repo = getDbRepo();
-  const grants = await repo.listAccessGrantsByEstate(
-    (await repo.listEstatesByOwner(owner.id))[0]?.id ?? ""
-  );
-  const grant = grants.find((g) => g.id === grantId);
+  const grant = await repo.getAccessGrantById(grantId);
   if (!grant) {
     throw new NotFound("Access grant not found in your estate.");
   }
