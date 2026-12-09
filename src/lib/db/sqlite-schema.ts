@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS local_sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
+  last_seen_at TEXT,
   user_agent TEXT NOT NULL DEFAULT '',
   ip_address TEXT NOT NULL DEFAULT '',
   mfa_verified INTEGER NOT NULL DEFAULT 1 CHECK (mfa_verified IN (0, 1)),

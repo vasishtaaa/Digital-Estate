@@ -94,3 +94,11 @@ Validate historical rows using `supabase/tests/rls-hardening.md`, then require e
 
 ### Authentication abuse controls
 Production uses persistent database counters. Only trust configured proxy hops. Registration intentionally identifies existing accounts to help users recover access. This permits limited account enumeration, mitigated by IP and email throttles. Login failures use a uniform message. A per-email ceiling of 10 requests per 15 minutes can still temporarily throttle a targeted user. Password failures no longer persist a global profile lock.
+
+### Rotating vault keys
+
+1. Back up the database, private object storage and keys together. Test restoration on a disposable copy. Pause writes for the migration.
+2. Configure the server and maintenance shell with the same `VAULT_ENCRYPTION_KEYS` JSON object mapping each historical key ID to its original 64-character hexadecimal secret. Add the new key under a fresh ID and select it with `VAULT_ENCRYPTION_KEY_ID`. The original default ID was `v1-local-master`.
+3. Set the maintenance shell's database and storage environment explicitly. SQLite uses `DIGITALESTATE_DB_PATH` and `DIGITALESTATE_STORAGE_PATH`. For Supabase supply the URL, anon key, service-role key and bucket settings. Run `npm run db:rotate-keys` from a development-dependency installation. The utility reads the process environment directly.
+4. Run it again and verify zero records rotated. Open sample documents, verification evidence, legacy letters and attachments and confirm MFA on the migrated copy. Old objects remain in private storage for recovery. A failed run can leave an unreferenced encrypted object. Keep historical keys available for backups through their retention period. Rotation of a Supabase MFA secret requires a fresh MFA sign-in.
+

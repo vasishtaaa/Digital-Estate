@@ -181,3 +181,7 @@ Enrollment becomes active only after a valid code. Each code is single-use. Wait
 
 ### Emergency access decisions
 A rejection ends review only if the remaining eligible verifiers cannot meet the required approval count. Approval closes voting and starts the waiting period once. Release requires a current quorum and active permissions. Messages restricted to incapacity or death remain sealed for other emergencies. Cancellation and release are mutually exclusive.
+
+### Vault keys and local sessions
+
+The server can read historical key IDs from `VAULT_ENCRYPTION_KEYS` and uses `VAULT_ENCRYPTION_KEY_ID` for new writes. Single-key installations continue to work. See the [rotation procedure](docs/05-security-testing-and-conclusions.md#rotating-vault-keys) before changing keys. Local users sign in again after this upgrade and after 24 hours of inactivity. Local sessions expire seven days after sign-in.

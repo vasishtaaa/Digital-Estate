@@ -40,7 +40,8 @@ export async function createEncryptedLegacyMessage(
     throw new Error("Selected beneficiary is invalid or revoked.");
   }
 
-  const encryptedBody = encryptText(input.body, `legacy:${estate.id}`);
+  const messageId = crypto.randomUUID();
+  const encryptedBody = encryptText(input.body, `legacy:${estate.id}`, messageId);
 
   let attachmentMeta: {
     filename: string | null;
@@ -71,7 +72,7 @@ export async function createEncryptedLegacyMessage(
     }
     const encFile = encryptBuffer(
       input.attachment.buffer,
-      `legacy-file:${estate.id}`
+      `legacy-file:${estate.id}`, messageId
     );
     const bucket = getStorageBuckets().legacy;
     const path = `${estate.id}/${crypto.randomUUID()}-${val.data.sanitizedFilename}.enc`;
@@ -88,6 +89,7 @@ export async function createEncryptedLegacyMessage(
   }
 
   const msg = await repo.createLegacyMessage({
+    id: messageId,
     estate_id: estate.id,
     owner_id: owner.id,
     beneficiary_id: ben.id,
@@ -144,7 +146,7 @@ export async function decryptLegacyMessageForUser(
     msg.encrypted_body,
     msg.body_iv,
     msg.body_auth_tag,
-    `legacy:${msg.estate_id}`
+    `legacy:${msg.estate_id}`, msg.body_key_id, msg.id
   );
 
   await recordAuditEventStrict({
@@ -163,6 +165,7 @@ export async function downloadLegacyAttachment(
   if (
     !message.attachment_storage_path ||
     !message.attachment_iv ||
+    !message.attachment_key_id ||
     !message.attachment_auth_tag
   ) {
     throw new Error("No attachment exists on this legacy message.");
@@ -175,7 +178,7 @@ export async function downloadLegacyAttachment(
     ciphertext,
     message.attachment_iv,
     message.attachment_auth_tag,
-    `legacy-file:${message.estate_id}`
+    `legacy-file:${message.estate_id}`, message.attachment_key_id, message.id
   );
   await recordAuditEventStrict({
     estateId: message.estate_id, actorId: user.id, actorEmail: user.email,

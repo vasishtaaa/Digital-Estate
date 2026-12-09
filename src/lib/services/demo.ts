@@ -139,7 +139,7 @@ export async function resetAndSeedDemoEnvironment(): Promise<{
   for (const p of purged.evidencePaths) await deleteEncryptedBlob(buckets.evidence, p);
   for (const p of purged.legacyPaths) await deleteEncryptedBlob(buckets.legacy, p);
 
-  const demoPass = hashPassword(process.env.DEMO_PASSWORD || crypto.randomBytes(32).toString("base64url"));
+  const demoPass = await hashPassword(process.env.DEMO_PASSWORD || crypto.randomBytes(32).toString("base64url"));
   const accountMap = {} as Record<DemoAccountDescriptor["key"], Profile>;
 
   for (const desc of DEMO_ACCOUNTS) {
@@ -349,12 +349,14 @@ export async function resetAndSeedDemoEnvironment(): Promise<{
     });
 
     const pdfBytes = createMinimalValidPdf(spec.name, spec.pdfLines);
-    const enc = encryptBuffer(pdfBytes, `vault:${estate.id}:${asset.id}`);
+    const fileId = crypto.randomUUID();
+    const enc = encryptBuffer(pdfBytes, `vault:${estate.id}:${asset.id}`, fileId);
     const safeName = spec.name.toLowerCase().replace(/[^a-z0-9]+/g, "_") + ".pdf";
     const storagePath = `${estate.id}/${asset.id}/${crypto.randomUUID()}-${safeName}.enc`;
     await putEncryptedBlob(buckets.vault, storagePath, enc.ciphertext);
 
     await repo.createAssetFile({
+      id: fileId,
       asset_id: asset.id,
       estate_id: estate.id,
       uploaded_by: owner.id,
@@ -363,7 +365,7 @@ export async function resetAndSeedDemoEnvironment(): Promise<{
       mime_type: "application/pdf",
       file_extension: ".pdf",
       file_size_bytes: pdfBytes.length,
-      sha256_checksum: enc.sha256Plaintext,
+      sha256_checksum: enc.checksum,
       storage_bucket: buckets.vault,
       storage_path: storagePath,
       encryption_alg: "aes-256-gcm",
@@ -386,11 +388,13 @@ export async function resetAndSeedDemoEnvironment(): Promise<{
   await repo.updateEstate(estate.id, { storage_used_bytes: totalStorageUsed });
 
   // Personal Legacy Message
+  const messageId = crypto.randomUUID();
   const encLetter = encryptText(
     "Dearest Marcus,\n\nIf you are reading this letter, the verification committee has confirmed an emergency event. Please remember that the Horizon life insurance policy binder and household utility guide are unlocked in your released vault view. Take care of Claire and know how deeply you are loved.\n\n— Eleanor (Demonstration Record)",
-    `legacy:${estate.id}`
+    `legacy:${estate.id}`, messageId
   );
   await repo.createLegacyMessage({
+    id: messageId,
     estate_id: estate.id,
     owner_id: owner.id,
     beneficiary_id: ben1.id,

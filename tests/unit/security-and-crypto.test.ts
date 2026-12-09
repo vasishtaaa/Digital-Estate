@@ -27,27 +27,27 @@ describe("Security & Cryptography Primitives", () => {
       enc1.ciphertext,
       enc1.iv,
       enc1.authTag,
-      "vault:est-1:asset-1"
+      "vault:est-1:asset-1", enc1.keyId
     );
     expect(dec.equals(plaintext)).toBe(true);
 
     // Wrong context HKDF key must fail authentication
     expect(() =>
-      decryptBuffer(enc1.ciphertext, enc1.iv, enc1.authTag, "vault:est-2:asset-9")
+      decryptBuffer(enc1.ciphertext, enc1.iv, enc1.authTag, "vault:est-2:asset-9", enc1.keyId)
     ).toThrow();
   });
 
   it("encrypts and decrypts legacy message strings", () => {
     const enc = encryptText("Private letter body", "legacy:est-1");
-    const dec = decryptText(enc.ciphertextBase64, enc.iv, enc.authTag, "legacy:est-1");
+    const dec = decryptText(enc.ciphertextBase64, enc.iv, enc.authTag, "legacy:est-1", enc.keyId);
     expect(dec).toBe("Private letter body");
   });
 
-  it("hashes passwords with scrypt and verifies securely", () => {
-    const { hash, salt } = hashPassword("VaultPass!2026");
+  it("hashes passwords with scrypt and verifies securely", async () => {
+    const { hash, salt } = await hashPassword("VaultPass!2026");
     expect(hash).not.toContain("VaultPass");
-    expect(verifyPassword("VaultPass!2026", hash, salt)).toBe(true);
-    expect(verifyPassword("WrongPass!2026", hash, salt)).toBe(false);
+    expect(await verifyPassword("VaultPass!2026", hash, salt)).toBe(true);
+    expect(await verifyPassword("WrongPass!2026", hash, salt)).toBe(false);
   });
 
   it("signs and validates session cookies with HMAC-SHA256", () => {

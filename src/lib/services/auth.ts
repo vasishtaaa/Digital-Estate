@@ -6,8 +6,8 @@ import { localRepo } from "@/lib/db/repository-local";
 import { getDbRepo } from "@/lib/db/repository";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  decryptText,
-  encryptText,
+  packMfaSecret,
+  unpackMfaSecret,
   generateRandomToken,
   hashPassword,
   hashToken,
@@ -42,9 +42,9 @@ export async function getRequestUserAgent(): Promise<string> {
   }
 }
 
-export async function setSessionCookie(userId: string, sessionId: string) {
+export async function setSessionCookie(userId: string, sessionId: string, tok?: string) {
   const exp = Date.now() + SESSION_DURATION_MS;
-  const signed = signSessionCookie({ sid: sessionId, uid: userId, exp });
+  const signed = signSessionCookie({ sid: sessionId, uid: userId, exp, tok });
   try {
     const cookieStore = await cookies();
     cookieStore.set(SESSION_COOKIE_NAME, signed, {
@@ -87,8 +87,7 @@ async function checkFactor(profile: Profile, code: string, action: "enable" | "l
   if (!(await rateLimiter().check(limitKey(action === "enable" ? "enroll" : "mfa", profile.id), 5, 300000)).allowed) return false;
   const packed = action === "enable" ? profile.mfa_pending_secret_encrypted : profile.mfa_secret_encrypted;
   if (!packed || profile.mfa_enabled !== (action !== "enable")) return false;
-  const [ciphertext, iv, tag] = packed.split(".");
-  const secret = decryptText(ciphertext, iv, tag, "mfa:" + profile.id);
+  const secret = unpackMfaSecret(packed, profile.id);
   const step = verifyTotpStep(secret, code, Date.now(), profile.mfa_last_used_step);
   if (step !== null && await repo.consumeMfaStep(profile.id, packed, step, action)) return true;
   const attempts = profile.failed_login_attempts + 1;
@@ -142,7 +141,8 @@ export async function getCurrentSession(): Promise<{
     if (!session || session.revoked_at || session.user_id !== payload.uid) {
       return null;
     }
-    if (new Date(session.expires_at).getTime() <= Date.now()) {
+    if (typeof payload.tok !== "string" || !/^[0-9a-f]{64}$/.test(session.token_hash) ||
+        !crypto.timingSafeEqual(Buffer.from(hashToken(payload.tok), "hex"), Buffer.from(session.token_hash, "hex"))) {
       return null;
     }
 
@@ -150,6 +150,7 @@ export async function getCurrentSession(): Promise<{
     if (!profile || (profile.is_demo_account && !isDemoModeEnabled()) || profile.account_status !== "active") {
       return null;
     }
+    if ((profile.mfa_enabled && !session.mfa_verified) || !localRepo.touchActiveSession(session.id)) return null;
     return { user: profile, sessionId: session.id };
   } catch {
     return null;
@@ -202,7 +203,7 @@ export async function registerUser(input: {
   });
 
   if (!isSupabaseConfigured()) {
-    const { hash, salt } = hashPassword(input.password);
+    const { hash, salt } = await hashPassword(input.password);
     const rawVerifyToken = generateRandomToken(24);
     await localRepo.createLocalCredentials({
       userId,
@@ -340,7 +341,7 @@ export async function loginWithPassword(input: {
 
   const profile = await localRepo.getProfileByEmail(email);
   if (!profile) {
-    verifyPassword(input.password, "00".repeat(64), "unknown-account-dummy-salt");
+    await hashPassword(input.password);
     await recordAuditEvent({
       actorEmail: email,
       actorRole: "anonymous",
@@ -355,7 +356,7 @@ export async function loginWithPassword(input: {
   }
 
   const creds = await localRepo.getLocalCredentials(profile.id);
-  const validPassword = verifyPassword(input.password, creds?.password_hash ?? "00".repeat(64),
+  const validPassword = await verifyPassword(input.password, creds?.password_hash ?? "00".repeat(64),
     creds?.password_salt ?? "unknown-account-dummy-salt");
   if (!creds || !validPassword || profile.account_status !== "active" ||
       (profile.is_demo_account && !isDemoModeEnabled())) {
@@ -380,6 +381,12 @@ export async function loginWithPassword(input: {
     if (!await checkFactor(profile, input.totpCode, "login")) throw new Error("Invalid authentication code.");
   }
 
+  if (!creds.password_hash.startsWith("scrypt$")) {
+    const upgraded = await hashPassword(input.password);
+    if (!localRepo.upgradePasswordHash(profile.id, creds.password_hash, upgraded)) {
+      throw new Error("Please sign in again.");
+    }
+  }
   await localRepo.updateProfile(profile.id, {
     failed_login_attempts: 0,
     locked_until: null,
@@ -393,10 +400,10 @@ export async function loginWithPassword(input: {
     tokenHash: hashToken(rawToken),
     userAgent: ua,
     ipAddress: ip,
-    mfaVerified: true,
+    mfaVerified: profile.mfa_enabled,
     expiresAt: new Date(Date.now() + SESSION_DURATION_MS).toISOString(),
   });
-  await setSessionCookie(profile.id, sessionId);
+  await setSessionCookie(profile.id, sessionId, rawToken);
 
   await recordAuditEvent({
     actorId: profile.id,
@@ -413,17 +420,19 @@ export async function loginWithPassword(input: {
 }
 
 export async function createDirectSessionForUser(user: Profile): Promise<string> {
+  if (user.mfa_enabled) throw new Error("Authentication code required.");
+  const rawToken = generateRandomToken(24);
   const sessionId = crypto.randomUUID();
   await localRepo.createLocalSession({
     id: sessionId,
     userId: user.id,
-    tokenHash: hashToken(generateRandomToken(24)),
+    tokenHash: hashToken(rawToken),
     userAgent: await getRequestUserAgent(),
     ipAddress: await getRequestClientIp(),
-    mfaVerified: true,
+    mfaVerified: false,
     expiresAt: new Date(Date.now() + SESSION_DURATION_MS).toISOString(),
   });
-  await setSessionCookie(user.id, sessionId);
+  await setSessionCookie(user.id, sessionId, rawToken);
   return sessionId;
 }
 
@@ -489,7 +498,7 @@ export async function completePasswordReset(
   if (new Date(creds.reset_token_expires_at).getTime() <= Date.now()) {
     return false;
   }
-  const { hash, salt } = hashPassword(newPassword);
+  const { hash, salt } = await hashPassword(newPassword);
   await localRepo.updateLocalCredentials(creds.user_id, {
     password_hash: hash,
     password_salt: salt,
@@ -505,8 +514,7 @@ export async function beginTotpEnrollment(user: Profile): Promise<{
   otpauthUri: string;
 }> {
   const secret = generateTotpSecret();
-  const encrypted = encryptText(secret, `mfa:${user.id}`);
-  const packed = `${encrypted.ciphertextBase64}.${encrypted.iv}.${encrypted.authTag}`;
+  const packed = packMfaSecret(secret, user.id);
   if (user.mfa_enabled || !await getDbRepo().stageMfa(user.id, packed)) {
     throw new Error("MFA already enabled.");
   }
@@ -521,12 +529,15 @@ export async function confirmTotpEnrollment(
   code: string
 ): Promise<boolean> {
   const fresh = await getDbRepo().getProfileById(user.id);
+  const current = isSupabaseConfigured() ? null : await getCurrentSession();
   if (!fresh || !await checkFactor(fresh, code, "enable")) return false;
   if (isSupabaseConfigured()) {
     const client = await createSupabaseServerClient();
+    const revoked = await client.auth.signOut({ scope: "others" });
+    if (revoked.error) throw revoked.error;
     await setSessionCookie(user.id, await proofId(client, fresh.mfa_pending_secret_encrypted!));
   } else {
-    const current = await getCurrentSession();
+    if (current?.user.id === user.id) localRepo.setSessionMfa(current.sessionId, true);
     await localRepo.revokeOtherSessions(user.id, current?.sessionId ?? "");
   }
   await recordAuditEvent({
@@ -557,8 +568,9 @@ export async function disableMfa(user: Profile, sessionId: string, password: str
     await clearSessionCookie();
   } else {
     const credentials = await localRepo.getLocalCredentials(user.id);
-    if (!credentials || !verifyPassword(password, credentials.password_hash, credentials.password_salt) ||
+    if (!credentials || !await verifyPassword(password, credentials.password_hash, credentials.password_salt) ||
         !await checkFactor(user, code, "disable")) return false;
+    localRepo.setSessionMfa(sessionId, false);
     await localRepo.revokeOtherSessions(user.id, sessionId);
   }
   await recordAuditEvent({ actorId: user.id, actorEmail: user.email, actorRole: user.platform_role,

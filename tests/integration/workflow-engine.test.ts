@@ -527,4 +527,24 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     expect(second.estateId).toBeTruthy();
     expect(second.estateId).not.toBe(first.estateId);
   });
+
+  it("rotates stored records and reads a migrated vault file with only the new key", async () => {
+    const { rotateKeys } = await import("@/scripts/rotate-keys");
+    const { decryptBuffer } = await import("@/lib/security/crypto");
+    const { getEncryptedBlob } = await import("@/lib/storage/private-storage");
+    const { randomBytes } = await import("node:crypto");
+    const { getActiveKeyId } = await import("@/lib/security/env-validation");
+    const prior = getActiveKeyId();
+    const active = randomBytes(32).toString("hex");
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ [prior]: process.env.VAULT_ENCRYPTION_KEY, active }));
+    vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "active");
+    expect(await rotateKeys()).toBeGreaterThan(0);
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ active }));
+    const file = getLocalDb().prepare("SELECT * FROM asset_files LIMIT 1").get() as Record<string, string>;
+    const bytes = await getEncryptedBlob(file.storage_bucket, file.storage_path);
+    const plain = decryptBuffer(bytes, file.encryption_iv, file.encryption_auth_tag,
+      `vault:${file.estate_id}:${file.asset_id}`, file.encryption_key_id, file.id);
+    expect(plain.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(await rotateKeys()).toBe(0);
+  });
 });

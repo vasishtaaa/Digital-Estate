@@ -48,6 +48,9 @@ export function getLocalDb(): DatabaseSync {
       throw error;
     }
   }
+  if (!db.prepare("PRAGMA table_info(local_sessions)").all().some((c) => c.name === "last_seen_at")) {
+    db.exec("ALTER TABLE local_sessions ADD COLUMN last_seen_at TEXT");
+  }
   const columns = db.prepare("PRAGMA table_info(profiles)").all();
   if (!columns.some((c) => c.name === "mfa_pending_secret_encrypted")) {
     db.exec("ALTER TABLE profiles ADD COLUMN mfa_pending_secret_encrypted TEXT");

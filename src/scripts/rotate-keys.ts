@@ -1,0 +1,106 @@
+import { randomUUID } from "node:crypto";
+import { getStorageBuckets, isSupabaseConfigured } from "@/lib/config";
+import { getLocalDb } from "@/lib/db/local-db";
+import { decryptBuffer, decryptText, encryptBuffer, encryptText, packMfaSecret, unpackMfaSecret } from "@/lib/security/crypto";
+import { getActiveKeyId, readVaultKeys } from "@/lib/security/env-validation";
+import { getEncryptedBlob, putEncryptedBlob } from "@/lib/storage/private-storage";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
+
+type Row = Record<string, string | null> & { id: string };
+const columns = {
+  asset_files: "id,estate_id,asset_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id",
+  verification_evidence: "id,estate_id,access_request_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id",
+  legacy_messages: "id,estate_id,encrypted_body,body_iv,body_auth_tag,body_key_id,attachment_storage_path,attachment_iv,attachment_auth_tag,attachment_key_id",
+  profiles: "id,mfa_secret_encrypted,mfa_pending_secret_encrypted",
+};
+type Table = keyof typeof columns;
+
+// Read fixed-size pages and update only when the previously read encryption fields still match.
+async function page(table: Table, after: string | undefined): Promise<Row[]> {
+  if (isSupabaseConfigured()) {
+    let query = createSupabaseAdminClient().from(table).select(columns[table]).order("id").limit(100);
+    if (after) query = query.gt("id", after);
+    const { data, error } = await query;
+    if (error) throw error;
+    return data as unknown as Row[];
+  }
+  return getLocalDb().prepare(`SELECT ${columns[table]} FROM ${table} WHERE id>? ORDER BY id LIMIT 100`)
+    .all(after ?? "") as Row[];
+}
+
+async function save(table: Table, row: Row, patch: Record<string, string>) {
+  const keys = Object.keys(patch);
+  const guards = Object.keys(row).filter(k => k !== "encrypted_body");
+  if (isSupabaseConfigured()) {
+    let query = createSupabaseAdminClient().from(table).update(patch);
+    for (const key of guards) query = row[key] === null ? query.is(key, null) : query.eq(key, row[key]);
+    const { data, error } = await query.select("id").maybeSingle();
+    if (error) throw error;
+    if (data) return;
+  } else {
+    const result = getLocalDb().prepare(`UPDATE ${table} SET ${keys.map(k => k + "=?").join(",")}
+      WHERE ${guards.map(k => k + " IS ?").join(" AND ")}`).run(...Object.values(patch), ...guards.map(k => row[k]));
+    if (result.changes === 1) return;
+  }
+  throw new Error("The record changed during rotation. Retry with writers paused.");
+}
+
+async function rotateRow(table: Table, row: Row) {
+  const active = getActiveKeyId();
+  const patch: Record<string, string> = {};
+  if (table === "profiles") {
+    for (const column of ["mfa_secret_encrypted", "mfa_pending_secret_encrypted"]) {
+      const packed = row[column];
+      if (!packed) continue;
+      const secret = unpackMfaSecret(packed, row.id);
+      if (packed.split(".")[3] !== Buffer.from(active).toString("base64url")) patch[column] = packMfaSecret(secret, row.id);
+    }
+  } else {
+    const legacy = table === "legacy_messages";
+    if (legacy && (row.body_key_id !== active || !row.body_iv?.startsWith("r1:"))) {
+      const context = "legacy:" + row.estate_id;
+      const plain = decryptText(row.encrypted_body!, row.body_iv!, row.body_auth_tag!, context, row.body_key_id!, row.id);
+      const enc = encryptText(plain, context, row.id);
+      Object.assign(patch, { encrypted_body: enc.ciphertextBase64, body_iv: enc.iv, body_auth_tag: enc.authTag, body_key_id: enc.keyId });
+    }
+    const path = legacy ? "attachment_storage_path" : "storage_path";
+    const prefix = legacy ? "attachment_" : "encryption_";
+    const oldPath = row[path];
+    const iv = row[prefix + "iv"];
+    const key = row[prefix + "key_id"];
+    if (oldPath && (key !== active || !iv?.startsWith("r1:"))) {
+      const bucket = legacy ? getStorageBuckets().legacy : row.storage_bucket!;
+      const context = legacy ? "legacy-file:" + row.estate_id : table === "asset_files"
+        ? `vault:${row.estate_id}:${row.asset_id}` : `evidence:${row.estate_id}:${row.access_request_id}`;
+      const old = await getEncryptedBlob(bucket, oldPath);
+      const plain = decryptBuffer(old, iv!, row[prefix + "auth_tag"]!, context, key!, row.id);
+      const enc = encryptBuffer(plain, context, row.id);
+      const nextPath = `${row.estate_id}/${row.id}/${randomUUID()}.enc`;
+      await putEncryptedBlob(bucket, nextPath, enc.ciphertext);
+      patch[path] = nextPath;
+      patch[prefix + "iv"] = enc.iv;
+      patch[prefix + "auth_tag"] = enc.authTag;
+      patch[prefix + "key_id"] = enc.keyId;
+      if (!legacy) patch.sha256_checksum = enc.checksum;
+    }
+  }
+  if (!Object.keys(patch).length) return false;
+  await save(table, row, patch);
+  return true;
+}
+
+export async function rotateKeys() {
+  if (!process.env.VAULT_ENCRYPTION_KEYS) throw new Error("Configure the full key ring before rotation.");
+  readVaultKeys();
+  let changed = 0;
+  for (const table of Object.keys(columns) as Table[]) {
+    let cursor: string | undefined;
+    for (;;) {
+      const rows = await page(table, cursor);
+      if (!rows.length) break;
+      for (const row of rows) if (await rotateRow(table, row)) changed++;
+      cursor = rows[rows.length - 1].id;
+    }
+  }
+  return changed;
+}

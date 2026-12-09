@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { resetRateLimitForTests } from "@/lib/security/rate-limit";
 import { NextRequest } from "next/server";
-import { resetLocalDbConnectionForTests } from "@/lib/db/local-db";
+import { scryptSync } from "node:crypto";
+import * as request from "next/headers";
+import { signSessionCookie, verifySessionCookie } from "@/lib/security/crypto";
+import { getLocalDb, resetLocalDbConnectionForTests } from "@/lib/db/local-db";
 import { localRepo } from "@/lib/db/repository";
 import { computeTotpCode, buildTotpUri } from "@/lib/security/totp";
 import * as auth from "@/lib/services/auth";
@@ -10,6 +13,8 @@ import * as config from "@/lib/config";
 import * as supa from "@/lib/supabase/server";
 import * as db from "@/lib/db/repository";
 import { POST } from "@/app/api/auth/mfa/route";
+
+vi.mock("next/headers", async (original) => ({ ...await original<typeof request>(), cookies: vi.fn() }));
 
 const account = { email: "mfa@test.local", fullName: "Test Account", password: "LongPassword123" };
 beforeEach(() => {
@@ -90,4 +95,29 @@ it("uses the same public failure for unknown, suspended and locked accounts", as
     await expect(auth.loginWithPassword(account)).rejects.toThrow(/^Invalid email or password\.$/);
   }
   await expect(auth.loginWithPassword({ ...account, email: "unknown@test.local" })).rejects.toThrow(/^Invalid email or password\.$/);
+});
+
+it("upgrades a legacy password after successful login and enforces cookie binding and idle expiry", async () => {
+  const { profile } = await auth.registerUser(account);
+  const salt = "original-salt";
+  const legacy = scryptSync(account.password, salt, 64).toString("hex");
+  await localRepo.updateLocalCredentials(profile.id, { password_hash: legacy, password_salt: salt });
+  let cookie = "";
+  vi.spyOn(request, "cookies").mockResolvedValue({
+    get: () => ({ value: cookie }),
+    set: (_name: string, value: string) => { cookie = value; },
+  } as unknown as Awaited<ReturnType<typeof request.cookies>>);
+  await expect(auth.loginWithPassword({ ...account, password: "incorrect" })).rejects.toThrow();
+  expect((await localRepo.getLocalCredentials(profile.id))?.password_hash).toBe(legacy);
+  await auth.loginWithPassword(account);
+  expect((await localRepo.getLocalCredentials(profile.id))?.password_hash).toMatch(/^scrypt\$65536\$8\$2\$/);
+  const valid = cookie;
+  const payload = verifySessionCookie(valid)!;
+  expect((await auth.getCurrentSession())?.sessionId).toBe(payload.sid);
+  cookie = signSessionCookie({ ...payload, tok: "unrelated-token" });
+  expect(await auth.getCurrentSession()).toBeNull();
+  cookie = valid;
+  getLocalDb().prepare("UPDATE local_sessions SET last_seen_at=? WHERE id=?")
+    .run(new Date(Date.now() - 86400001).toISOString(), payload.sid);
+  expect(await auth.getCurrentSession()).toBeNull();
 });

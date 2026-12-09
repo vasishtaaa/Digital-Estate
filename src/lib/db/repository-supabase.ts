@@ -727,7 +727,7 @@ export const supabaseRepo = {
     return data ? mapVerificationEvidence(data) : null;
   },
   async createVerificationEvidence(
-    input: Omit<VerificationEvidence, "id" | "created_at">
+    input: Omit<VerificationEvidence, "id" | "created_at"> & { id?: string }
   ): Promise<VerificationEvidence> {
     const { data, error } = await admin()
       .from("verification_evidence")
@@ -880,7 +880,7 @@ export const supabaseRepo = {
     return data ? mapLegacyMessage(data) : null;
   },
   async createLegacyMessage(
-    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at">
+    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at"> & { id?: string }
   ): Promise<LegacyMessage> {
     const { data, error } = await admin()
       .from("legacy_messages")

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "db:rotate-keys": "rolldown src/scripts/rotate-keys.ts --platform node --format cjs --external next/headers,@supabase/ssr,@supabase/supabase-js --file build/rotate-keys.cjs && node -e \"require('./build/rotate-keys.cjs').rotateKeys().then(n=>console.log(n, 'records rotated')).catch(()=>{console.error('Rotation stopped. Retain all keys and backups.'); process.exitCode=1})\"",
     "db:seed-demo": "node --experimental-strip-types src/scripts/seed-demo.ts"
   },
   "dependencies": {

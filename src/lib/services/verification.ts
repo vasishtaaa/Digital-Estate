@@ -158,9 +158,10 @@ export async function uploadVerificationEvidence(params: {
     throw new Error(validation.error);
   }
 
+  const evidenceId = crypto.randomUUID();
   const encrypted = encryptBuffer(
     params.plaintextBuffer,
-    `evidence:${req.estate_id}:${req.id}`
+    `evidence:${req.estate_id}:${req.id}`, evidenceId
   );
   const bucket = getStorageBuckets().evidence;
   const storagePath = `${req.estate_id}/${req.id}/${crypto.randomUUID()}-${validation.data.sanitizedFilename}.enc`;
@@ -168,6 +169,7 @@ export async function uploadVerificationEvidence(params: {
   await putEncryptedBlob(bucket, storagePath, encrypted.ciphertext);
 
   const evidence = await repo.createVerificationEvidence({
+    id: evidenceId,
     access_request_id: req.id,
     estate_id: req.estate_id,
     uploaded_by: params.user.id,
@@ -176,7 +178,7 @@ export async function uploadVerificationEvidence(params: {
     original_filename: params.originalFilename.slice(0, 140),
     mime_type: validation.data.mimeType,
     file_size_bytes: params.plaintextBuffer.length,
-    sha256_checksum: encrypted.sha256Plaintext,
+    sha256_checksum: encrypted.checksum,
     storage_bucket: bucket,
     storage_path: storagePath,
     encryption_iv: encrypted.iv,
@@ -234,7 +236,7 @@ export async function decryptAuthorizedEvidence(params: {
     ciphertext,
     ev.encryption_iv,
     ev.encryption_auth_tag,
-    `evidence:${ev.estate_id}:${ev.access_request_id}`
+    `evidence:${ev.estate_id}:${ev.access_request_id}`, ev.encryption_key_id, ev.id
   );
 
   await recordAuditEventStrict({

@@ -107,9 +107,10 @@ export async function uploadEncryptedAssetFile(params: {
     throw new Error("Estate encrypted storage quota exceeded.");
   }
 
+  const fileId = crypto.randomUUID();
   const encrypted = encryptBuffer(
     params.plaintextBuffer,
-    `vault:${estate.id}:${asset.id}`
+    `vault:${estate.id}:${asset.id}`, fileId
   );
   const bucket = getStorageBuckets().vault;
   const storagePath = `${estate.id}/${asset.id}/${crypto.randomUUID()}-${validation.data.sanitizedFilename}.enc`;
@@ -117,6 +118,7 @@ export async function uploadEncryptedAssetFile(params: {
   await putEncryptedBlob(bucket, storagePath, encrypted.ciphertext);
 
   const fileRecord = await repo.createAssetFile({
+    id: fileId,
     asset_id: asset.id,
     estate_id: estate.id,
     uploaded_by: params.user.id,
@@ -125,7 +127,7 @@ export async function uploadEncryptedAssetFile(params: {
     mime_type: validation.data.mimeType,
     file_extension: validation.data.extension,
     file_size_bytes: params.plaintextBuffer.length,
-    sha256_checksum: encrypted.sha256Plaintext,
+    sha256_checksum: encrypted.checksum,
     storage_bucket: bucket,
     storage_path: storagePath,
     encryption_alg: "aes-256-gcm",
@@ -196,7 +198,7 @@ export async function decryptAuthorizedAssetFile(params: {
     ciphertext,
     file.encryption_iv,
     file.encryption_auth_tag,
-    `vault:${file.estate_id}:${file.asset_id}`
+    `vault:${file.estate_id}:${file.asset_id}`, file.encryption_key_id, file.id
   );
 
   await recordAuditEventStrict({

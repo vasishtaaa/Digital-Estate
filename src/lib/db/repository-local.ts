@@ -230,6 +230,10 @@ export const localRepo = {
     if (!r) return null;
     return this.getLocalCredentials(String(r.user_id));
   },
+  upgradePasswordHash(userId: string, previous: string, next: { hash: string; salt: string }) {
+    return getLocalDb().prepare("UPDATE local_auth_credentials SET password_hash=?, password_salt=?, updated_at=? WHERE user_id=? AND password_hash=?")
+      .run(next.hash, next.salt, nowIso(), userId, previous).changes === 1;
+  },
   async updateLocalCredentials(
     userId: string,
     patch: Partial<{
@@ -291,6 +295,15 @@ export const localRepo = {
         input.expiresAt,
         nowIso()
       );
+  },
+  touchActiveSession(id: string) {
+    const now = Date.now();
+    return getLocalDb().prepare(`UPDATE local_sessions SET last_seen_at=?
+      WHERE id=? AND revoked_at IS NULL AND expires_at>? AND COALESCE(last_seen_at, created_at)>?`)
+      .run(new Date(now).toISOString(), id, new Date(now).toISOString(), new Date(now - 86400000).toISOString()).changes === 1;
+  },
+  setSessionMfa(id: string, verified: boolean) {
+    getLocalDb().prepare("UPDATE local_sessions SET mfa_verified=? WHERE id=? AND revoked_at IS NULL").run(verified ? 1 : 0, id);
   },
   async getLocalSessionById(id: string): Promise<LocalSessionRecord | null> {
     const r = queryOne("SELECT * FROM local_sessions WHERE id = ?", [id]);
@@ -1289,9 +1302,9 @@ export const localRepo = {
     return r ? mapVerificationEvidence(r) : null;
   },
   async createVerificationEvidence(
-    input: Omit<VerificationEvidence, "id" | "created_at">
+    input: Omit<VerificationEvidence, "id" | "created_at"> & { id?: string }
   ): Promise<VerificationEvidence> {
-    const id = crypto.randomUUID();
+    const id = input.id ?? crypto.randomUUID();
     getLocalDb()
       .prepare(
         `INSERT INTO verification_evidence (
@@ -1509,9 +1522,9 @@ export const localRepo = {
     return r ? mapLegacyMessage(r) : null;
   },
   async createLegacyMessage(
-    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at">
+    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at"> & { id?: string }
   ): Promise<LegacyMessage> {
-    const id = crypto.randomUUID();
+    const id = input.id ?? crypto.randomUUID();
     const now = nowIso();
     getLocalDb()
       .prepare(
