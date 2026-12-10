@@ -397,8 +397,6 @@ REVOKE ALL ON FUNCTION public.claim_failed_notifications FROM PUBLIC, anon, auth
 GRANT EXECUTE ON FUNCTION public.claim_failed_notifications TO service_role;
 CREATE TRIGGER trg_audit_logs_immutable_truncate BEFORE TRUNCATE ON public.audit_logs
   FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_audit_log_mutation();
-COMMIT;
-
 -- Private asset metadata is served through authorized server routes.
 ALTER TABLE public.assets ADD COLUMN metadata_encrypted boolean NOT NULL DEFAULT false;
 REVOKE SELECT ON public.assets FROM authenticated;
@@ -496,7 +494,7 @@ SELECT b.user_id,b.id AS beneficiary_id,ap.id AS permission_id,a.id AS asset_id,
   CASE WHEN g.expires_at IS NOT NULL THEN a.institution_name END AS institution_name
 FROM public.beneficiaries b JOIN public.asset_permissions ap ON ap.beneficiary_id=b.id AND ap.estate_id=b.estate_id
 JOIN public.assets a ON a.id=ap.asset_id AND a.estate_id=b.estate_id
-LEFT JOIN (SELECT beneficiary_id,asset_id,estate_id,max(expires_at) AS expires_at FROM public.access_grants 
+LEFT JOIN (SELECT beneficiary_id,asset_id,estate_id,max(expires_at) AS expires_at FROM public.access_grants
   WHERE status='active' AND revoked_at IS NULL AND expires_at>now() GROUP BY beneficiary_id,asset_id,estate_id) g
   ON g.beneficiary_id=b.id AND g.asset_id=a.id AND g.estate_id=b.estate_id
 WHERE b.status='accepted' AND b.revoked_at IS NULL AND ap.revoked_at IS NULL;
@@ -529,3 +527,5 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.provision_registration(uuid,text,text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.provision_registration(uuid,text,text,text) TO service_role;
+
+COMMIT;

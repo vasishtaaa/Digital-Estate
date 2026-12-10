@@ -1,5 +1,9 @@
 -- Run as the migration owner on staging. Every row must pass.
 WITH protected_rpc(signature) AS (VALUES
+  ('public.provision_registration(uuid,text,text,text)'),
+  ('public.save_checkin_configuration(jsonb)'),
+  ('public.reserve_storage(uuid,bigint)'),
+  ('public.release_storage(uuid,bigint)'),
   ('public.claim_failed_notifications(timestamptz,timestamptz)'),
   ('public.submit_access_request(jsonb,uuid[])'),
   ('public.check_rate_limit(text,integer,integer)'),
@@ -20,6 +24,22 @@ FROM clients CROSS JOIN (VALUES ('public.trusted_verifiers'),('public.beneficiar
 UNION ALL
 SELECT role_name || ' cannot update profiles', NOT has_any_column_privilege(role_name,'public.profiles','UPDATE')
 FROM clients
+UNION ALL
+SELECT role_name || ' cannot read ' || relation,
+  NOT has_any_column_privilege(role_name,relation,'SELECT')
+FROM clients CROSS JOIN (VALUES ('public.assets'),('public.legacy_messages'),
+  ('public.beneficiary_estate_summary'),('public.beneficiary_asset_summary'),
+  ('public.beneficiary_file_summary'),('public.beneficiary_message_summary')) t(relation)
+UNION ALL
+SELECT signature || ' uses a restricted search path and role grants', COALESCE((
+  SELECT 'search_path=""' = ANY(p.proconfig)
+    AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
+    AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+    AND has_function_privilege('service_role',p.oid,'EXECUTE')
+  FROM pg_proc p WHERE p.oid=to_regprocedure(signature)
+),false)
+FROM (VALUES ('public.is_platform_admin()'),('public.is_estate_owner(uuid)'),
+  ('public.is_accepted_beneficiary(uuid)'),('public.is_accepted_verifier(uuid)')) helpers(signature)
 UNION ALL
 SELECT 'owner constraint validated: ' || expected, EXISTS (
   SELECT 1 FROM pg_constraint WHERE conname=expected AND connamespace='public'::regnamespace AND convalidated
