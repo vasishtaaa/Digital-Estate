@@ -117,3 +117,5 @@ Registration creates the primary estate. Dashboard reads leave accounts without 
 The beneficiary overview lists released letter titles. Opening a letter checks access again and decrypts its body on demand.
 
 Local email verification links expire 24 hours after issue. Opening the link shows a confirmation button. Submitting it verifies the email address once.
+
+Public emergency card reads share a per-IP rate limit across the QR page and API. Revoked and unknown links return the same missing-card result. Successful scans record the internal card ID and timestamp in the owner’s audit history.

@@ -499,6 +499,12 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     expect(publicCard?.active).toBe(true);
     expect(publicCard?.preferredName).toBe("Eleanor");
     expect(Object.keys(publicCard || {})).not.toContain("assets");
+    const views = (await repo.listAuditLogs({ estateId: estate.id }))
+      .filter(entry => entry.action === "emergency_card.view");
+    expect(views).toMatchObject([{
+      actor_id: null, actor_email: "anonymous", ip_address: null,
+      resource_id: cardRes.card.id, metadata_json: {},
+    }]);
 
     await upsertOwnerEmergencyCard(owner, {
       estateId: estate.id,
@@ -510,8 +516,20 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       generalInstructions: "Call Marcus",
       isActive: false,
     });
-    const revokedCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
-    expect(revokedCard?.active).toBe(false);
+    const { GET: getPublicCard } = await import("@/app/api/emergency-card/[token]/route");
+    const { NextRequest } = await import("next/server");
+    const requestCard = (token: string) => getPublicCard(
+      new NextRequest("https://estate.test/api/emergency-card/" + token),
+      { params: Promise.resolve({ token }) },
+    );
+    const [revoked, unknown] = await Promise.all([
+      requestCard(cardRes.card.public_token), requestCard("unknown"),
+    ]);
+    expect(revoked.status).toBe(404);
+    expect(revoked.status).toBe(unknown.status);
+    expect(await revoked.json()).toEqual(await unknown.json());
+    for (let i = 0; i < 28; i++) expect((await requestCard("unknown")).status).toBe(404);
+    expect((await requestCard("unknown")).status).toBe(429);
 
     const race = await request();
     await vote(race.id, ver1User, "approve");
