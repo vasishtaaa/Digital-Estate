@@ -121,3 +121,18 @@ it("upgrades a legacy password after successful login and enforces cookie bindin
     .run(new Date(Date.now() - 86400001).toISOString(), payload.sid);
   expect(await auth.getCurrentSession()).toBeNull();
 });
+
+it("removes only the new hosted identity when database registration conflicts", async () => {
+  const id = crypto.randomUUID();
+  const deleteUser = vi.fn().mockResolvedValue({ error: null });
+  const conflict = { code: "23505", message: "private constraint detail" };
+  vi.spyOn(config, "isSupabaseConfigured").mockReturnValue(true);
+  vi.spyOn(db, "getDbRepo").mockReturnValue(localRepo);
+  vi.spyOn(localRepo, "createProfile").mockRejectedValue(conflict);
+  vi.spyOn(supa, "createSupabaseAdminClient").mockReturnValue({
+    auth: { admin: { createUser: async () => ({ data: { user: { id } }, error: null }), deleteUser } },
+    rpc: async () => ({ data: null, error: conflict }),
+  } as unknown as ReturnType<typeof supa.createSupabaseAdminClient>);
+  await expect(auth.registerUser(account)).rejects.toMatchObject({ status: 409 });
+  expect(deleteUser).toHaveBeenCalledExactlyOnceWith(id);
+});

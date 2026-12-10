@@ -173,28 +173,41 @@ export async function registerUser(input: {
       !isEmailDeliveryConfigured()) {
     throw new Error("Email verification is unavailable. Registration is temporarily disabled.");
   }
-  const existing = await repo.getProfileByEmail(email);
-  if (existing) {
-    throw new Conflict("An account with this email address already exists.");
-  }
-
-  let userId: string = crypto.randomUUID();
-  let verifyUrlPreview: string | undefined;
-
   if (isSupabaseConfigured()) {
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin.auth.admin.createUser({
-      email,
-      password: input.password,
-      email_confirm: false,
-      user_metadata: { full_name: input.fullName },
+      email, password: input.password, email_confirm: false, user_metadata: { full_name: input.fullName },
     });
-    if (error || !data.user) {
-      throw new Error(error?.message ?? "Supabase registration failed.");
+    if (error?.code === "email_exists" || error?.code === "user_already_exists") {
+      throw new Conflict("An account with this email address already exists.");
     }
-    userId = data.user.id;
+    if (error || !data.user) throw new Error("Hosted registration failed.");
+    const id = data.user.id;
+    const provisioned = await admin.rpc("provision_registration", {
+      p_user: id, p_email: email, p_name: input.fullName, p_estate: input.estateName || `${input.fullName.split(" ")[0]}'s Digital Estate`,
+    });
+    if (provisioned.error) {
+      // A database rejection confirms rollback. Transport errors have an unknown commit outcome.
+      if (!/^[A-Z0-9]{5}$/.test(provisioned.error.code ?? "") && !provisioned.error.code?.startsWith("PGRST")) {
+        const saved = await repo.getProfileById(id);
+        if (saved) return { profile: saved };
+        console.error("Hosted registration needs reconciliation", { userId: id });
+        throw new Error("Hosted registration could not be confirmed.");
+      }
+      const cleanup = await admin.auth.admin.deleteUser(id);
+      if (cleanup.error) console.error("Hosted registration cleanup failed", { userId: id });
+      if (provisioned.error.code === "23505") throw new Conflict("An account with this email address already exists.");
+      throw new Error("Hosted registration failed.");
+    }
+    const profile = await repo.getProfileById(id);
+    if (!profile) throw new Error("Registered profile unavailable.");
+    await recordAuditEvent({ actorId: id, actorEmail: email, actorRole: "owner", estateId: provisioned.data,
+      action: "auth.register", resourceType: "profile", resourceId: id, status: "success", ipAddress: await getRequestClientIp() });
+    return { profile };
   }
 
+  if (await repo.getProfileByEmail(email)) throw new Conflict("An account with this email address already exists.");
+  const userId = crypto.randomUUID();
   const profile = await repo.createProfile({
     id: userId,
     email,
@@ -203,28 +216,26 @@ export async function registerUser(input: {
     email_verified: false,
   });
 
-  if (!isSupabaseConfigured()) {
-    const { hash, salt } = await hashPassword(input.password);
-    const rawVerifyToken = generateRandomToken(24);
-    await localRepo.createLocalCredentials({
-      userId,
-      passwordHash: hash,
-      passwordSalt: salt,
-      emailVerificationTokenHash: hashToken(rawVerifyToken),
-    });
-    verifyUrlPreview = `/api/auth/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
+  const { hash, salt } = await hashPassword(input.password);
+  const rawVerifyToken = generateRandomToken(24);
+  await localRepo.createLocalCredentials({
+    userId,
+    passwordHash: hash,
+    passwordSalt: salt,
+    emailVerificationTokenHash: hashToken(rawVerifyToken),
+  });
+  const verifyUrlPreview = `/api/auth/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
 
-    await safeDispatch({
-      userId,
-      userEmail: email,
-      type: "email_verification",
-      title: "Verify your DigitalEstate email",
-      message: `Confirm your email address using the verification link.`,
-      sensitive: true,
-      emailSubject: "Verify your DigitalEstate account",
-      emailBody: `Open ${new URL(verifyUrlPreview, getAppUrl()).href} to verify your email address.`,
-    });
-  }
+  await safeDispatch({
+    userId,
+    userEmail: email,
+    type: "email_verification",
+    title: "Verify your DigitalEstate email",
+    message: `Confirm your email address using the verification link.`,
+    sensitive: true,
+    emailSubject: "Verify your DigitalEstate account",
+    emailBody: `Open ${new URL(verifyUrlPreview, getAppUrl()).href} to verify your email address.`,
+  });
 
   const estate = await repo.createEstate({
     is_primary: true,

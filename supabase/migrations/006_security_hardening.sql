@@ -514,3 +514,18 @@ FROM public.beneficiaries b JOIN public.legacy_messages m ON m.beneficiary_id=b.
 WHERE b.status='accepted' AND b.revoked_at IS NULL AND m.status='released';
 REVOKE ALL ON public.beneficiary_message_summary FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.beneficiary_message_summary TO service_role;
+
+CREATE FUNCTION public.provision_registration(p_user uuid,p_email text,p_name text,p_estate text)
+RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE new_estate uuid;
+BEGIN
+  INSERT INTO public.profiles(id,email,full_name,preferred_name,email_verified)
+    VALUES(p_user,lower(p_email),p_name,split_part(p_name,' ',1),false);
+  INSERT INTO public.estates(owner_id,name,description,is_primary)
+    VALUES(p_user,p_estate,'Primary personal and family legacy vault.',true) RETURNING id INTO new_estate;
+  INSERT INTO public.checkin_settings(estate_id,owner_id,next_checkin_due_at,last_checkin_at)
+    VALUES(new_estate,p_user,now()+interval '30 days',now());
+  RETURN new_estate;
+END $$;
+REVOKE ALL ON FUNCTION public.provision_registration(uuid,text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.provision_registration(uuid,text,text,text) TO service_role;
