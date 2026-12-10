@@ -1,98 +1,44 @@
-import { enforceIdentityLimit } from "@/lib/api/http";
-import { jsonOk, requireApiAuth } from "@/lib/api/http";
+import { jsonOk, requireApiAuth, toErrorResponse } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
-import { decryptLegacyMessageForUser } from "@/lib/services/legacy";
+import { decryptMetadata } from "@/lib/security/asset-metadata";
 
 export async function GET() {
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
-  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
-  if (throttled) return throttled;
-
+  if (!auth.user.email_verified) return jsonOk({ estates: [] });
   const repo = getDbRepo();
-  const memberships = auth.user.email_verified ? await repo.listBeneficiariesByUser(auth.user.id) : [];
-
-  const estates = await Promise.all(
-    memberships.map(async (m) => {
-      const estate = await repo.getEstateById(m.estate_id);
-      if (!estate) return null;
-      const owner = await repo.getProfileById(estate.owner_id);
-      const perms =
-        m.status === "accepted"
-          ? await repo.listAssetPermissionsByBeneficiary(m.id)
-          : [];
-      const grants =
-        m.status === "accepted"
-          ? await repo.listAccessGrantsByBeneficiary(m.id)
-          : [];
-      const activeGrants = grants.filter(
-        (g) =>
-          g.status === "active" &&
-          !g.revoked_at &&
-          new Date(g.expires_at).getTime() > Date.now()
-      );
-
-      // Only expose metadata for assets explicitly assigned to THIS beneficiary
-      const assignedAssets = await Promise.all(
-        perms.map(async (p) => {
-          const asset = await repo.getAssetById(p.asset_id);
-          if (!asset) return null;
-          const activeGrant = activeGrants.find((g) => g.asset_id === asset.id);
-          const files = activeGrant
-            ? await repo.listAssetFilesByAsset(asset.id)
-            : [];
-          return {
-            id: asset.id,
-            name: asset.name,
-            category: asset.category,
-            institution_name: activeGrant ? asset.institution_name : "Locked until release",
-            masked_reference: activeGrant ? asset.masked_reference : "Locked",
-            description: activeGrant ? asset.description : "Protected until verification completes",
-            access_conditions: asset.access_conditions,
-            permission_level: p.permission_level,
-            is_released: Boolean(activeGrant),
-            grant_expires_at: activeGrant?.expires_at ?? null,
-            files: files.map((f) => ({
-              id: f.id,
-              sanitized_filename: f.sanitized_filename,
-              mime_type: f.mime_type,
-              file_size_bytes: f.file_size_bytes,
-              preview_safe: f.preview_safe,
-            })),
-          };
-        })
-      );
-
-      const releasedMessagesRaw =
-        m.status === "accepted"
-          ? await repo.listLegacyMessagesForBeneficiary(m.id)
-          : [];
-      const releasedMessages = await Promise.all(
-        releasedMessagesRaw.map(async (lm) => {
-          const dec = await decryptLegacyMessageForUser(auth.user, lm.id);
-          return {
-            id: lm.id,
-            title: lm.title,
-            body: dec.plaintextBody,
-            attachment_filename: lm.attachment_filename,
-            created_at: lm.created_at,
-          };
-        })
-      );
-
-      return {
-        beneficiaryId: m.id,
-        membershipStatus: m.status,
-        relationship: m.relationship,
-        estateId: estate.id,
-        estateName: estate.name,
-        estateStatus: estate.status,
-        ownerName: owner?.full_name ?? "Estate Owner",
-        assignedAssets: assignedAssets.filter(Boolean),
-        releasedMessages,
-      };
-    })
-  );
-
-  return jsonOk({ estates: estates.filter(Boolean) });
+  const [members, assets, files, messages] = await Promise.allSettled([
+    repo.beneficiarySummary("beneficiary_estate_summary", auth.user.id),
+    repo.beneficiarySummary("beneficiary_asset_summary", auth.user.id),
+    repo.beneficiarySummary("beneficiary_file_summary", auth.user.id),
+    repo.beneficiarySummary("beneficiary_message_summary", auth.user.id),
+  ]);
+  if (members.status === "rejected") return toErrorResponse(members.reason);
+  const byAsset = Map.groupBy(files.status === "fulfilled" ? files.value : [], f => f.beneficiary_id + ":" + f.asset_id);
+  const byMember = Map.groupBy(assets.status === "fulfilled" ? assets.value : [], a => a.beneficiary_id);
+  const letters = Map.groupBy(messages.status === "fulfilled" ? messages.value : [], m => m.beneficiary_id);
+  let partial = [assets, files, messages].some(result => result.status === "rejected");
+  const estates = members.value.map(m => ({
+    beneficiaryId: m.beneficiary_id, membershipStatus: m.membership_status, relationship: m.relationship,
+    estateId: m.estate_id, estateName: m.estate_name, estateStatus: m.estate_status, ownerName: m.owner_name,
+    releasedMessages: m.membership_status !== "accepted" ? [] : (letters.get(m.beneficiary_id) ?? [])
+      .map(({ id, title, attachment_filename, created_at }) => ({ id, title, attachment_filename, created_at })),
+    assignedAssets: m.membership_status !== "accepted" ? [] : (byMember.get(m.beneficiary_id) ?? []).flatMap(a => {
+      const released = a.expires_at !== null && Date.parse(a.expires_at) > Date.now();
+      const field = (key: "description" | "masked_reference" | "institution_name", locked: string) =>
+        !released ? locked : a.metadata_encrypted ? decryptMetadata(a.estate_id, a.asset_id, key, a[key]!) : a[key];
+      try {
+        return [{ id: a.asset_id, name: a.name, category: a.category, access_conditions: a.access_conditions,
+          permission_level: a.permission_level, is_released: released, grant_expires_at: a.expires_at,
+          description: field("description", "Protected until verification completes"),
+          institution_name: field("institution_name", "Locked until release"), masked_reference: field("masked_reference", "Locked"),
+          files: released ? (byAsset.get(m.beneficiary_id + ":" + a.asset_id) ?? []).map(f => ({
+            id: f.id, sanitized_filename: f.sanitized_filename, mime_type: f.mime_type,
+            file_size_bytes: f.file_size_bytes, preview_safe: Boolean(f.preview_safe),
+          })) : [],
+        }];
+      } catch { partial = true; return []; }
+    }),
+  }));
+  return jsonOk({ estates, partial });
 }

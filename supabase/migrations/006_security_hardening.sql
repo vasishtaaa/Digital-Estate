@@ -481,3 +481,36 @@ ALTER TABLE public.estates ADD COLUMN is_primary boolean NOT NULL DEFAULT false;
 UPDATE public.estates SET is_primary=true WHERE id IN
   (SELECT DISTINCT ON (owner_id) id FROM public.estates ORDER BY owner_id,created_at,id);
 CREATE UNIQUE INDEX estates_one_primary ON public.estates(owner_id) WHERE is_primary;
+
+CREATE VIEW public.beneficiary_estate_summary WITH (security_invoker=true) AS
+SELECT b.user_id,b.id AS beneficiary_id,b.status AS membership_status,b.relationship,
+  e.id AS estate_id,e.name AS estate_name,e.status AS estate_status,p.full_name AS owner_name
+FROM public.beneficiaries b JOIN public.estates e ON e.id=b.estate_id JOIN public.profiles p ON p.id=e.owner_id;
+REVOKE ALL ON public.beneficiary_estate_summary FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.beneficiary_estate_summary TO service_role;
+CREATE VIEW public.beneficiary_asset_summary WITH (security_invoker=true) AS
+SELECT b.user_id,b.id AS beneficiary_id,ap.id AS permission_id,a.id AS asset_id,a.estate_id,a.name,a.category,
+  a.access_conditions,ap.permission_level,a.metadata_encrypted,g.expires_at,
+  CASE WHEN g.expires_at IS NOT NULL THEN a.description END AS description,
+  CASE WHEN g.expires_at IS NOT NULL THEN a.masked_reference END AS masked_reference,
+  CASE WHEN g.expires_at IS NOT NULL THEN a.institution_name END AS institution_name
+FROM public.beneficiaries b JOIN public.asset_permissions ap ON ap.beneficiary_id=b.id AND ap.estate_id=b.estate_id
+JOIN public.assets a ON a.id=ap.asset_id AND a.estate_id=b.estate_id
+LEFT JOIN (SELECT beneficiary_id,asset_id,estate_id,max(expires_at) AS expires_at FROM public.access_grants 
+  WHERE status='active' AND revoked_at IS NULL AND expires_at>now() GROUP BY beneficiary_id,asset_id,estate_id) g
+  ON g.beneficiary_id=b.id AND g.asset_id=a.id AND g.estate_id=b.estate_id
+WHERE b.status='accepted' AND b.revoked_at IS NULL AND ap.revoked_at IS NULL;
+REVOKE ALL ON public.beneficiary_asset_summary FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.beneficiary_asset_summary TO service_role;
+CREATE VIEW public.beneficiary_file_summary WITH (security_invoker=true) AS
+SELECT a.user_id,a.beneficiary_id,f.asset_id,f.id,f.sanitized_filename,f.mime_type,f.file_size_bytes,f.preview_safe
+FROM public.beneficiary_asset_summary a JOIN public.asset_files f ON f.asset_id=a.asset_id AND f.estate_id=a.estate_id
+WHERE a.expires_at IS NOT NULL;
+REVOKE ALL ON public.beneficiary_file_summary FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.beneficiary_file_summary TO service_role;
+CREATE VIEW public.beneficiary_message_summary WITH (security_invoker=true) AS
+SELECT b.user_id,b.id AS beneficiary_id,m.id,m.title,m.attachment_filename,m.created_at
+FROM public.beneficiaries b JOIN public.legacy_messages m ON m.beneficiary_id=b.id AND m.estate_id=b.estate_id
+WHERE b.status='accepted' AND b.revoked_at IS NULL AND m.status='released';
+REVOKE ALL ON public.beneficiary_message_summary FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.beneficiary_message_summary TO service_role;

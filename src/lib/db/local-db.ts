@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SQLITE_DDL, NOTIFICATION_DDL, STORAGE_ACCOUNTING_DDL } from "./sqlite-schema";
+import { SQLITE_DDL, BENEFICIARY_SUMMARY_DDL, NOTIFICATION_DDL, STORAGE_ACCOUNTING_DDL } from "./sqlite-schema";
 
 const globalForSqlite = globalThis as unknown as {
   __digitalEstateSqlite?: DatabaseSync;
@@ -82,6 +82,7 @@ export function getLocalDb(): DatabaseSync {
     db.exec("ALTER TABLE checkin_settings ADD COLUMN last_reminder_at TEXT");
   }
 
+  db.exec(BENEFICIARY_SUMMARY_DDL);
   globalForSqlite.__digitalEstateSqlite = db;
   globalForSqlite.__digitalEstateDbPath = targetPath;
   return db;

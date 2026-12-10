@@ -450,6 +450,16 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     ).rejects.toThrow(/Unauthorized/);
 
     // Sealed legacy message is now released to Spouse
+    const { GET: listEstates } = await import("@/app/api/beneficiary/estates/route");
+    const http = await import("@/lib/api/http");
+    const auth = vi.spyOn(http, "requireApiAuth").mockResolvedValue({ user: ben1User, sessionId: "test" });
+    try {
+      const overview = await (await listEstates()).json();
+      const summary = overview.estates.find((item: { estateId: string }) => item.estateId === estate.id);
+      expect(summary.releasedMessages[0].id).toBe(legacyMsg.id);
+      expect(summary.releasedMessages[0]).not.toHaveProperty("body");
+      expect(summary.assignedAssets[0].files.length).toBeGreaterThan(0);
+    } finally { auth.mockRestore(); }
     const releasedMsg = await decryptLegacyMessageForUser(ben1User, legacyMsg.id);
     expect(releasedMsg.plaintextBody).toBe("Private heartfelt guidance.");
 

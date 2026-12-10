@@ -1,3 +1,4 @@
+import { summaryOrder, type SummaryRows, type SummaryRow } from "./beneficiary-summary";
 import { Conflict, Forbidden, NotFound } from "@/lib/errors";
 import { encryptMetadata } from "../security/asset-metadata";
 import crypto from "node:crypto";
@@ -564,6 +565,9 @@ export const localRepo = {
       "SELECT * FROM beneficiaries WHERE estate_id = ? ORDER BY created_at ASC",
       [estateId]
     ).map(mapBeneficiary);
+  },
+  async beneficiarySummary<K extends keyof SummaryRows>(view: K, userId: string): Promise<SummaryRow<K>[]> {
+    return queryAll("SELECT * FROM " + view + " WHERE user_id=? ORDER BY beneficiary_id," + summaryOrder[view], [userId]) as unknown as SummaryRow<K>[];
   },
   async listBeneficiariesByUser(userId: string): Promise<Beneficiary[]> {
     return queryAll(

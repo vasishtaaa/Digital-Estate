@@ -1,3 +1,4 @@
+import { summaryOrder, type SummaryRows, type SummaryRow } from "./beneficiary-summary";
 import { Conflict, Forbidden, NotFound, Validation } from "@/lib/errors";
 import { encryptMetadata } from "../security/asset-metadata";
 import crypto from "node:crypto";
@@ -328,6 +329,16 @@ export const supabaseRepo = {
       .eq("estate_id", estateId)
       .order("created_at", { ascending: true });
     return (data ?? []).map(mapBeneficiary);
+  },
+  async beneficiarySummary<K extends keyof SummaryRows>(view: K, userId: string): Promise<SummaryRow<K>[]> {
+    const rows: SummaryRow<K>[] = [];
+    for (;;) {
+      const { data, error } = await admin().from(view).select("*").eq("user_id", userId)
+        .order("beneficiary_id").order(summaryOrder[view]).range(rows.length, rows.length + 499);
+      if (error) throw error;
+      rows.push(...(data ?? []) as SummaryRow<K>[]);
+      if (!data || data.length < 500) return rows;
+    }
   },
   async listBeneficiariesByUser(userId: string): Promise<Beneficiary[]> {
     const { data } = await admin()

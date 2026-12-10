@@ -57,7 +57,6 @@ interface BeneficiaryEstateView {
   releasedMessages: Array<{
     id: string;
     title: string;
-    body: string;
     attachment_filename: string | null;
     created_at: string;
   }>;
@@ -77,6 +76,25 @@ interface BeneficiaryRequestView {
   requestedAssets: Array<{ id: string; name: string }>;
   votes: Array<{ id: string; decision: string; comment: string }>;
   evidence: Array<{ id: string; original_filename: string; document_type: string }>;
+}
+
+function ReleasedLetter({ id }: { id: string }) {
+  const [body, setBody] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function open() {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const response = await fetch("/api/legacy-messages/" + id, { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      setBody((await response.json()).body);
+    } catch { setFailed(true); }
+    finally { setLoading(false); }
+  }
+  if (body !== null) return <p className="text-xs whitespace-pre-wrap leading-relaxed">{body}</p>;
+  return <><Button type="button" disabled={loading} onClick={open}>{loading ? "Opening..." : "Read letter"}</Button>
+    {failed && <p role="status">This letter could not be opened.</p>}</>;
 }
 
 export default function BeneficiaryPortalPage() {
@@ -346,9 +364,7 @@ export default function BeneficiaryPortalPage() {
                         className="rounded-lg border border-emerald-500/30 bg-[var(--surface-muted)] p-3.5 space-y-1.5"
                       >
                         <p className="text-sm font-semibold">{msg.title}</p>
-                        <p className="text-xs whitespace-pre-wrap leading-relaxed">
-                          {msg.body}
-                        </p>
+                        <ReleasedLetter id={msg.id} />
                       </div>
                     ))}
                   </div>
