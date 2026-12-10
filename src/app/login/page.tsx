@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from "react";
 import Link from "next/link";
+import { loginDestination } from "@/lib/login-destination";
 import { useRouter } from "next/navigation";
 import { WorkspaceLoader } from "@/components/layout/workspace-loader";
 import { Lock } from "lucide-react";
@@ -57,8 +58,10 @@ export default function LoginPage() {
       return;
     }
 
-    const destination = data.hostedDemo ? "/demo-estate"
-      : data.user?.platform_role === "admin" ? "/admin" : "/dashboard";
+    const destination = data.hostedDemo ? "/demo-estate" : loginDestination(
+      new URLSearchParams(window.location.search).get("next"),
+      data.user?.platform_role === "admin" ? "/admin" : "/dashboard",
+    );
     startTransition(() => {
       router.push(destination);
       router.refresh();
