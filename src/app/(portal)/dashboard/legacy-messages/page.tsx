@@ -177,6 +177,7 @@ export default function LegacyMessagesPage() {
 
           <div>
             <FieldLabel htmlFor="mBody">Private Message Content</FieldLabel>
+            <p className="text-xs text-[var(--text-secondary)]">Keep passwords and recovery phrases out of your letter. Automatic checks can miss credentials.</p>
             <Textarea
               id="mBody"
               required

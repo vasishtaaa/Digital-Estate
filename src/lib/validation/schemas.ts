@@ -57,14 +57,16 @@ export const resetPasswordSchema = z.object({
 });
 
 const UNSAFE_SECRET_PATTERNS = [
+  /\b(?:private[\s_-]+key|recovery[\s_-]+phrase|pass[\s_-]*code|pin)\b/i,
   /\b(?:seed phrase|mnemonic|12[- ]word|24[- ]word)\b/i,
   /\b(?:atm pin|upi pin|card cvv|cvv code|otp code)\b/i,
   /\b(?:banking password|netbanking password|login password)\b/i,
 ];
 
 export function hasDisallowedCredentialWarning(text: string): string | null {
+  const normalized = text.normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g, "");
   for (const pattern of UNSAFE_SECRET_PATTERNS) {
-    if (pattern.test(text)) {
+    if (pattern.test(normalized)) {
       return "Do not store unrestricted banking passwords, payment PINs, OTPs, or cryptocurrency seed phrases. Store institutional references and recovery instructions instead.";
     }
   }

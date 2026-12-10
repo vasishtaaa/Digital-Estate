@@ -129,7 +129,7 @@ export default function AddNewAssetPage() {
         <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
         <p className="text-[var(--text-secondary)] leading-relaxed">
           <strong className="text-[var(--text-primary)]">Security Reminder:</strong> Do
-          not enter banking passwords, ATM PINs, OTPs, or cryptocurrency seed phrases.
+          not enter banking passwords, ATM PINs, OTPs, or cryptocurrency seed phrases. Automatic checks can miss credentials.
           Use masked identifiers (e.g., <code>POL-****-8841</code>) and institutional
           instructions.
         </p>

@@ -237,6 +237,10 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     expect(await repo.revokeAssetPermission(insurancePermission.id, "unrelated-estate")).toBe(false);
 
     // Sealed legacy message for Spouse
+    await expect(createEncryptedLegacyMessage(owner, {
+      estateId: estate.id, beneficiaryId: ben1Inv.beneficiary.id, title: "Recovery phrase",
+      body: "Personal guidance.", releaseCondition: "upon_emergency_grant", status: "sealed",
+    })).rejects.toThrow(/Do not store/);
     const legacyMsg = await createEncryptedLegacyMessage(owner, {
       estateId: estate.id,
       beneficiaryId: ben1Inv.beneficiary.id,

@@ -92,6 +92,9 @@ describe("Security & Cryptography Primitives", () => {
 
   it("flags unsafe raw credentials such as seed phrases and PINs", () => {
     expect(hasDisallowedCredentialWarning("My 12-word seed phrase is...")).toBeTruthy();
+    for (const label of ["private key", "recovery-phrase", "passcode", "PIN"]) {
+      expect(hasDisallowedCredentialWarning(label)).toBeTruthy();
+    }
     expect(hasDisallowedCredentialWarning("ATM PIN 4455")).toBeTruthy();
     expect(
       hasDisallowedCredentialWarning("Horizon Life Policy POL-****-8841")

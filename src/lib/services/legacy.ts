@@ -1,3 +1,4 @@
+import { hasDisallowedCredentialWarning } from "@/lib/validation/schemas";
 import { Forbidden, NotFound, Validation } from "@/lib/errors";
 import { scanUpload } from "@/lib/security/scan-upload";
 import { storeReservedUpload } from "@/lib/storage/reserved-upload";
@@ -42,6 +43,8 @@ export async function createEncryptedLegacyMessage(
     throw new Validation("Selected beneficiary is invalid or revoked.");
   }
 
+  const warning = hasDisallowedCredentialWarning([input.title, input.body, input.attachment?.filename].join(" "));
+  if (warning) throw new Validation(warning);
   const messageId = crypto.randomUUID();
   const encryptedBody = encryptText(input.body, `legacy:${estate.id}`, messageId);
 
