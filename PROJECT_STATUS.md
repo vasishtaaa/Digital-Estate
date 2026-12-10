@@ -59,3 +59,5 @@ Uploads now enforce byte limits while reading the request and reserve estate sto
 Public API error handling distinguishes access denials, missing records, validation errors and workflow conflicts. Estate permission revocation checks the owning estate in the database update.
 
 Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
+
+Editing the check-in schedule preserves the current deadline, reminders and grace period. Confirming a check-in starts the next interval.

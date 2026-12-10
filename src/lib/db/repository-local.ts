@@ -32,6 +32,7 @@ import type {
   AuditLogEntry,
   Beneficiary,
   CheckinHistoryItem,
+  CheckinConfiguration,
   CheckinSettings,
   EmergencyCard,
   Estate,
@@ -866,6 +867,25 @@ export const localRepo = {
       }
       return true;
     });
+  },
+  async saveCheckinConfiguration(config: CheckinConfiguration): Promise<CheckinSettings> {
+    const now = nowIso();
+    const due = new Date(Date.now() + config.interval_days * 86400000).toISOString();
+    const row = getLocalDb().prepare(`INSERT INTO checkin_settings
+      (id, estate_id, owner_id, interval_days, interval_preset, grace_period_days, required_verifier_approvals, waiting_period_hours, next_checkin_due_at, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, coalesce(?, 'active'), ?, ?)
+      ON CONFLICT(estate_id) DO UPDATE SET
+        interval_days=excluded.interval_days,
+        interval_preset=excluded.interval_preset,
+        grace_period_days=excluded.grace_period_days,
+        required_verifier_approvals=excluded.required_verifier_approvals,
+        waiting_period_hours=excluded.waiting_period_hours,
+        status=CASE WHEN checkin_settings.status IN ('active','paused') THEN coalesce(?, checkin_settings.status)
+          ELSE checkin_settings.status END, updated_at=excluded.updated_at
+      RETURNING *`).get(crypto.randomUUID(), config.estate_id, config.owner_id, config.interval_days,
+        config.interval_preset, config.grace_period_days, config.required_verifier_approvals,
+        config.waiting_period_hours, due, config.status ?? null, now, now, config.status ?? null);
+    return mapCheckinSettings(row!);
   },
   async upsertCheckinSettings(
     input: Omit<CheckinSettings, "id" | "created_at" | "updated_at">

@@ -27,7 +27,6 @@ export async function updateCheckinConfiguration(
 ): Promise<CheckinSettings> {
   const estate = await requireEstateOwner(input.estateId, owner);
   const repo = getDbRepo();
-  const existing = await repo.getCheckinSettingsByEstate(estate.id);
 
   const eligible = (await repo.listVerifiersByEstate(estate.id))
     .filter((v) => v.status === "invited" || v.status === "accepted");
@@ -40,9 +39,7 @@ export async function updateCheckinConfiguration(
       ? (input.customIntervalDays ?? 30)
       : (PRESET_DAYS[input.intervalPreset] ?? 30);
 
-  const nextDue = new Date(Date.now() + intervalDays * 86400 * 1000).toISOString();
-
-  const updated = await repo.upsertCheckinSettings({
+  const updated = await repo.saveCheckinConfiguration({
     estate_id: estate.id,
     owner_id: owner.id,
     interval_days: intervalDays,
@@ -50,12 +47,7 @@ export async function updateCheckinConfiguration(
     grace_period_days: input.gracePeriodDays,
     required_verifier_approvals: input.requiredVerifierApprovals,
     waiting_period_hours: input.waitingPeriodHours,
-    next_checkin_due_at: nextDue,
-    last_checkin_at: existing?.last_checkin_at ?? new Date().toISOString(),
-    grace_expires_at: null,
-    reminder_sent_count: 0,
-    last_reminder_at: null,
-    status: input.status ?? "active",
+    status: input.status,
   });
 
   await repo.createCheckinHistory({

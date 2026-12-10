@@ -32,6 +32,7 @@ import type {
   AuditLogEntry,
   Beneficiary,
   CheckinHistoryItem,
+  CheckinConfiguration,
   CheckinSettings,
   EmergencyCard,
   Estate,
@@ -572,6 +573,10 @@ export const supabaseRepo = {
     });
     if (error) throw error;
     return data === true;
+  },
+  async saveCheckinConfiguration(config: CheckinConfiguration): Promise<CheckinSettings> {
+    const { data, error } = await admin().rpc("save_checkin_configuration", { config });
+    return mapCheckinSettings(unwrap(data, error, "Failed to save check-in configuration"));
   },
   async upsertCheckinSettings(
     input: Omit<CheckinSettings, "id" | "created_at" | "updated_at">

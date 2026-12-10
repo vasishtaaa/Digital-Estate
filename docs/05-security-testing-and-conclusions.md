@@ -109,3 +109,5 @@ Configure a trusted clamd endpoint through `CLAMAV_HOST` and `CLAMAV_PORT` (defa
 Use the request ID from an unexpected API failure to correlate the response with the server log. Dynamic private resource routes validate UUIDs before querying the database.
 
 Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
+
+Editing the check-in schedule preserves the current deadline, reminders and grace period. Confirming a check-in starts the next interval.

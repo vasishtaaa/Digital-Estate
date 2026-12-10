@@ -274,6 +274,17 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       actor: owner,
       stage: "missed",
     });
+    const overdue = await repo.getCheckinSettingsByEstate(estate.id);
+    const edited = await updateCheckinConfiguration(owner, {
+      estateId: estate.id, intervalPreset: "15", gracePeriodDays: 8,
+      requiredVerifierApprovals: 2, waitingPeriodHours: 24, status: "active",
+    });
+    expect(edited).toMatchObject({
+      status: overdue!.status, next_checkin_due_at: overdue!.next_checkin_due_at,
+      last_checkin_at: overdue!.last_checkin_at, grace_expires_at: overdue!.grace_expires_at,
+      reminder_sent_count: overdue!.reminder_sent_count, last_reminder_at: overdue!.last_reminder_at,
+      interval_days: 15, grace_period_days: 8,
+    });
     await triggerVerificationWorkflowFromMissedCheckin({
       estateId: estate.id,
       actor: owner,

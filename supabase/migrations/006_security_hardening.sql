@@ -454,3 +454,25 @@ UPDATE public.estates SET storage_used_bytes=(SELECT COALESCE(SUM(file_size_byte
 CREATE TRIGGER release_asset_files_bytes AFTER DELETE ON public.asset_files FOR EACH ROW EXECUTE FUNCTION public.release_deleted_storage();
 CREATE TRIGGER release_verification_evidence_bytes AFTER DELETE ON public.verification_evidence FOR EACH ROW EXECUTE FUNCTION public.release_deleted_storage();
 CREATE TRIGGER release_legacy_messages_bytes AFTER DELETE ON public.legacy_messages FOR EACH ROW EXECUTE FUNCTION public.release_deleted_storage();
+
+CREATE FUNCTION public.save_checkin_configuration(config jsonb) RETURNS jsonb
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+  INSERT INTO public.checkin_settings AS current_settings
+    (estate_id, owner_id, interval_days, interval_preset, grace_period_days, required_verifier_approvals,
+     waiting_period_hours, next_checkin_due_at, status)
+  VALUES ((config->>'estate_id')::uuid,(config->>'owner_id')::uuid,(config->>'interval_days')::integer,
+    config->>'interval_preset',(config->>'grace_period_days')::integer,(config->>'required_verifier_approvals')::integer,
+    (config->>'waiting_period_hours')::integer,now()+make_interval(days => (config->>'interval_days')::integer),
+    coalesce(config->>'status','active'))
+  ON CONFLICT (estate_id) DO UPDATE SET
+    interval_days=excluded.interval_days,
+        interval_preset=excluded.interval_preset,
+        grace_period_days=excluded.grace_period_days,
+        required_verifier_approvals=excluded.required_verifier_approvals,
+        waiting_period_hours=excluded.waiting_period_hours,
+    status=CASE WHEN current_settings.status IN ('active','paused') THEN coalesce(config->>'status',current_settings.status)
+      ELSE current_settings.status END
+  RETURNING to_jsonb(current_settings);
+$$;
+REVOKE ALL ON FUNCTION public.save_checkin_configuration(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_checkin_configuration(jsonb) TO service_role;

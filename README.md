@@ -193,3 +193,5 @@ Vault files, evidence and legacy attachments share the estate quota. Set `CLAMAV
 Unexpected API errors include a request ID for support. Private storage and database error messages stay on the server.
 
 Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
+
+Editing the check-in schedule preserves the current deadline, reminders and grace period. Confirming a check-in starts the next interval.

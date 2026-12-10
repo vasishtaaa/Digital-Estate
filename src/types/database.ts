@@ -221,6 +221,10 @@ export interface AssetPermission {
   updated_at: string;
 }
 
+export type CheckinConfiguration = Pick<CheckinSettings, "estate_id" | "owner_id" | "interval_days" |
+  "interval_preset" | "grace_period_days" | "required_verifier_approvals" | "waiting_period_hours"> &
+  { status?: "active" | "paused" };
+
 export interface CheckinSettings {
   id: string;
   estate_id: string;
