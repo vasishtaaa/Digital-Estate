@@ -1,4 +1,5 @@
 import { getDbRepo } from "@/lib/db/repository";
+import { evaluateMissedCheckinTransition } from "./access-engine";
 import { recordAuditEvent } from "./audit";
 import { dispatchNotification } from "./notifications";
 import { requireEstateOwner } from "./access-control";
@@ -143,30 +144,33 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
 }): Promise<CheckinSettings> {
   const repo = getDbRepo();
   const estate = await repo.getEstateById(params.estateId);
-  if (!estate) throw new Error("Estate not found.");
-  const current = await repo.getCheckinSettingsByEstate(estate.id);
-  if (!current) throw new Error("Check-in settings not initialized.");
+  const current = estate ? await repo.getCheckinSettingsByEstate(estate.id) : null;
+
+  const transition = evaluateMissedCheckinTransition({
+    estate,
+    settings: current,
+    stage: params.stage,
+  });
+  if (!transition.allowed || !estate || !current) {
+    throw new Error(transition.allowed ? "Check-in settings not initialized." : transition.reason);
+  }
 
   const now = new Date();
   if (params.stage === "missed") {
-    const graceExpiresAt = new Date(
-      now.getTime() + current.grace_period_days * 86400 * 1000
-    ).toISOString();
-
     const updated = await repo.upsertCheckinSettings({
       ...current,
       next_checkin_due_at: new Date(now.getTime() - 3600 * 1000).toISOString(),
-      grace_expires_at: graceExpiresAt,
-      reminder_sent_count: current.reminder_sent_count + 1,
-      status: "overdue",
+      grace_expires_at: transition.data.graceExpiresAt,
+      reminder_sent_count: transition.data.nextReminderCount,
+      status: transition.data.nextCheckinStatus,
     });
 
-    await repo.updateEstate(estate.id, { status: "checkin_overdue" });
+    await repo.updateEstate(estate.id, { status: transition.data.nextEstateStatus });
     await repo.createCheckinHistory({
       estate_id: estate.id,
       owner_id: estate.owner_id,
       action: params.isDemoSimulation ? "demo_simulated" : "missed",
-      notes: `${params.isDemoSimulation ? "[SIMULATED] " : ""}Check-in deadline missed. Grace period expires ${graceExpiresAt}. No documents released.`,
+      notes: `${params.isDemoSimulation ? "[SIMULATED] " : ""}Check-in deadline missed. Grace period expires ${transition.data.graceExpiresAt}. No documents released.`,
       performed_by: params.actor.id,
     });
 
@@ -188,6 +192,7 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
       resourceType: "estate",
       resourceId: estate.id,
       status: "success",
+      metadata: { autoReleasedDocuments: transition.data.autoReleasedDocuments },
     });
 
     return updated;
@@ -196,11 +201,11 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
   // Grace period expired -> Verification Required (NEVER auto-release!)
   const updated = await repo.upsertCheckinSettings({
     ...current,
-    grace_expires_at: new Date(now.getTime() - 1000).toISOString(),
-    status: "verification_triggered",
+    grace_expires_at: transition.data.graceExpiresAt,
+    status: transition.data.nextCheckinStatus,
   });
 
-  await repo.updateEstate(estate.id, { status: "verification_required" });
+  await repo.updateEstate(estate.id, { status: transition.data.nextEstateStatus });
   await repo.createCheckinHistory({
     estate_id: estate.id,
     owner_id: estate.owner_id,

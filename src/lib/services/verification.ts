@@ -4,6 +4,11 @@ import { getDbRepo } from "@/lib/db/repository";
 import { decryptBuffer, encryptBuffer } from "@/lib/security/crypto";
 import { validateUploadedFile } from "@/lib/security/file-validation";
 import { getEncryptedBlob, putEncryptedBlob } from "@/lib/storage/private-storage";
+import {
+  evaluateOwnerVeto,
+  validateAccessRequestCreation,
+  validateEvidenceUpload,
+} from "./access-engine";
 import { recordAuditEvent } from "./audit";
 import { dispatchNotification } from "./notifications";
 import {
@@ -33,51 +38,37 @@ export async function submitEmergencyAccessRequest(
   if (!estate) throw new Error("Estate not found.");
 
   const ben = await getAcceptedBeneficiaryForEstate(estate.id, user);
-  if (!ben) {
-    await recordAuditEvent({
-      estateId: estate.id,
-      actorId: user.id,
-      actorEmail: user.email,
-      actorRole: "user",
-      action: "access_request.submit_denied",
-      resourceType: "estate",
-      resourceId: estate.id,
-      status: "denied",
-      metadata: { reason: "not_accepted_beneficiary" },
-    });
-    throw new Error(
-      "Unauthorized: Only accepted beneficiaries of this estate can submit emergency requests."
-    );
-  }
+  const assignedPerms = ben ? await repo.listAssetPermissionsByBeneficiary(ben.id) : [];
 
-  // Strictly validate that every requested asset was assigned to THIS beneficiary
-  const assignedPerms = await repo.listAssetPermissionsByBeneficiary(ben.id);
-  const allowedAssetIds = new Set(
-    assignedPerms.filter((p) => !p.revoked_at).map((p) => p.asset_id)
-  );
-  const invalidAssetIds = input.assetIds.filter((id) => !allowedAssetIds.has(id));
-  if (invalidAssetIds.length > 0) {
+  const check = validateAccessRequestCreation({
+    estate,
+    beneficiary: ben,
+    assignedPermissions: assignedPerms,
+    requestedAssetIds: input.assetIds,
+  });
+
+  if (!check.allowed) {
     await recordAuditEvent({
       estateId: estate.id,
       actorId: user.id,
       actorEmail: user.email,
-      actorRole: "beneficiary",
-      action: "access_request.unauthorized_asset_attempt",
-      resourceType: "asset",
-      resourceId: invalidAssetIds[0],
+      actorRole: ben ? "beneficiary" : "user",
+      action: ben
+        ? "access_request.unauthorized_asset_attempt"
+        : "access_request.submit_denied",
+      resourceType: ben ? "asset" : "estate",
+      resourceId: input.assetIds[0] ?? estate.id,
       status: "denied",
-      metadata: { invalidAssetIds },
+      metadata: { reason: check.reason },
     });
-    throw new Error(
-      "Authorization violation: One or more requested assets are not assigned to you."
-    );
+    throw new Error(check.reason);
   }
 
   const checkin = await repo.getCheckinSettingsByEstate(estate.id);
   const req = await repo.createAccessRequestWithAssets(
     {
       estate_id: estate.id,
-      beneficiary_id: ben.id,
+      beneficiary_id: ben!.id,
       requester_user_id: user.id,
       reason: input.reason,
       explanation: input.explanation,
@@ -86,7 +77,7 @@ export async function submitEmergencyAccessRequest(
       waiting_period_hours_snapshot: checkin?.waiting_period_hours ?? 48,
       submitted_at: new Date().toISOString(),
     },
-    input.assetIds
+    check.data.validAssetIds
   );
 
   // Notify owner immediately so fraudulent requests can be cancelled
@@ -141,9 +132,12 @@ export async function uploadVerificationEvidence(params: {
 }): Promise<VerificationEvidence> {
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
-  if (!req) throw new Error("Access request not found.");
-  if (req.requester_user_id !== params.user.id) {
-    throw new Error("Only the requesting beneficiary may upload supporting evidence.");
+  const evCheck = validateEvidenceUpload({
+    request: req,
+    actorUserId: params.user.id,
+  });
+  if (!evCheck.allowed || !req) {
+    throw new Error(evCheck.allowed ? "Access request not found." : evCheck.reason);
   }
 
   const validation = validateUploadedFile(
@@ -321,16 +315,22 @@ export async function ownerCancelAccessRequest(params: {
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
   if (!req) throw new Error("Access request not found.");
-  await requireEstateOwner(req.estate_id, params.owner);
+  const estate = await requireEstateOwner(req.estate_id, params.owner);
 
-  if (["cancelled", "rejected", "access_granted"].includes(req.status)) {
-    throw new Error(`Cannot cancel request in '${req.status}' state.`);
+  const veto = evaluateOwnerVeto({
+    estate,
+    request: req,
+    actorUserId: params.owner.id,
+    reason: params.reason,
+  });
+  if (!veto.allowed) {
+    throw new Error(veto.reason);
   }
 
   const updated = (await repo.updateAccessRequest(req.id, {
-    status: "cancelled",
-    cancelled_by_owner_at: new Date().toISOString(),
-    cancellation_reason: params.reason,
+    status: veto.data.status,
+    cancelled_by_owner_at: veto.data.cancelledByOwnerAt,
+    cancellation_reason: veto.data.cancellationReason,
   }))!;
 
   await dispatchNotification({

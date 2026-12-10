@@ -1,4 +1,8 @@
 import crypto from "node:crypto";
+import {
+  evaluateVerificationVote,
+  evaluateWaitingPeriodRelease,
+} from "@/lib/services/access-engine";
 import { getLocalDb, runInTransaction } from "./local-db";
 import {
   mapAccessGrant,
@@ -1037,33 +1041,30 @@ export const localRepo = {
         throw new Error("Access request not found.");
       }
       const req = mapAccessRequest(reqRow);
-      if (
-        ["cancelled", "rejected", "expired", "revoked", "access_granted"].includes(
-          req.status
-        )
-      ) {
-        throw new Error(
-          `Request is already in '${req.status}' state and cannot accept votes.`
-        );
-      }
-      if (req.requester_user_id === input.verifierUserId) {
-        throw new Error("Self-verification by the requesting beneficiary is forbidden.");
-      }
+
       const verifierRow = db
         .prepare(
           "SELECT * FROM trusted_verifiers WHERE estate_id = ? AND user_id = ? AND status = 'accepted'"
         )
         .get(req.estate_id, input.verifierUserId) as Row | undefined;
-      if (!verifierRow) {
-        throw new Error("You are not an accepted trusted verifier for this estate.");
-      }
-      const existingVote = db
-        .prepare(
-          "SELECT id FROM verification_votes WHERE access_request_id = ? AND verifier_id = ?"
-        )
-        .get(input.requestId, String(verifierRow.id));
-      if (existingVote) {
-        throw new Error("Duplicate verification vote rejected.");
+      const verifier = verifierRow ? mapVerifier(verifierRow) : null;
+
+      const existingVotes = (
+        db
+          .prepare("SELECT * FROM verification_votes WHERE access_request_id = ?")
+          .all(input.requestId) as Row[]
+      ).map(mapVerificationVote);
+
+      const evaluation = evaluateVerificationVote({
+        request: req,
+        verifier,
+        verifierUserId: input.verifierUserId,
+        existingVotes,
+        decision: input.decision,
+      });
+
+      if (!evaluation.allowed || !verifier) {
+        throw new Error(evaluation.allowed ? "Verifier not found." : evaluation.reason);
       }
 
       const now = nowIso();
@@ -1075,7 +1076,7 @@ export const localRepo = {
         crypto.randomUUID(),
         input.requestId,
         req.estate_id,
-        String(verifierRow.id),
+        verifier.id,
         input.verifierUserId,
         input.decision,
         input.comment,
@@ -1083,43 +1084,26 @@ export const localRepo = {
         now
       );
 
-      const countsRow = db
-        .prepare(
-          `SELECT
-            SUM(CASE WHEN decision = 'approve' THEN 1 ELSE 0 END) AS approvals,
-            SUM(CASE WHEN decision = 'reject' THEN 1 ELSE 0 END) AS rejections
-           FROM verification_votes WHERE access_request_id = ?`
-        )
-        .get(input.requestId) as Row;
-      const approveCount = Number(countsRow.approvals ?? 0);
-      const rejectCount = Number(countsRow.rejections ?? 0);
-
-      let newStatus: AccessRequest["status"] = "under_review";
-      let approvedAt: string | null = req.approved_at;
-      let waitingEndsAt: string | null = req.waiting_period_ends_at;
-
-      if (input.decision === "reject") {
-        newStatus = "rejected";
-      } else if (input.decision === "request_more_evidence") {
-        newStatus = "additional_evidence_required";
-      } else if (approveCount >= req.required_approvals_snapshot) {
-        newStatus = "approved";
-        approvedAt = now;
-        waitingEndsAt = new Date(
-          Date.now() + req.waiting_period_hours_snapshot * 3600 * 1000
-        ).toISOString();
-      }
-
       db.prepare(
         `UPDATE access_requests SET status = ?, approved_at = ?, waiting_period_ends_at = ?, updated_at = ? WHERE id = ?`
-      ).run(newStatus, approvedAt, waitingEndsAt, now, input.requestId);
+      ).run(
+        evaluation.data.nextStatus,
+        evaluation.data.approvedAt,
+        evaluation.data.waitingPeriodEndsAt,
+        now,
+        input.requestId
+      );
 
       const updated = mapAccessRequest(
         db
           .prepare("SELECT * FROM access_requests WHERE id = ?")
           .get(input.requestId) as Row
       );
-      return { request: updated, approveCount, rejectCount };
+      return {
+        request: updated,
+        approveCount: evaluation.data.approveCount,
+        rejectCount: evaluation.data.rejectCount,
+      };
     });
   },
   async finalizeWaitingPeriodReleaseAtomic(input: {
@@ -1134,47 +1118,39 @@ export const localRepo = {
       if (!reqRow) throw new Error("Access request not found.");
       const req = mapAccessRequest(reqRow);
 
-      if (req.status !== "approved") {
-        throw new Error(`Request must be approved before release (current: ${req.status}).`);
-      }
-      if (req.cancelled_by_owner_at) {
-        throw new Error("Request was cancelled by the estate owner.");
-      }
-      if (
-        req.waiting_period_ends_at &&
-        new Date(req.waiting_period_ends_at).getTime() > Date.now()
-      ) {
-        throw new Error("Waiting period has not expired yet.");
-      }
-
       const benRow = db
-        .prepare("SELECT * FROM beneficiaries WHERE id = ? AND status = 'accepted'")
+        .prepare("SELECT * FROM beneficiaries WHERE id = ?")
         .get(req.beneficiary_id) as Row | undefined;
-      if (!benRow) {
-        throw new Error("Beneficiary is no longer accepted or active.");
+      const beneficiary = benRow ? mapBeneficiary(benRow) : null;
+
+      const requestAssetIds = (
+        db
+          .prepare("SELECT asset_id FROM request_assets WHERE access_request_id = ?")
+          .all(req.id) as Row[]
+      ).map((r) => String(r.asset_id));
+
+      const beneficiaryPermissions = (
+        db
+          .prepare("SELECT * FROM asset_permissions WHERE beneficiary_id = ?")
+          .all(req.beneficiary_id) as Row[]
+      ).map(mapAssetPermission);
+
+      const evaluation = evaluateWaitingPeriodRelease({
+        request: req,
+        beneficiary,
+        requestAssetIds,
+        beneficiaryPermissions,
+        grantDurationDays: durationDays,
+      });
+
+      if (!evaluation.allowed) {
+        throw new Error(evaluation.reason);
       }
 
-      const permRows = db
-        .prepare(
-          `SELECT ra.asset_id, ap.permission_level
-           FROM request_assets ra
-           JOIN asset_permissions ap
-             ON ap.asset_id = ra.asset_id
-            AND ap.beneficiary_id = ?
-            AND ap.revoked_at IS NULL
-           WHERE ra.access_request_id = ?`
-        )
-        .all(req.beneficiary_id, req.id) as Row[];
-
-      if (permRows.length === 0) {
-        throw new Error("No active asset permissions remain for this request.");
-      }
-
-      const now = nowIso();
-      const expiresAt = new Date(Date.now() + durationDays * 86400 * 1000).toISOString();
+      const now = evaluation.data.grantedAt;
       let grantedCount = 0;
 
-      for (const p of permRows) {
+      for (const g of evaluation.data.grantsToIssue) {
         db.prepare(
           `INSERT OR IGNORE INTO access_grants (
             id, access_request_id, estate_id, beneficiary_id, asset_id,
@@ -1185,10 +1161,10 @@ export const localRepo = {
           req.id,
           req.estate_id,
           req.beneficiary_id,
-          String(p.asset_id),
-          String(p.permission_level),
+          g.asset_id,
+          g.permission_level,
           now,
-          expiresAt,
+          evaluation.data.expiresAt,
           now,
           now
         );
