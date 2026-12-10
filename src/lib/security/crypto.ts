@@ -151,7 +151,8 @@ export async function hashPassword(password: string) {
   return { hash: ["scrypt", N, r, p, salt, key.toString("hex")].join("$"), salt };
 }
 
-export async function verifyPassword(password: string, hash: string, salt: string): Promise<boolean> {
+export async function verifyPassword(password: string, hash: unknown, salt: unknown): Promise<boolean> {
+  if (typeof hash !== "string") return false;
   let expected = hash;
   let cost = legacyCost;
   if (hash.startsWith("scrypt$")) {
@@ -161,7 +162,7 @@ export async function verifyPassword(password: string, hash: string, salt: strin
     expected = parts[5];
     cost = currentCost;
   }
-  if (!/^[0-9a-f]{128}$/i.test(expected) || !salt) return false;
+  if (!/^[0-9a-f]{128}$/i.test(expected) || typeof salt !== "string" || !salt) return false;
   const derived = await derivePassword(password, salt, cost);
   return crypto.timingSafeEqual(derived, Buffer.from(expected, "hex"));
 }

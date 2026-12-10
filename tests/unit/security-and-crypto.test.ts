@@ -15,6 +15,20 @@ import { computeTotpCode, generateTotpSecret, verifyTotpStep } from "@/lib/secur
 import { hasDisallowedCredentialWarning } from "@/lib/validation/schemas";
 
 describe("Security & Cryptography Primitives", () => {
+  it("rejects malformed persisted password hashes or salts without throwing", async () => {
+    const cases: Array<[unknown, unknown]> = [
+      [null, "stored-salt"],
+      [false, "stored-salt"],
+      ["ab".repeat(64), 42],
+      ["ab".repeat(64), ""],
+      ["scrypt$65536$8$2$invalid$" + "ab".repeat(64), "ignored"],
+      ["scrypt$999999999$8$2$" + "ab".repeat(16) + "$" + "ab".repeat(64), "ignored"],
+    ];
+    for (const [hash, salt] of cases) {
+      await expect(verifyPassword("passphrase", hash, salt)).resolves.toBe(false);
+    }
+  });
+
   it("encrypts and decrypts buffers with AES-256-GCM and unique IVs", () => {
     const plaintext = Buffer.from("%PDF-1.4\nConfidential Family Policy", "utf8");
     const enc1 = encryptBuffer(plaintext, "vault:est-1:asset-1");
