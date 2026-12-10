@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { jsonOk, parseBodyWithSchema, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
+import { safeRelativePath } from "@/lib/safe-relative-path";
 
 const markReadSchema = z.object({
   notificationId: z.uuid().optional(),
@@ -16,7 +17,7 @@ export async function GET() {
   return jsonOk({
     notifications: notifications.map((item) => ({
       ...item,
-      action_url: item.action_url?.includes("token=") ? null : item.action_url,
+      action_url: item.action_url?.includes("token=") ? null : safeRelativePath(item.action_url),
       email_preview: item.email_preview?.includes("token=") ? null : item.email_preview,
     })),
     unreadCount: notifications.filter((n) => !n.is_read).length,

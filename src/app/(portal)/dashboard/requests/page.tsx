@@ -1,5 +1,7 @@
 "use client";
 
+import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
+
 import React, { useCallback, useEffect, useState } from "react";
 import { ShieldAlert, XCircle, CheckCircle2 } from "lucide-react";
 import {
@@ -23,8 +25,8 @@ interface OwnerRequestItem {
   waiting_period_ends_at: string | null;
   submitted_at: string;
   requestedAssets: Array<{ id: string; name: string }>;
-  votes: Array<{ id: string; decision: string; comment: string; voted_at: string }>;
-  evidence: Array<{ id: string; original_filename: string; document_type: string }>;
+  votes: RequestVoteSummary[];
+  evidence: RequestEvidenceSummary[];
 }
 
 export default function OwnerEmergencyRequestsPage() {

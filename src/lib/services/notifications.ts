@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import { getAppUrl } from "@/lib/config";
 import { isEmailDeliveryConfigured } from "@/lib/email-config";
 import { getDbRepo } from "@/lib/db/repository";
+import { safeRelativePath } from "@/lib/safe-relative-path";
 import type { NotificationItem, NotificationType } from "@/types/database";
 
 type Delivery = { channel: NotificationItem["delivery_channel"]; ok: boolean; error?: string };
@@ -52,8 +53,10 @@ interface NotificationInput {
 }
 
 export async function dispatchNotification(params: NotificationInput): Promise<NotificationItem> {
+  const actionUrl = safeRelativePath(params.actionUrl);
+  if (params.actionUrl != null && !actionUrl) throw new Error("Notification links must be relative paths.");
   const subject = params.emailSubject ?? "[DigitalEstate] " + params.title;
-  const url = params.actionUrl ? new URL(params.actionUrl, getAppUrl()).href : null;
+  const url = actionUrl ? new URL(actionUrl, getAppUrl()).href : null;
   const body = params.emailBody ?? params.message + (url ? "\n\n" + url : "");
   const result: Delivery = params.userEmail
     ? await sendViaConfiguredProvider(params.userEmail, subject, body, params.type)
@@ -61,7 +64,7 @@ export async function dispatchNotification(params: NotificationInput): Promise<N
   const redact = params.sensitive && !(process.env.NODE_ENV === "development" && result.channel === "dev_simulator");
   return getDbRepo().createNotification({
     user_id: params.userId, estate_id: params.estateId ?? null, type: params.type,
-    title: params.title, message: params.message, action_url: redact ? null : params.actionUrl ?? null,
+    title: params.title, message: params.message, action_url: redact ? null : actionUrl,
     delivery_channel: result.channel, delivery_error: result.error ?? null,
     email_subject: params.userEmail ? subject : null,
     email_preview: redact ? "[link redacted]" : params.userEmail ? body : null,
@@ -78,8 +81,10 @@ export async function safeDispatch(params: NotificationInput) {
 }
 
 export async function sendInvitationEmail(email: string, name: string, role: "beneficiary" | "verifier", url: string) {
+  const relativeUrl = safeRelativePath(url);
+  if (!relativeUrl) throw new Error("Notification links must be relative paths.");
   return sendViaConfiguredProvider(email, "DigitalEstate invitation",
-    "Hello " + name + ", you have been invited as a " + role + ". " + new URL(url, getAppUrl()).href,
+    "Hello " + name + ", you have been invited as a " + role + ". " + new URL(relativeUrl, getAppUrl()).href,
     role === "beneficiary" ? "beneficiary_invitation" : "verifier_invitation");
 }
 
@@ -89,6 +94,7 @@ export async function retryCriticalNotifications(now = new Date()) {
   const batch = await repo.claimFailedNotifications(new Date(now.getTime() - 1800000).toISOString(), now.toISOString());
   for (const item of batch) {
     try {
+      if (item.action_url !== null && !safeRelativePath(item.action_url)) continue;
       const recipient = await repo.getProfileById(item.user_id);
       if (!recipient || recipient.account_status !== "active") continue;
       const result = await sendViaConfiguredProvider(recipient.email, item.email_subject ?? item.title,

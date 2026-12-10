@@ -1,4 +1,5 @@
 import { enforceIdentityLimit } from "@/lib/api/http";
+import { summarizeEvidence } from "@/lib/api/request-summary";
 import { NextRequest } from "next/server";
 import {
   jsonOk,
@@ -85,8 +86,9 @@ export async function GET(req: NextRequest) {
           name: a!.name,
           category: a!.category,
         })),
-        votes,
-        evidence,
+        viewerHasVoted: votes.some(vote => vote.verifier_user_id === auth.user.id),
+        votes: votes.map(({ id, decision }) => ({ id, decision })),
+        evidence: evidence.map(summarizeEvidence),
       };
     })
   );

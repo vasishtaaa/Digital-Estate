@@ -142,6 +142,7 @@ npm run typecheck    # Run TypeScript compiler checks (tsc --noEmit)
 npm run lint         # Run ESLint across the repository
 npm test             # Run Vitest unit & integration test suite
 npm run test:e2e     # Run Playwright end-to-end browser suite
+bash verify-fixes.sh # Check remediation markers and run focused regression tests
 npm run db:seed-demo # Seed local evaluation demonstration dataset
 ```
 

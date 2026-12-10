@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { encryptBuffer } from "@/lib/security/crypto";
+import { encryptBuffer, signSessionCookie } from "@/lib/security/crypto";
 import { getAppUrl } from "@/lib/config";
 import { assertSecurityConfig } from "@/lib/security/env-validation";
 
@@ -12,10 +12,22 @@ beforeEach(() => {
   vi.stubEnv("CRON_SECRET", "acbd9876543210ef".repeat(4));
   vi.stubEnv("AUTH_SESSION_SECRET", "0123456789abcdef".repeat(4));
   vi.stubEnv("VAULT_ENCRYPTION_KEY", "fedcba9876543210".repeat(4));
+  vi.stubEnv("VAULT_ENCRYPTION_KEYS", undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
 
 it("allows configured production", () => expect(assertSecurityConfig).not.toThrow());
+
+it("rejects production placeholders in the actual encryption and signing operations", () => {
+  const encrypt = () => encryptBuffer(Buffer.from("fixture"), "verifier-test");
+  const sign = () => signSessionCookie({ sid: "session", uid: "user", exp: Date.now() + 60000 });
+  expect(encrypt().ciphertext.length).toBeGreaterThan(0);
+  expect(sign()).toContain(".");
+  vi.stubEnv("VAULT_ENCRYPTION_KEY", "replace-with-64-hex-characters-generated-via-crypto-randomBytes-32");
+  vi.stubEnv("AUTH_SESSION_SECRET", "replace-with-random-64-hex-characters-for-hmac-signing");
+  expect(encrypt).toThrow(/VAULT_ENCRYPTION_KEY/);
+  expect(sign).toThrow(/AUTH_SESSION_SECRET/);
+});
 it.each([
   ["VAULT_ENCRYPTION_KEY", "replace-with-64-hex-characters-generated-via-crypto-randomBytes-32"],
   ["VAULT_ENCRYPTION_KEY", "a".repeat(64)],

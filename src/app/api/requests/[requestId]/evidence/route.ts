@@ -1,4 +1,5 @@
 import { parseUuidParam } from "@/lib/api/http";
+import { summarizeEvidence } from "@/lib/api/request-summary";
 import { readUploadForm } from "@/lib/api/upload";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
@@ -62,7 +63,7 @@ export async function POST(
       mimeType: file.type,
       plaintextBuffer: buffer,
     });
-    return jsonOk({ evidence }, 201);
+    return jsonOk({ evidence: summarizeEvidence(evidence) }, 201);
   } catch (err) {
     return toErrorResponse(err);
   }

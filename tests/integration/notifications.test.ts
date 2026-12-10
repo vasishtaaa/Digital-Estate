@@ -19,12 +19,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 const account = { email: "mail@test.local", fullName: "Email Test", password: "Password1234" };
+it("rejects unsafe notification destinations before delivery or persistence", async () => {
+  const send = vi.fn().mockResolvedValue({ ok: true });
+  vi.stubGlobal("fetch", send);
+  const persist = vi.spyOn(localRepo, "createNotification");
+  const base = { userId: "user", userEmail: account.email, type: "missed_checkin" as const,
+    title: "Check in", message: "Check in" };
+  for (const actionUrl of ["https://outside.example", "//outside.example", "/\\outside.example", "/..//outside.example", "/%2foutside.example"]) {
+    await expect(dispatchNotification({ ...base, actionUrl })).rejects.toThrow(/relative/i);
+  }
+  expect(send).not.toHaveBeenCalled();
+  expect(persist).not.toHaveBeenCalled();
+  persist.mockResolvedValue({} as Awaited<ReturnType<typeof localRepo.createNotification>>);
+  await dispatchNotification({ ...base, actionUrl: "/dashboard/checkins?view=upcoming" });
+  expect(send.mock.calls[0][1].body).toContain("https://estate.test/dashboard/checkins?view=upcoming");
+  expect(persist).toHaveBeenCalledWith(expect.objectContaining({ action_url: "/dashboard/checkins?view=upcoming" }));
+});
 it("delivers absolute links without storing secrets", async () => {
   const send = vi.fn().mockResolvedValue({ ok: true });
   vi.stubGlobal("fetch", send);
   const { profile } = await registerUser(account);
   await requestPasswordReset(account.email);
   const rows = await localRepo.listNotificationsByUser(profile.id);
+  expect(rows.map(row => row.type).sort()).toEqual(["email_verification", "password_reset"]);
   expect(JSON.stringify(rows)).not.toContain("token=");
   expect(rows.every((r) => r.email_preview === "[link redacted]" && !r.action_url)).toBe(true);
   expect(send.mock.calls[0][1].body).toContain("https://estate.test/api/auth/verify-email?token=");

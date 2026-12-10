@@ -12,6 +12,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
 import { formatDateTime } from "@/lib/utils";
 import type { VerificationDecision } from "@/types/database";
 
@@ -26,25 +27,14 @@ interface VerifierRequestItem {
   required_approvals_snapshot: number;
   requestedAssetCount: number;
   submitted_at: string;
-  votes: Array<{
-    id: string;
-    verifier_user_id: string;
-    decision: string;
-    comment: string;
-    voted_at: string;
-  }>;
-  evidence: Array<{
-    id: string;
-    original_filename: string;
-    document_type: string;
-    description: string;
-  }>;
+  viewerHasVoted: boolean;
+  votes: RequestVoteSummary[];
+  evidence: RequestEvidenceSummary[];
 }
 
 export default function VerifierConsolePage() {
   const { toast } = useToast();
   const [requests, setRequests] = useState<VerifierRequestItem[]>([]);
-  const [currentUserId, setCurrentUserId] = useState("");
   const [comments, setComments] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
@@ -53,16 +43,12 @@ export default function VerifierConsolePage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetch("/api/requests?scope=verifier"), fetch("/api/auth/me")])
-      .then(async ([rRes, meRes]) => {
+    fetch("/api/requests?scope=verifier")
+      .then(async (rRes) => {
         if (cancelled) return;
         if (rRes.ok) {
           const data = await rRes.json();
           setRequests(data.requests || []);
-        }
-        if (meRes.ok) {
-          const me = await meRes.json();
-          setCurrentUserId(me.user?.id || "");
         }
         setLoading(false);
       })
@@ -138,9 +124,7 @@ export default function VerifierConsolePage() {
               </Card>
             ) : (
               pending.map((r) => {
-                const alreadyVoted = r.votes.some(
-                  (v) => v.verifier_user_id === currentUserId
-                );
+                const alreadyVoted = r.viewerHasVoted;
                 const approvals = r.votes.filter((v) => v.decision === "approve").length;
                 return (
                   <Card key={r.id} className="space-y-4">

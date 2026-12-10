@@ -1,5 +1,7 @@
 "use client";
 
+import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
+
 import React, { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -74,8 +76,8 @@ interface BeneficiaryRequestView {
   waiting_period_ends_at: string | null;
   submitted_at: string;
   requestedAssets: Array<{ id: string; name: string }>;
-  votes: Array<{ id: string; decision: string; comment: string }>;
-  evidence: Array<{ id: string; original_filename: string; document_type: string }>;
+  votes: RequestVoteSummary[];
+  evidence: RequestEvidenceSummary[];
 }
 
 function ReleasedLetter({ id }: { id: string }) {
