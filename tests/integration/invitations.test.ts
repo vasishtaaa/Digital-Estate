@@ -22,7 +22,7 @@ it.each(["beneficiary", "verifier"])("prevents stale and concurrent %s acceptanc
   })).profile;
   const owner = await create("owner@test.local");
   const user = await create("member@test.local");
-  const estate = await getPrimaryEstateForOwner(owner.id);
+  const estate = (await getPrimaryEstateForOwner(owner.id))!;
   const input = { estateId: estate.id, fullName: user.full_name, email: user.email, relationship: "Friend" };
   const invite = async () => {
     const result = role === "beneficiary" ? await inviteBeneficiary(owner, input) : await inviteTrustedVerifier(owner, input);

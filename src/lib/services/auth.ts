@@ -227,6 +227,7 @@ export async function registerUser(input: {
   }
 
   const estate = await repo.createEstate({
+    is_primary: true,
     owner_id: userId,
     name: input.estateName || `${input.fullName.split(" ")[0]}'s Digital Estate`,
     description: "Primary personal and family legacy vault.",

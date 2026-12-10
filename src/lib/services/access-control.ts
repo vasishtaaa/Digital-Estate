@@ -10,15 +10,8 @@ import type {
   TrustedVerifier,
 } from "@/types/database";
 
-export async function getPrimaryEstateForOwner(ownerId: string): Promise<Estate> {
-  const repo = getDbRepo();
-  const estates = await repo.listEstatesByOwner(ownerId);
-  if (estates.length > 0) return estates[0];
-  return repo.createEstate({
-    owner_id: ownerId,
-    name: "Primary Digital Estate",
-    description: "Encrypted family legacy and emergency access vault.",
-  });
+export async function getPrimaryEstateForOwner(ownerId: string): Promise<Estate | null> {
+  return getDbRepo().getPrimaryEstateByOwner(ownerId);
 }
 
 export async function requireEstateOwner(

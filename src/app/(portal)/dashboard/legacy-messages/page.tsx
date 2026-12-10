@@ -52,7 +52,7 @@ export default function LegacyMessagesPage() {
         if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
-          setEstateId(data.estate.id);
+          setEstateId(data.estate?.id ?? "");
           setMessages(data.messages || []);
           setBeneficiaries(data.beneficiaries || []);
           const firstActive = (data.beneficiaries || []).find(

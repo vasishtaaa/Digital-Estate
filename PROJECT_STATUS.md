@@ -61,3 +61,5 @@ Public API error handling distinguishes access denials, missing records, validat
 Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
 
 Editing the check-in schedule preserves the current deadline, reminders and grace period. Confirming a check-in starts the next interval.
+
+Registration creates the primary estate. Dashboard reads leave accounts without one empty. Migration 006 designates the earliest existing estate per owner as primary, using the estate ID to break timestamp ties. All other estates are preserved.

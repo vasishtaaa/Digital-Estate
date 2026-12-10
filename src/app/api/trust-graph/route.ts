@@ -13,7 +13,8 @@ export async function GET(req: NextRequest) {
 
   const estateId =
     req.nextUrl.searchParams.get("estateId") ||
-    (await getPrimaryEstateForOwner(auth.user.id)).id;
+    (await getPrimaryEstateForOwner(auth.user.id))?.id;
+  if (!estateId) return jsonOk({ estate: null, nodes: [], edges: [] });
 
   try {
     const graph = await buildScopedTrustGraph(estateId, auth.user);

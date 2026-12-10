@@ -43,7 +43,7 @@ export default function BeneficiariesPage() {
         if (bRes.ok && aRes.ok) {
           const bData = await bRes.json();
           const aData = await aRes.json();
-          setEstateId(bData.estate.id);
+          setEstateId(bData.estate?.id ?? "");
           setBeneficiaries(bData.beneficiaries);
           setPermissions(bData.permissions);
           setAssets(aData.assets);

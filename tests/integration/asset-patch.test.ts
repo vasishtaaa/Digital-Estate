@@ -27,7 +27,7 @@ it("persists only the renamed field and modification timestamp", async () => {
   vi.stubEnv("EMAIL_PROVIDER", "");
   const { profile } = await registerUser({ fullName: "Test Owner", email: "patch@test.local", password: "Password1234" });
   vi.spyOn(http, "requireApiAuth").mockResolvedValue({ user: profile, sessionId: "test" });
-  const estate = await getPrimaryEstateForOwner(profile.id);
+  const estate = (await getPrimaryEstateForOwner(profile.id))!;
   const before = await createVaultAsset(profile, {
     estateId: estate.id, name: "Original", category: "insurance_policy",
     description: "Keep me", institutionName: "Provider", maskedReference: "****123",
@@ -56,10 +56,22 @@ it("allows only one competing reservation when both would exceed quota", async (
   vi.stubEnv("DIGITALESTATE_DB_PATH", ":memory:");
   vi.stubEnv("EMAIL_PROVIDER", "");
   const { profile } = await registerUser({ fullName: "Quota Owner", email: "quota@test.local", password: "Password1234" });
-  const estate = await getPrimaryEstateForOwner(profile.id);
+  const estate = (await getPrimaryEstateForOwner(profile.id))!;
   const bytes = Math.floor(estate.storage_quota_bytes * 0.6);
   const results = await Promise.all([localRepo.reserveStorage(estate.id, bytes), localRepo.reserveStorage(estate.id, bytes)]);
   expect(results.sort()).toEqual([false, true]);
   await localRepo.releaseStorage(estate.id, bytes);
   expect((await localRepo.getEstateById(estate.id))?.storage_used_bytes).toBe(0);
+});
+
+it("reads missing primary estates without provisioning one and enforces uniqueness", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+  vi.stubEnv("DIGITALESTATE_DB_PATH", ":memory:");
+  const profile = await localRepo.createProfile({ id: crypto.randomUUID(), email: "empty@test.local", full_name: "Empty" });
+  expect(await getPrimaryEstateForOwner(profile.id)).toBeNull();
+  expect(await localRepo.listEstatesByOwner(profile.id)).toEqual([]);
+  const input = { owner_id: profile.id, name: "Primary", is_primary: true };
+  const first = await localRepo.createEstate(input);
+  await expect(localRepo.createEstate(input)).rejects.toThrow();
+  expect((await getPrimaryEstateForOwner(profile.id))?.id).toBe(first.id);
 });

@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS local_sessions (
 CREATE INDEX IF NOT EXISTS idx_local_sessions_user_id ON local_sessions(user_id);
 
 CREATE TABLE IF NOT EXISTS estates (
+  is_primary INTEGER NOT NULL DEFAULT 0 CHECK(is_primary IN (0,1)),
   id TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   name TEXT NOT NULL,

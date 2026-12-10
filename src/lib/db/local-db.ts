@@ -59,6 +59,18 @@ export function getLocalDb(): DatabaseSync {
     try { db.exec(STORAGE_ACCOUNTING_DDL); db.exec("COMMIT"); }
     catch (error) { db.exec("ROLLBACK"); throw error; }
   }
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='estates_one_primary'").get()) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (!db.prepare("PRAGMA table_info(estates)").all().some(c => c.name === "is_primary")) {
+        db.exec("ALTER TABLE estates ADD COLUMN is_primary INTEGER NOT NULL DEFAULT 0 CHECK(is_primary IN (0,1))");
+      }
+      db.exec(`UPDATE estates SET is_primary=1 WHERE id IN
+        (SELECT id FROM (SELECT id,row_number() OVER(PARTITION BY owner_id ORDER BY created_at,id) AS pos FROM estates) WHERE pos=1);
+        CREATE UNIQUE INDEX IF NOT EXISTS estates_one_primary ON estates(owner_id) WHERE is_primary=1;
+        COMMIT;`);
+    } catch (error) { db.exec("ROLLBACK"); throw error; }
+  }
   const columns = db.prepare("PRAGMA table_info(profiles)").all();
   if (!columns.some((c) => c.name === "mfa_pending_secret_encrypted")) {
     db.exec("ALTER TABLE profiles ADD COLUMN mfa_pending_secret_encrypted TEXT");

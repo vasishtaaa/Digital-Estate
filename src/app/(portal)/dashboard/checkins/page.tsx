@@ -38,7 +38,7 @@ export default function CheckinsPage() {
         if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
-          setEstateId(data.estate.id);
+          setEstateId(data.estate?.id ?? "");
           setSettings(data.settings);
           setHistory(data.history || []);
           if (data.settings) {

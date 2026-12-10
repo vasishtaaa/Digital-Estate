@@ -59,6 +59,7 @@ interface OverviewData {
 export default function OwnerDashboardPage() {
   const { toast } = useToast();
   const [data, setData] = useState<OverviewData | null>(null);
+  const [missingEstate, setMissingEstate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [checkingIn, setCheckingIn] = useState(false);
 
@@ -70,7 +71,12 @@ export default function OwnerDashboardPage() {
     fetch("/api/dashboard/overview")
       .then(async (res) => {
         if (cancelled) return;
-        if (res.ok) setData(await res.json());
+        if (res.ok) {
+          const overview = await res.json();
+          if (cancelled) return;
+          setMissingEstate(overview.estate === null);
+          setData(overview.estate ? overview : null);
+        }
         setLoading(false);
       })
       .catch(() => {
@@ -103,6 +109,8 @@ export default function OwnerDashboardPage() {
   };
 
   if (loading) return <WorkspaceLoader label="Loading your estate" />;
+
+  if (missingEstate) return <Card>No primary estate is linked to this account.</Card>;
 
   if (!data) {
     return (

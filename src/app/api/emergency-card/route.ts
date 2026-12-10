@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
     : await getPrimaryEstateForOwner(auth.user.id);
 
+  if (!estate && !estateId) return jsonOk({ estate: null, card: null, qrDataUrl: null, publicUrl: null });
   if (!estate) return jsonError("Forbidden.", 403);
 
   const card = await getDbRepo().getEmergencyCardByEstate(estate.id);

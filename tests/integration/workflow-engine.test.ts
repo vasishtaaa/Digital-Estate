@@ -113,7 +113,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     });
     expect(loginAttempt.status).toBe("authenticated");
 
-    const estate = await getPrimaryEstateForOwner(owner.id);
+    const estate = (await getPrimaryEstateForOwner(owner.id))!;
 
     // 2. Create two distinct assets & upload encrypted PDF
     const insuranceAsset = await createVaultAsset(owner, {

@@ -50,7 +50,7 @@ export default function EmergencyCardPage() {
           const data = await res.json();
           if (cancelled) return;
           setSavedActive(data.card ? Boolean(data.card.is_active && !data.card.revoked_at) : null);
-          setEstateId(data.estate.id);
+          setEstateId(data.estate?.id ?? "");
           setQrDataUrl(data.qrDataUrl);
           setPublicUrl(data.publicUrl);
           if (data.card) {

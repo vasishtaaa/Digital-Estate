@@ -35,7 +35,7 @@ export default function TrustedVerifiersPage() {
         if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
-          setEstateId(data.estate.id);
+          setEstateId(data.estate?.id ?? "");
           setVerifiers(data.verifiers);
           setRequiredApprovals(data.requiredApprovals);
         }

@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
     ? await requireEstateOwner(requestedEstateId, auth.user).catch(() => null)
     : await getPrimaryEstateForOwner(auth.user.id);
 
+  if (!estate && !requestedEstateId) return jsonOk({ estate: null, assets: [] });
   if (!estate) {
     return jsonError("Forbidden: Estate access denied.", 403);
   }

@@ -166,6 +166,7 @@ export async function resetAndSeedDemoEnvironment(): Promise<{
 
   const owner = accountMap.owner;
   const estate = await repo.createEstate({
+    is_primary: true,
     owner_id: owner.id,
     name: "Vance Family Legacy Vault [DEMO]",
     description:

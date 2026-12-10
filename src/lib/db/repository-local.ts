@@ -353,6 +353,10 @@ export const localRepo = {
   },
 
   // ---- Estates ----
+  async getPrimaryEstateByOwner(ownerId: string): Promise<Estate | null> {
+    const row = queryOne("SELECT * FROM estates WHERE owner_id=? AND is_primary=1", [ownerId]);
+    return row ? mapEstate(row) : null;
+  },
   async listEstatesByOwner(ownerId: string): Promise<Estate[]> {
     return queryAll("SELECT * FROM estates WHERE owner_id = ? ORDER BY created_at ASC", [
       ownerId,
@@ -370,6 +374,7 @@ export const localRepo = {
     owner_id: string;
     name: string;
     description?: string;
+    is_primary?: boolean;
     is_demo?: boolean;
   }): Promise<Estate> {
     const id = input.id ?? crypto.randomUUID();
@@ -377,14 +382,15 @@ export const localRepo = {
     getLocalDb()
       .prepare(
         `INSERT INTO estates (
-          id, owner_id, name, description, status, storage_quota_bytes, storage_used_bytes, is_demo, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, 'active', 104857600, 0, ?, ?, ?)`
+          id, owner_id, name, description, status, storage_quota_bytes, storage_used_bytes, is_primary, is_demo, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 'active', 104857600, 0, ?, ?, ?, ?)`
       )
       .run(
         id,
         input.owner_id,
         input.name,
         input.description ?? "",
+        input.is_primary ? 1 : 0,
         input.is_demo ? 1 : 0,
         now,
         now

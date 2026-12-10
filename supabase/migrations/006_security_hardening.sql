@@ -476,3 +476,8 @@ LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION public.save_checkin_configuration(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.save_checkin_configuration(jsonb) TO service_role;
+
+ALTER TABLE public.estates ADD COLUMN is_primary boolean NOT NULL DEFAULT false;
+UPDATE public.estates SET is_primary=true WHERE id IN
+  (SELECT DISTINCT ON (owner_id) id FROM public.estates ORDER BY owner_id,created_at,id);
+CREATE UNIQUE INDEX estates_one_primary ON public.estates(owner_id) WHERE is_primary;

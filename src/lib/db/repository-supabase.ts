@@ -153,6 +153,12 @@ export const supabaseRepo = {
     return data ? mapProfile(data) : null;
   },
 
+  async getPrimaryEstateByOwner(ownerId: string): Promise<Estate | null> {
+    const { data, error } = await admin().from("estates").select("*")
+      .eq("owner_id", ownerId).eq("is_primary", true).maybeSingle();
+    if (error) throw error;
+    return data ? mapEstate(data) : null;
+  },
   async listEstatesByOwner(ownerId: string): Promise<Estate[]> {
     const { data } = await admin()
       .from("estates")
@@ -177,6 +183,7 @@ export const supabaseRepo = {
     owner_id: string;
     name: string;
     description?: string;
+    is_primary?: boolean;
     is_demo?: boolean;
   }): Promise<Estate> {
     const { data, error } = await admin()
@@ -186,6 +193,7 @@ export const supabaseRepo = {
         owner_id: input.owner_id,
         name: input.name,
         description: input.description ?? "",
+        is_primary: input.is_primary ?? false,
         is_demo: input.is_demo ?? false,
       })
       .select("*")

@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
     : await getPrimaryEstateForOwner(auth.user.id);
 
+  if (!estate && !estateId) return jsonOk({ estate: null, settings: null, history: [] });
   if (!estate) return jsonError("Forbidden.", 403);
 
   const repo = getDbRepo();
