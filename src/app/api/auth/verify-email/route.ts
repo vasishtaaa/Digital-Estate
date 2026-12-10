@@ -1,23 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api/http";
+import { getAppUrl } from "@/lib/config";
 import { verifyEmailToken } from "@/lib/services/auth";
 
-export async function GET(req: NextRequest) {
+const validToken = (token: unknown): token is string => typeof token === "string" && /^[A-Za-z0-9_-]{32}$/.test(token);
+
+export function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token");
-  if (!token) {
-    return jsonError("Verification token is missing.", 400);
-  }
-  const ok = await verifyEmailToken(token);
-  if (!ok) {
-    return NextResponse.redirect(new URL("/login?verified=invalid", req.url));
-  }
-  return NextResponse.redirect(new URL("/dashboard/settings?verified=1", req.url));
+  if (!validToken(token)) return jsonError("Invalid verification link.", 400);
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm your email | Digital Estate</title></head>
+    <body><main><h1>Confirm your Digital Estate email</h1>
+    <form method="post" action="/api/auth/verify-email"><input type="hidden" name="token" value="${token}">
+    <button type="submit">Confirm email address</button></form></main></body></html>`, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" },
+  });
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as { token?: string } | null;
-  if (!body?.token) return jsonError("Token is required.", 400);
-  const ok = await verifyEmailToken(body.token);
-  if (!ok) return jsonError("Invalid or expired verification token.", 400);
-  return jsonOk({ verified: true });
+  const form = req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded");
+  const token = form ? (await req.formData().catch(() => null))?.get("token") : (await req.json().catch(() => null))?.token;
+  const verified = validToken(token) && await verifyEmailToken(token);
+  if (form) {
+    const path = verified ? "/dashboard/settings?verified=1" : "/login?verified=invalid";
+    return NextResponse.redirect(new URL(path, getAppUrl()), 303);
+  }
+  return verified ? jsonOk({ verified: true }) : jsonError("Invalid or expired verification token.", 400);
 }

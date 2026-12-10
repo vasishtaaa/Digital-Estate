@@ -450,14 +450,7 @@ export async function createDirectSessionForUser(user: Profile): Promise<string>
 }
 
 export async function verifyEmailToken(rawToken: string): Promise<boolean> {
-  const hashed = hashToken(rawToken);
-  const creds = await localRepo.findCredentialsByVerifyTokenHash(hashed);
-  if (!creds) return false;
-  await localRepo.updateProfile(creds.user_id, { email_verified: true });
-  await localRepo.updateLocalCredentials(creds.user_id, {
-    email_verification_token_hash: null,
-  });
-  return true;
+  return !isSupabaseConfigured() && localRepo.consumeVerificationToken(hashToken(rawToken));
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {

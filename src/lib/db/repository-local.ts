@@ -191,14 +191,15 @@ export const localRepo = {
     getLocalDb()
       .prepare(
         `INSERT INTO local_auth_credentials (
-          user_id, password_hash, password_salt, email_verification_token_hash, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?)`
+          user_id, password_hash, password_salt, email_verification_token_hash, email_verification_expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         input.userId,
         input.passwordHash,
         input.passwordSalt,
         input.emailVerificationTokenHash,
+        input.emailVerificationTokenHash ? new Date(Date.now() + 86400000).toISOString() : null,
         now,
         now
       );
@@ -219,13 +220,16 @@ export const localRepo = {
         r.reset_token_expires_at == null ? null : String(r.reset_token_expires_at),
     };
   },
-  async findCredentialsByVerifyTokenHash(hash: string): Promise<LocalAuthCredentials | null> {
-    const r = queryOne(
-      "SELECT * FROM local_auth_credentials WHERE email_verification_token_hash = ?",
-      [hash]
-    );
-    if (!r) return null;
-    return this.getLocalCredentials(String(r.user_id));
+  consumeVerificationToken(hash: string): boolean {
+    return runInTransaction(db => {
+      const now = nowIso();
+      const row = db.prepare(`UPDATE local_auth_credentials SET email_verification_token_hash=NULL,
+        email_verification_expires_at=NULL, updated_at=? WHERE email_verification_token_hash=?
+        AND email_verification_expires_at>? RETURNING user_id`).get(now, hash, now);
+      if (!row) return false;
+      db.prepare("UPDATE profiles SET email_verified=1,updated_at=? WHERE id=?").run(now, row.user_id);
+      return true;
+    });
   },
   async findCredentialsByResetTokenHash(hash: string): Promise<LocalAuthCredentials | null> {
     const r = queryOne("SELECT * FROM local_auth_credentials WHERE reset_token_hash = ?", [
@@ -243,35 +247,18 @@ export const localRepo = {
     patch: Partial<{
       password_hash: string;
       password_salt: string;
-      email_verification_token_hash: string | null;
       reset_token_hash: string | null;
       reset_token_expires_at: string | null;
     }>
   ): Promise<void> {
-    const existing = await this.getLocalCredentials(userId);
-    if (!existing) return;
-    getLocalDb()
-      .prepare(
-        `UPDATE local_auth_credentials SET
-          password_hash = ?, password_salt = ?, email_verification_token_hash = ?,
-          reset_token_hash = ?, reset_token_expires_at = ?, updated_at = ?
-        WHERE user_id = ?`
-      )
-      .run(
-        patch.password_hash ?? existing.password_hash,
-        patch.password_salt ?? existing.password_salt,
-        patch.email_verification_token_hash !== undefined
-          ? patch.email_verification_token_hash
-          : existing.email_verification_token_hash,
-        patch.reset_token_hash !== undefined
-          ? patch.reset_token_hash
-          : existing.reset_token_hash,
-        patch.reset_token_expires_at !== undefined
-          ? patch.reset_token_expires_at
-          : existing.reset_token_expires_at,
-        nowIso(),
-        userId
-      );
+    const assignments = ["updated_at=?"];
+    const values: SqlParam[] = [nowIso()];
+    for (const key of ["password_hash", "password_salt", "reset_token_hash", "reset_token_expires_at"] as const) {
+      if (patch[key] === undefined) continue;
+      assignments.push(key + "=?");
+      values.push(patch[key]);
+    }
+    getLocalDb().prepare("UPDATE local_auth_credentials SET " + assignments.join(",") + " WHERE user_id=?").run(...values,userId);
   },
 
   async createLocalSession(input: {

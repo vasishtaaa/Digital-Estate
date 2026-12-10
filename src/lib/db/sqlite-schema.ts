@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS local_auth_credentials (
   password_hash TEXT NOT NULL,
   password_salt TEXT NOT NULL,
   email_verification_token_hash TEXT,
+  email_verification_expires_at TEXT,
   reset_token_hash TEXT,
   reset_token_expires_at TEXT,
   created_at TEXT NOT NULL,

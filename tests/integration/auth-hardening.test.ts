@@ -136,3 +136,24 @@ it("removes only the new hosted identity when database registration conflicts", 
   await expect(auth.registerUser(account)).rejects.toMatchObject({ status: 409 });
   expect(deleteUser).toHaveBeenCalledExactlyOnceWith(id);
 });
+
+it("opens the email confirmation page without consuming the token and permits one POST", async () => {
+  const { profile, verificationUrlPreview } = await auth.registerUser(account);
+  const url = new URL(verificationUrlPreview!, "https://estate.test");
+  const { GET, POST } = await import("@/app/api/auth/verify-email/route");
+  const res = await GET(new NextRequest(url));
+  expect(res.status).toBe(200);
+  expect(await res.text()).toContain('method="post"');
+  expect((await localRepo.getProfileById(profile.id))?.email_verified).toBe(false);
+  const token = url.searchParams.get("token")!;
+  const confirm = () => POST(new NextRequest(url, { method: "POST", body: JSON.stringify({ token }),
+    headers: { "content-type": "application/json" } }));
+  expect((await Promise.all([confirm(), confirm()])).map(r => r.status).sort()).toEqual([200, 400]);
+});
+
+it("expires local email confirmation after 24 hours", async () => {
+  const { verificationUrlPreview } = await auth.registerUser(account);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.now() + 86400001);
+  expect(await auth.verifyEmailToken(new URL(verificationUrlPreview!, "https://estate.test").searchParams.get("token")!)).toBe(false);
+});

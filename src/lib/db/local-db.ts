@@ -71,6 +71,13 @@ export function getLocalDb(): DatabaseSync {
         COMMIT;`);
     } catch (error) { db.exec("ROLLBACK"); throw error; }
   }
+  if (!db.prepare("PRAGMA table_info(local_auth_credentials)").all().some(c => c.name === "email_verification_expires_at")) {
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE local_auth_credentials ADD COLUMN email_verification_expires_at TEXT;
+      UPDATE local_auth_credentials SET email_verification_expires_at=strftime('%Y-%m-%dT%H:%M:%fZ',created_at,'+1 day')
+        WHERE email_verification_token_hash IS NOT NULL;
+      COMMIT;`);
+  }
   const columns = db.prepare("PRAGMA table_info(profiles)").all();
   if (!columns.some((c) => c.name === "mfa_pending_secret_encrypted")) {
     db.exec("ALTER TABLE profiles ADD COLUMN mfa_pending_secret_encrypted TEXT");

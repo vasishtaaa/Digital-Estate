@@ -199,3 +199,5 @@ Editing the check-in schedule preserves the current deadline, reminders and grac
 Registration creates the primary estate. Dashboard reads leave accounts without one empty. Migration 006 designates the earliest existing estate per owner as primary, using the estate ID to break timestamp ties. All other estates are preserved.
 
 The beneficiary overview lists released letter titles. Opening a letter checks access again and decrypts its body on demand.
+
+Local email verification links expire 24 hours after issue. Opening the link shows a confirmation button. Submitting it verifies the email address once.
