@@ -3,7 +3,7 @@ import "./globals.css";
 import { PageMotion } from "@/components/layout/page-motion";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { ToastProvider } from "@/components/providers/toast-provider";
-import { Analytics } from "@vercel/analytics/next";
+import { PublicAnalytics } from "@/components/providers/public-analytics";
 
 export const metadata: Metadata = {
   title: {
@@ -28,7 +28,7 @@ export default function RootLayout({
             <div id="estate-content">{children}</div>
           </ToastProvider>
         </ThemeProvider>
-        <Analytics />
+        <PublicAnalytics />
       </body>
     </html>
   );
