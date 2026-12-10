@@ -1,3 +1,4 @@
+import type { AuditPosition } from "../api/audit-page";
 import { summaryOrder, type SummaryRows, type SummaryRow } from "./beneficiary-summary";
 import { Conflict, Forbidden, NotFound, Validation } from "@/lib/errors";
 import { encryptMetadata } from "../security/asset-metadata";
@@ -904,15 +905,21 @@ export const supabaseRepo = {
     estateId?: string;
     actorId?: string;
     limit?: number;
+    cursor?: AuditPosition;
   }): Promise<AuditLogEntry[]> {
     let q = admin()
       .from("audit_logs")
       .select("*")
-      .order("created_at", { ascending: false })
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
       .limit(Math.min(200, filter.limit ?? 100));
     if (filter.estateId) q = q.eq("estate_id", filter.estateId);
     if (filter.actorId) q = q.eq("actor_id", filter.actorId);
-    const { data } = await q;
+    if (filter.cursor) {
+      const { created_at, id } = filter.cursor;
+      q = q.or(`created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`);
+    }
+    const { data, error } = await q;
+    if (error) throw error;
     return (data ?? []).map(mapAuditLog);
   },
   async appendAuditLog(

@@ -1,3 +1,4 @@
+import { phoneSchema } from "@/lib/validation/schemas";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import {
@@ -14,7 +15,7 @@ import { recordAuditEvent } from "@/lib/services/audit";
 const updateProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(100).optional(),
   preferredName: z.string().trim().max(80).nullable().optional(),
-  phone: z.string().trim().max(30).nullable().optional(),
+  phone: phoneSchema.nullable().optional(),
 });
 
 export async function GET() {

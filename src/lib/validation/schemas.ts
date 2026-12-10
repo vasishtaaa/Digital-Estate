@@ -149,11 +149,13 @@ export const createLegacyMessageSchema = z.object({
   status: z.enum(["draft", "sealed"]).default("sealed"),
 });
 
+export const phoneSchema = z.string().trim().regex(/^[+\d][\d ()-]{5,29}$/, "Enter a valid phone number.");
+
 export const updateEmergencyCardSchema = z.object({
   estateId: z.uuid(),
   preferredName: z.string().trim().min(2).max(100),
   emergencyContactName: z.string().trim().min(2).max(100),
-  emergencyContactPhone: z.string().trim().min(6).max(30),
+  emergencyContactPhone: phoneSchema,
   bloodGroup: z.string().trim().max(12).default(""),
   medicalNotes: z.string().trim().max(500).default(""),
   generalInstructions: z.string().trim().max(1000).default(""),

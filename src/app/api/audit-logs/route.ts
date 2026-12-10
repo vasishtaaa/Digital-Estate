@@ -1,3 +1,4 @@
+import { auditCursor, auditPageParams } from "@/lib/api/audit-page";
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
@@ -10,18 +11,15 @@ export async function GET(req: NextRequest) {
   const estateId = req.nextUrl.searchParams.get("estateId");
   const repo = getDbRepo();
 
-  if (auth.user.platform_role === "admin" && !auth.user.is_demo_account && !estateId) {
-    const logs = await repo.listAuditLogs({ limit: 150 });
-    return jsonOk({ logs });
-  }
-
-  const estate = estateId
+  const page = auditPageParams(req.nextUrl.searchParams);
+  if (!page) return jsonError("Invalid audit page.", 400);
+  const global = auth.user.platform_role === "admin" && !auth.user.is_demo_account && !estateId;
+  const estate = global ? null : estateId
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
     : await getPrimaryEstateForOwner(auth.user.id);
+  if (!global && !estate) return estateId ? jsonError("Forbidden.", 403) : jsonOk({ estate: null, logs: [], nextCursor: null });
 
-  if (!estate && !estateId) return jsonOk({ estate: null, logs: [] });
-  if (!estate) return jsonError("Forbidden.", 403);
-
-  const logs = await repo.listAuditLogs({ estateId: estate.id, limit: 150 });
-  return jsonOk({ estate, logs });
+  const rows = await repo.listAuditLogs({ estateId: estate?.id, cursor: page.cursor, limit: page.limit + 1 });
+  const logs = rows.slice(0, page.limit);
+  return jsonOk({ estate, logs, nextCursor: rows.length > page.limit ? auditCursor(logs[logs.length - 1]) : null });
 }

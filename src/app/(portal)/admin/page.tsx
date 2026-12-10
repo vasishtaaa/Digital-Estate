@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Shield, Users, Activity, AlertOctagon } from "lucide-react";
 import { Badge, Button, Card, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
@@ -288,7 +289,7 @@ export default function AdminDashboardPage() {
         <Card className="space-y-3">
           <h2 className="text-base font-semibold flex items-center gap-2">
             <Activity className="w-4 h-4 text-emerald-500" />
-            Recent Security Audit Events
+            Recent Security Audit Events <Link className="text-sm underline" href="/dashboard/activity">View audit history</Link>
           </h2>
           <div className="divide-y divide-[var(--border)] max-h-80 overflow-y-auto">
             {data.auditLogs.slice(0, 20).map((l) => (

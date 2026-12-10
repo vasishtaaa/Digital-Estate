@@ -1,3 +1,4 @@
+import type { AuditPosition } from "../api/audit-page";
 import { summaryOrder, type SummaryRows, type SummaryRow } from "./beneficiary-summary";
 import { Conflict, Forbidden, NotFound } from "@/lib/errors";
 import { encryptMetadata } from "../security/asset-metadata";
@@ -1493,23 +1494,19 @@ export const localRepo = {
     estateId?: string;
     actorId?: string;
     limit?: number;
+    cursor?: AuditPosition;
   }): Promise<AuditLogEntry[]> {
     const limit = Math.min(200, filter.limit ?? 100);
-    if (filter.estateId) {
-      return queryAll(
-        "SELECT * FROM audit_logs WHERE estate_id = ? ORDER BY created_at DESC LIMIT ?",
-        [filter.estateId, limit]
-      ).map(mapAuditLog);
+    const clauses: string[] = [];
+    const values: SqlParam[] = [];
+    if (filter.estateId) { clauses.push("estate_id=?"); values.push(filter.estateId); }
+    if (filter.actorId) { clauses.push("actor_id=?"); values.push(filter.actorId); }
+    if (filter.cursor) {
+      clauses.push("(created_at,id)<(?,?)");
+      values.push(filter.cursor.created_at, filter.cursor.id);
     }
-    if (filter.actorId) {
-      return queryAll(
-        "SELECT * FROM audit_logs WHERE actor_id = ? ORDER BY created_at DESC LIMIT ?",
-        [filter.actorId, limit]
-      ).map(mapAuditLog);
-    }
-    return queryAll("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT ?", [
-      limit,
-    ]).map(mapAuditLog);
+    const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
+    return queryAll("SELECT * FROM audit_logs" + where + " ORDER BY created_at DESC,id DESC LIMIT ?", [...values,limit]).map(mapAuditLog);
   },
   async appendAuditLog(
     input: Omit<AuditLogEntry, "id" | "created_at">

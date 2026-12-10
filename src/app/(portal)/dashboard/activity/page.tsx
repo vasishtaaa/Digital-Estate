@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
-import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { formatDateTime } from "@/lib/utils";
 import type { AuditLogEntry } from "@/types/database";
 
@@ -10,14 +10,28 @@ export default function ActivityLogsPage() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    fetch("/api/audit-logs")
-      .then((r) => (r.ok ? r.json() : { logs: [] }))
-      .then((d) => setLogs(d.logs || []))
-      .finally(() => setLoading(false));
-  }, []);
+    const controller = new AbortController();
+    const params = new URLSearchParams({ limit: "30" });
+    if (cursor) params.set("cursor", cursor);
+    fetch("/api/audit-logs?" + params, { signal: controller.signal })
+      .then(async res => {
+        if (!res.ok) throw new Error();
+        const page = await res.json();
+        if (controller.signal.aborted) return;
+        setLogs(previous => cursor ? [...previous, ...page.logs] : page.logs);
+        setNext(page.nextCursor);
+        setFailed(false);
+      }).catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [cursor, retry]);
 
-  if (loading) return <Skeleton className="h-96 w-full" />;
+  if (loading && !logs.length) return <Skeleton className="h-96 w-full" />;
 
   return (
     <div className="space-y-6">
@@ -29,7 +43,8 @@ export default function ActivityLogsPage() {
         </p>
       </div>
 
-      {logs.length === 0 ? (
+      {failed && <p role="alert">Could not load audit events. <Button onClick={() => { setLoading(true); setRetry(n => n + 1); }}>Retry</Button></p>}
+      {logs.length === 0 && !failed ? (
         <EmptyState
           icon={<Activity className="w-5 h-5" />}
           title="No audit events recorded"
@@ -74,6 +89,7 @@ export default function ActivityLogsPage() {
           </table>
         </Card>
       )}
+      {next && !failed && <Button disabled={loading} onClick={() => { setLoading(true); setCursor(next); }}>Load older events</Button>}
     </div>
   );
 }
