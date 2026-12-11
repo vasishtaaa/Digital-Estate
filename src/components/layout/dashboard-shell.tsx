@@ -13,7 +13,6 @@ import {
   Lock,
   LogOut,
   Menu,
-  Moon,
   Network,
   PanelLeftClose,
   PanelLeftOpen,
@@ -21,7 +20,6 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
-  Sun,
   UserCheck,
   Users,
   Vault,
@@ -30,7 +28,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
-import { useTheme } from "@/components/providers/theme-provider";
+import { ThemeControl } from "@/components/layout/theme-control";
 import { Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
@@ -83,7 +81,6 @@ export function DashboardShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, toggleTheme } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -201,23 +198,7 @@ export function DashboardShell({
           <p className="text-[11px] text-[var(--text-secondary)] truncate">{user.email}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={toggleTheme}
-            className="flex-1"
-            aria-label="Switch color mode"
-          >
-            {theme === "dark" ? (
-              <>
-                <Sun className="w-3.5 h-3.5" /> Light
-              </>
-            ) : (
-              <>
-                <Moon className="w-3.5 h-3.5" /> Dark
-              </>
-            )}
-          </Button>
+          <ThemeControl className="flex-1" label="Switch color mode" />
           <Button
             variant="ghost"
             size="sm"
@@ -235,7 +216,7 @@ export function DashboardShell({
   return (
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text-primary)]">
       <aside className={cn(
-        "hidden lg:block sticky top-0 h-dvh shrink-0 overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] motion-safe:transition-[width] motion-safe:duration-250",
+        "hidden lg:block sticky top-0 h-dvh shrink-0 overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] motion-safe:transition-[width] motion-safe:duration-[var(--dur-2)]",
         collapsed ? "w-14" : "w-66"
       )}>
         <button

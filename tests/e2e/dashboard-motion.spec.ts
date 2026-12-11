@@ -10,7 +10,8 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   expect(registration.ok()).toBeTruthy();
   await page.context().clearCookies();
   await page.goto("/login");
-  await expect(page.locator(".estate-intro")).toHaveCSS("animation-name", "estate-intro-out");
+  await expect(page.locator(".estate-intro")).toHaveCount(0);
+  await expect(page.locator(".estate-route-progress")).toHaveCount(1);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(password);
   let resume!: () => void;
@@ -28,12 +29,16 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);
   await page.getByRole("button", { name: "Open sidebar" }).click();
   await expect(page.getByRole("navigation", { name: "My estate" })).toBeVisible();
-  const theme = page.getByRole("button", { name: "Switch color mode" });
-  await theme.click();
-  await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await expect(page.locator("aside")).toHaveCSS("transition-duration", "0.28s");
-  await theme.click();
-  await expect(page.locator("html")).toHaveClass(/dark/);
+  const theme = page.getByRole("combobox", { name: "Switch color mode" });
+  await expect(theme).toHaveValue("system");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await theme.selectOption("light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  await expect(page.locator("aside")).toHaveCSS("transition-duration", "0.2s");
+  await theme.selectOption("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByText("Full setup checklist").click();
   for (const width of [1440, 768, 320]) {
     await page.setViewportSize({ width, height: 800 });
@@ -48,5 +53,8 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page).toHaveURL(/dashboard\/vault$/);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await expect(page.locator(".estate-intro")).toBeHidden();
+  await expect(page.locator(".estate-intro")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const vaultResponse = await page.request.get("/dashboard/vault");
+  expect(await vaultResponse.text()).toMatch(/<html[^>]*data-theme="dark"/);
 });

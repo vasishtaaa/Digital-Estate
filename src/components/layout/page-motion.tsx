@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { DigitalEstateLogo } from "@/components/brand/logo";
 
 export function PageMotion() {
   const pathname = usePathname();
@@ -21,12 +20,5 @@ export function PageMotion() {
     return () => animation?.cancel();
   }, [pathname]);
 
-  return (
-    <>
-      <div className="estate-intro" aria-hidden>
-        <DigitalEstateLogo size={48} />
-      </div>
-      <div className="estate-route-progress" aria-hidden />
-    </>
-  );
+  return <div className="estate-route-progress" aria-hidden />;
 }

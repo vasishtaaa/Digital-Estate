@@ -3,20 +3,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
         primary:
-          "bg-emerald-500 text-zinc-950 hover:bg-emerald-400 shadow-xs",
+          "bg-accent text-on-accent hover:bg-accent-hover",
         secondary:
-          "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-zinc-500/10",
+          "border border-line-strong bg-surface text-ink hover:bg-surface-muted",
         ghost:
-          "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-zinc-500/10",
+          "text-ink-muted hover:text-ink hover:bg-surface-muted",
         danger:
-          "bg-rose-600 text-white hover:bg-rose-500",
+          "border border-danger bg-danger-soft text-danger hover:border-current",
         outline:
-          "border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20",
+          "border border-accent bg-accent-soft text-accent hover:bg-surface-muted",
       },
       size: {
         sm: "h-8 px-3 text-xs",
@@ -51,7 +51,7 @@ export function Card({
   className?: string;
   children: React.ReactNode;
 }) {
-  return <div className={cn("de-card p-5", className)}>{children}</div>;
+  return <div className={cn("rounded-xl border border-line bg-surface p-5", className)}>{children}</div>;
 }
 
 export function Badge({
@@ -64,11 +64,11 @@ export function Badge({
   className?: string;
 }) {
   const styles: Record<string, string> = {
-    emerald: "bg-emerald-500/12 text-emerald-400 border-emerald-500/30",
-    amber: "bg-amber-500/12 text-amber-400 border-amber-500/30",
-    rose: "bg-rose-500/12 text-rose-400 border-rose-500/30",
-    sky: "bg-sky-500/12 text-sky-400 border-sky-500/30",
-    zinc: "bg-zinc-500/12 text-[var(--text-secondary)] border-[var(--border)]",
+    emerald: "bg-accent-soft text-accent border-transparent",
+    amber: "bg-brass-soft text-brass border-transparent",
+    rose: "bg-danger-soft text-danger border-transparent",
+    sky: "bg-info-soft text-info border-transparent",
+    zinc: "bg-surface-muted text-ink-muted border-line",
   };
   return (
     <span
@@ -90,7 +90,7 @@ export function Input({
   return (
     <input
       className={cn(
-        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/70",
+        "w-full rounded-lg border border-line-strong bg-surface-muted px-3 py-2 text-sm text-ink placeholder:text-ink-muted",
         className
       )}
       {...props}
@@ -105,7 +105,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/70",
+        "w-full rounded-lg border border-line-strong bg-surface-muted px-3 py-2 text-sm text-ink placeholder:text-ink-muted",
         className
       )}
       {...props}
@@ -121,7 +121,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-emerald-500/70",
+        "w-full rounded-lg border border-line-strong bg-surface-muted px-3 py-2 text-sm text-ink",
         className
       )}
       {...props}
@@ -152,7 +152,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "animate-pulse rounded-lg bg-zinc-500/15 border border-[var(--border)]/50",
+        "motion-safe:animate-pulse rounded-lg border border-line bg-surface-muted",
         className
       )}
     />
@@ -171,8 +171,8 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="de-card p-10 text-center flex flex-col items-center justify-center gap-3">
-      <div className="w-11 h-11 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
+    <div className="rounded-xl border border-line bg-surface p-10 text-center flex flex-col items-center justify-center gap-3">
+      <div className="w-11 h-11 rounded-full bg-accent-soft flex items-center justify-center text-accent">
         {icon}
       </div>
       <div className="max-w-md">

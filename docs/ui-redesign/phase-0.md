@@ -40,6 +40,8 @@ Captured 296 full-page screenshots across 37 views and states, in light and dark
 
 The snapshot matrix uses Chrome, a 900 px viewport height, reduced motion, and isolated demo fixtures. The baseline includes a not-found response. The live `/demo-estate` workspace requires a scoped Supabase demo account. The local configuration exercises its 404 fallback. The runtime error boundaries are inventoried in source. They have no ordinary route for direct screenshot capture.
 
+Phase 1 proceeds with this baseline as approved. The signed-in `/demo-estate` view and the runtime `error.tsx` and `global-error.tsx` fallbacks are missing from the before screenshots.
+
 ## Checks
 
 | Check | Result |

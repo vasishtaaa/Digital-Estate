@@ -5,7 +5,9 @@
   "description": "DigitalEstate — Secure digital legacy and conditional asset management platform",
   "scripts": {
     "dev": "next dev --turbopack",
+    "prebuild": "npm run check:contrast",
     "build": "next build",
+    "check:contrast": "node scripts/check-contrast.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

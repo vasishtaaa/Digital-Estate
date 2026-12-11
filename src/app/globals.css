@@ -1,5 +1,43 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
+@import "../styles/tokens.css";
+
+@theme static inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-raised: var(--surface-raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-focus: var(--focus);
+  --font-sans: var(--de-sans);
+  --font-serif: var(--de-serif);
+  --font-mono: var(--de-mono);
+}
+
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   html:has(#plan-heading) { scroll-behavior: smooth; }
@@ -12,39 +50,13 @@
     transition-duration: .01ms !important;
   }
 }
-:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 @layer base {
-  :root {
-    --bg: #fafafa;
-    --surface: #ffffff;
-    --surface-muted: #f4f4f5;
-    --border: #e4e4e7;
-    --text-primary: #09090b;
-    --text-secondary: #52525b;
-    --accent: #059669;
-    --accent-hover: #047857;
-    --accent-soft: rgba(5, 150, 105, 0.12);
-    --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-serif: "Newsreader", "Iowan Old Style", "Georgia", Cambria, "Times New Roman", serif;
-  }
-
-  .dark {
-    --bg: #09090b;
-    --surface: #18181b;
-    --surface-muted: #111114;
-    --border: #27272a;
-    --text-primary: #fafafa;
-    --text-secondary: #a1a1aa;
-    --accent: #10b981;
-    --accent-hover: #059669;
-    --accent-soft: rgba(16, 185, 129, 0.14);
-  }
-
   html {
     background-color: var(--bg);
     color: var(--text-primary);
-    font-family: var(--font-sans);
+    font-family: var(--de-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -53,11 +65,24 @@
     background-color: var(--bg);
     color: var(--text-primary);
     min-height: 100vh;
+    font-size: var(--type-body);
+    line-height: 1.6;
   }
+
+  h1 {
+    font-family: var(--de-serif);
+    font-size: var(--type-h1);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  h2 { font-size: var(--type-h2); line-height: 1.3; }
+  h3 { font-size: var(--type-h3); line-height: 1.4; }
+  time, table { font-variant-numeric: tabular-nums; }
 }
 
 .font-editorial {
-  font-family: var(--font-serif);
+  font-family: var(--de-serif);
 }
 
 .de-card {
@@ -89,7 +114,16 @@
   fill: currentColor !important;
 }
 
-.estate-intro, .estate-route-progress { display: none; }
+.estate-route-progress { display: none; }
+[data-navigating] .estate-route-progress {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 110;
+  pointer-events: none;
+  overflow: hidden;
+}
 .estate-track {
   height: 3px;
   width: 9rem;
@@ -106,57 +140,22 @@
   background: var(--accent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .estate-intro {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-    z-index: 100;
-    background: var(--bg);
-    animation: estate-intro-out 720ms ease-in-out forwards;
-  }
-  .estate-intro > span { animation: estate-reveal 450ms cubic-bezier(.2,.8,.3,1); }
-  .estate-loader svg, .estate-intro svg { animation: estate-breathe 1.6s ease-in-out infinite alternate; }
-  .estate-intro svg { animation-iteration-count: 1; }
-  .estate-loader svg path:nth-child(2), .estate-intro svg path:nth-child(2) {
+  .estate-loader svg { animation: estate-breathe 1.6s ease-in-out infinite alternate; }
+  .estate-loader svg path:nth-child(2) {
     stroke-dasharray: 148;
     animation: estate-draw 620ms ease-out;
   }
   .estate-arrival { animation: estate-reveal 320ms ease-out; }
-  [data-navigating] .estate-route-progress {
-    display: block;
-    position: fixed;
-    inset: 0 0 auto;
-    height: 3px;
-    z-index: 110;
-    pointer-events: none;
-    overflow: hidden;
-  }
   .estate-track::after, .estate-route-progress::after {
     animation: estate-sweep 1.15s ease-in-out infinite;
   }
-}
-@keyframes estate-intro-out {
-  0%, 55% { opacity: 1; }
-  100% { opacity: 0; visibility: hidden; }
 }
 @keyframes estate-reveal {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes estate-breathe {
-  to { filter: drop-shadow(0 0 12px rgb(16 185 129 / 35%)); }
+  to { filter: drop-shadow(0 0 12px var(--accent-soft)); }
 }
 @keyframes estate-draw { from { stroke-dashoffset: 148; } to { stroke-dashoffset: 0; } }
 @keyframes estate-sweep { from { transform: translateX(-105%); } to { transform: translateX(255%); } }
-
-@media (prefers-reduced-motion: no-preference) {
-  html.theme-switching,
-  html.theme-switching body,
-  html.theme-switching #estate-content :where(*) {
-    transition-property: background-color, border-color, color, fill, stroke, box-shadow;
-    transition-duration: 280ms;
-    transition-timing-function: ease-in-out;
-  }
-}

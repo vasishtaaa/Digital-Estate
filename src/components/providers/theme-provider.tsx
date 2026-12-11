@@ -1,84 +1,31 @@
 "use client";
 
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { THEME_COOKIE, type Theme } from "@/lib/theme";
 
-type Theme = "dark" | "light";
+const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => void } | null>(null);
 
-interface ThemeContextValue {
-  theme: Theme;
-  toggleTheme: () => void;
-  setTheme: (t: Theme) => void;
-}
+export function ThemeProvider({ children, initialTheme }: { children: ReactNode; initialTheme: Theme }) {
+  const [theme, setPreference] = useState(initialTheme);
 
-const ThemeContext = createContext<ThemeContextValue>({
-  theme: "dark",
-  toggleTheme: () => {},
-  setTheme: () => {},
-});
-
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (typeof window !== "undefined") {
-    window.addEventListener("storage", listener);
-  }
-  return () => {
-    listeners.delete(listener);
-    if (typeof window !== "undefined") {
-      window.removeEventListener("storage", listener);
+  const setTheme = useCallback((preference: Theme) => {
+    const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+    document.cookie = `${THEME_COOKIE}=${preference}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    if (preference === "system") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.dataset.theme = preference;
     }
-  };
-}
-
-function getSnapshot(): Theme {
-  if (typeof window === "undefined") return "dark";
-  return window.localStorage.getItem("de-theme") === "light" ? "light" : "dark";
-}
-
-function getServerSnapshot(): Theme {
-  return "dark";
-}
-
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const transitionTimer = useRef<number | undefined>(undefined);
-  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-  }, [theme]);
-
-  const setTheme = useCallback((t: Theme) => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("de-theme", t);
-      const root = document.documentElement;
-      root.classList.add("theme-switching");
-      window.clearTimeout(transitionTimer.current);
-      transitionTimer.current = window.setTimeout(() => {
-        root.classList.remove("theme-switching");
-      }, 350);
-      listeners.forEach((l) => l());
-    }
+    setPreference(preference);
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setTheme(theme === "dark" ? "light" : "dark");
-  }, [theme, setTheme]);
+  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
 
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {
-  return useContext(ThemeContext);
+  const context = useContext(ThemeContext);
+  if (!context) throw new Error("Theme controls require ThemeProvider.");
+  return context;
 }
