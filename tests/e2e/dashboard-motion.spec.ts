@@ -31,6 +31,20 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page.getByRole("navigation", { name: "My estate" })).toBeVisible();
   const theme = page.getByRole("combobox", { name: "Switch color mode" });
   await expect(theme).toHaveValue("system");
+  const palette = page.getByRole("button", { name: "Open command palette" });
+  await palette.focus();
+  await palette.press("Control+k");
+  const commandSearch = page.getByRole("combobox", { name: "Search pages and actions" });
+  await expect(commandSearch).toBeFocused();
+  await commandSearch.fill("trust graph");
+  await expect(page.getByRole("option", { name: "Trust Graph" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeFocused();
+  const notifications = page.getByRole("button", { name: /^Notifications/ });
+  await notifications.click();
+  await expect(page.getByRole("link", { name: "View all notifications" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(notifications).toBeFocused();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   await theme.selectOption("light");
@@ -44,7 +58,7 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  const menu = page.getByRole("button", { name: "Open menu" });
+  const menu = page.getByRole("button", { name: "Toggle navigation menu" });
   await menu.click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);

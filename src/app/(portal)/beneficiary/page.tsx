@@ -24,6 +24,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useEstateSelection } from "@/components/layout/estate-context";
 import { ASSET_CATEGORY_LABELS, type AssetCategory } from "@/types/database";
 import { formatBytes, formatDateTime } from "@/lib/utils";
 
@@ -101,6 +102,7 @@ function ReleasedLetter({ id }: { id: string }) {
 
 export default function BeneficiaryPortalPage() {
   const { toast } = useToast();
+  const scopeEstateId = useEstateSelection("beneficiary");
   const [estates, setEstates] = useState<BeneficiaryEstateView[]>([]);
   const [requests, setRequests] = useState<BeneficiaryRequestView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -129,9 +131,12 @@ export default function BeneficiaryPortalPage() {
         if (eRes.ok && rRes.ok) {
           const eData = await eRes.json();
           const rData = await rRes.json();
-          setEstates(eData.estates || []);
-          setRequests(rData.requests || []);
-          const firstAccepted = (eData.estates || []).find(
+          const estateList: BeneficiaryEstateView[] = eData.estates || [];
+          const requestList: BeneficiaryRequestView[] = rData.requests || [];
+          const matching = scopeEstateId ? estateList.filter((estate) => estate.estateId === scopeEstateId) : estateList;
+          setEstates(matching);
+          setRequests(scopeEstateId ? requestList.filter((request) => request.estate_id === scopeEstateId) : requestList);
+          const firstAccepted = matching.find(
             (x: BeneficiaryEstateView) => x.membershipStatus === "accepted"
           );
           if (firstAccepted) {
@@ -151,7 +156,7 @@ export default function BeneficiaryPortalPage() {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [reloadKey, scopeEstateId]);
 
   const activeEstate = estates.find((e) => e.estateId === selectedEstateId);
 

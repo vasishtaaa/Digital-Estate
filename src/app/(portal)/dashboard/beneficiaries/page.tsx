@@ -148,7 +148,7 @@ export default function BeneficiariesPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card>
-          <form onSubmit={handleInvite} className="space-y-4">
+          <form id="invite-beneficiary" onSubmit={handleInvite} className="scroll-mt-24 space-y-4">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <UserPlus className="w-4 h-4 text-emerald-500" />
               Invite Beneficiary

@@ -12,12 +12,14 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useEstateSelection } from "@/components/layout/estate-context";
 import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
 import { formatDateTime } from "@/lib/utils";
 import type { VerificationDecision } from "@/types/database";
 
 interface VerifierRequestItem {
   id: string;
+  estate_id: string;
   estateName: string;
   estateStatus: string;
   beneficiaryName: string;
@@ -34,6 +36,7 @@ interface VerifierRequestItem {
 
 export default function VerifierConsolePage() {
   const { toast } = useToast();
+  const scopeEstateId = useEstateSelection("verifier");
   const [requests, setRequests] = useState<VerifierRequestItem[]>([]);
   const [comments, setComments] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -48,7 +51,8 @@ export default function VerifierConsolePage() {
         if (cancelled) return;
         if (rRes.ok) {
           const data = await rRes.json();
-          setRequests(data.requests || []);
+          const matches: VerifierRequestItem[] = data.requests || [];
+          setRequests(scopeEstateId ? matches.filter((request) => request.estate_id === scopeEstateId) : matches);
         }
         setLoading(false);
       })
@@ -58,7 +62,7 @@ export default function VerifierConsolePage() {
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [reloadKey, scopeEstateId]);
 
   const castVote = async (requestId: string, decision: VerificationDecision) => {
     const comment =

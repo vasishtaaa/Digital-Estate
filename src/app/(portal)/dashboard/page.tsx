@@ -165,6 +165,8 @@ export default function OwnerDashboardPage() {
 
         <div className="flex flex-wrap gap-2 max-[380px]:[&>*]:w-full">
           <Button
+            id="check-in"
+            className="scroll-mt-24"
             variant="secondary"
             size="lg"
             onClick={confirmCheckin}
