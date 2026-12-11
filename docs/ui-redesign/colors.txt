@@ -1,0 +1,284 @@
+public\brand\digitalestate-mark.svg:1  fill="none"
+public\brand\digitalestate-mark.svg:4  #10B981
+public\brand\digitalestate-mark.svg:5  #047857
+public\brand\digitalestate-mark.svg:8  #27272A
+public\brand\digitalestate-mark.svg:9  #09090B
+public\brand\digitalestate-mark.svg:16  #27272A
+public\brand\digitalestate-mark.svg:29  #10B981
+public\brand\digitalestate-mark.svg:33  #10B981
+public\brand\digitalestate-mark.svg:34  #FAFAFA | #10B981
+public\brand\digitalestate-mark.svg:35  #FAFAFA | #10B981
+public\brand\digitalestate-mark.svg:37  #10B981
+public\brand\digitalestate-wordmark.svg:1  fill="none"
+public\brand\digitalestate-wordmark.svg:4  #10B981
+public\brand\digitalestate-wordmark.svg:5  #047857
+public\brand\digitalestate-wordmark.svg:8  #18181B
+public\brand\digitalestate-wordmark.svg:9  #09090B
+public\brand\digitalestate-wordmark.svg:12  #27272A
+public\brand\digitalestate-wordmark.svg:14  #10B981
+public\brand\digitalestate-wordmark.svg:15  #10B981
+public\brand\digitalestate-wordmark.svg:16  #FAFAFA | #10B981
+public\brand\digitalestate-wordmark.svg:17  #FAFAFA | #10B981
+public\brand\digitalestate-wordmark.svg:18  #10B981
+public\brand\digitalestate-wordmark.svg:19  #FAFAFA
+public\brand\digitalestate-wordmark.svg:20  #10B981
+src\app\(portal)\beneficiary\page.tsx:285  border-emerald-500/40 | bg-emerald-500/5
+src\app\(portal)\beneficiary\page.tsx:312  text-emerald-400
+src\app\(portal)\beneficiary\page.tsx:359  text-emerald-400
+src\app\(portal)\beneficiary\page.tsx:366  border-emerald-500/30
+src\app\(portal)\beneficiary\page.tsx:383  text-amber-400
+src\app\(portal)\beneficiary\page.tsx:453  accent-emerald-500
+src\app\(portal)\beneficiary\page.tsx:550  text-amber-400
+src\app\(portal)\dashboard\beneficiaries\page.tsx:153  text-emerald-500
+src\app\(portal)\dashboard\beneficiaries\page.tsx:195  border-emerald-500/30 | bg-emerald-500/10
+src\app\(portal)\dashboard\beneficiaries\page.tsx:196  text-emerald-400
+src\app\(portal)\dashboard\beneficiaries\page.tsx:221  text-emerald-500
+src\app\(portal)\dashboard\beneficiaries\page.tsx:325  text-rose-400
+src\app\(portal)\dashboard\beneficiaries\page.tsx:371  text-rose-400
+src\app\(portal)\dashboard\checkins\page.tsx:116  border-emerald-500/30 | bg-emerald-500/5
+src\app\(portal)\dashboard\checkins\page.tsx:117  text-emerald-400
+src\app\(portal)\dashboard\checkins\page.tsx:129  text-emerald-500
+src\app\(portal)\dashboard\checkins\page.tsx:160  text-amber-400
+src\app\(portal)\dashboard\emergency-card\page.tsx:230  accent-emerald-500
+src\app\(portal)\dashboard\emergency-card\page.tsx:258  text-emerald-500
+src\app\(portal)\dashboard\emergency-card\page.tsx:277  bg-white
+src\app\(portal)\dashboard\emergency-card\page.tsx:290  text-emerald-400
+src\app\(portal)\dashboard\emergency-card\page.tsx:297  text-emerald-500
+src\app\(portal)\dashboard\legacy-messages\page.tsx:132  text-emerald-500
+src\app\(portal)\dashboard\legacy-messages\page.tsx:250  text-rose-400
+src\app\(portal)\dashboard\legacy-messages\page.tsx:260  text-emerald-400
+src\app\(portal)\dashboard\notifications\page.tsx:87  border-emerald-500/40
+src\app\(portal)\dashboard\notifications\page.tsx:107  text-amber-400
+src\app\(portal)\dashboard\notifications\page.tsx:115  text-emerald-400
+src\app\(portal)\dashboard\page.tsx:173  text-emerald-500
+src\app\(portal)\dashboard\page.tsx:176  bg-emerald-500 | text-zinc-950 | bg-emerald-400
+src\app\(portal)\dashboard\page.tsx:185  border-emerald-500/60
+src\app\(portal)\dashboard\page.tsx:208  bg-emerald-500
+src\app\(portal)\dashboard\page.tsx:238  text-rose-500 | text-amber-500
+src\app\(portal)\dashboard\page.tsx:245  border-emerald-500/60
+src\app\(portal)\dashboard\page.tsx:265  text-emerald-500
+src\app\(portal)\dashboard\requests\page.tsx:170  text-emerald-400
+src\app\(portal)\dashboard\settings\page.tsx:205  text-emerald-500
+src\app\(portal)\dashboard\settings\page.tsx:229  text-emerald-400
+src\app\(portal)\dashboard\settings\page.tsx:284  text-rose-400
+src\app\(portal)\dashboard\vault\[assetId]\page.tsx:227  text-emerald-500
+src\app\(portal)\dashboard\vault\[assetId]\page.tsx:231  bg-emerald-500 | text-zinc-950 | bg-emerald-400
+src\app\(portal)\dashboard\vault\[assetId]\page.tsx:270  text-rose-400
+src\app\(portal)\dashboard\vault\[assetId]\page.tsx:305  bg-black/75
+src\app\(portal)\dashboard\vault\[assetId]\page.tsx:323  bg-zinc-950
+src\app\(portal)\dashboard\vault\new\page.tsx:128  border-amber-500/30 | bg-amber-500/5
+src\app\(portal)\dashboard\vault\new\page.tsx:129  text-amber-400
+src\app\(portal)\dashboard\vault\new\page.tsx:141  border-rose-500/30 | bg-rose-500/10 | text-rose-400
+src\app\(portal)\dashboard\vault\new\page.tsx:247  accent-emerald-500
+src\app\(portal)\dashboard\vault\new\page.tsx:272  border-emerald-500 | bg-emerald-500/10
+src\app\(portal)\dashboard\vault\new\page.tsx:276  text-emerald-500
+src\app\(portal)\dashboard\vault\new\page.tsx:286  bg-zinc-500/10
+src\app\(portal)\dashboard\vault\page.tsx:120  text-emerald-500
+src\app\(portal)\dashboard\vault\page.tsx:130  bg-emerald-500
+src\app\(portal)\dashboard\vault\page.tsx:192  border-emerald-500/45
+src\app\(portal)\dashboard\vault\page.tsx:221  text-emerald-400
+src\app\(portal)\dashboard\verifiers\page.tsx:103  text-emerald-500
+src\app\(portal)\dashboard\verifiers\page.tsx:143  border-emerald-500/30 | bg-emerald-500/10
+src\app\(portal)\dashboard\verifiers\page.tsx:199  text-rose-400
+src\app\(portal)\invitations\accept\page.tsx:80  border-emerald-500/40 | bg-emerald-500/10
+src\app\(portal)\verifier\page.tsx:154  text-emerald-500
+src\app\(portal)\verifier\page.tsx:167  text-emerald-400
+src\app\about\page.tsx:15  text-emerald-500
+src\app\admin\admin-overview.tsx:247  bg-blue-700 | text-white | bg-blue-600
+src\app\admin\admin-sign-out.tsx:27  text-slate-200 | bg-slate-800 | text-white
+src\app\admin\admin.module.css:2  #f0f4f8
+src\app\admin\admin.module.css:3  #ffffff
+src\app\admin\admin.module.css:4  #f4f7fa
+src\app\admin\admin.module.css:5  #d4dfeb
+src\app\admin\admin.module.css:6  #18283a
+src\app\admin\admin.module.css:7  #4b5e74
+src\app\admin\admin.module.css:8  #145b91
+src\app\admin\admin.module.css:9  #175d9c
+src\app\admin\admin.module.css:10  #deefff
+src\app\admin\admin.module.css:11  #17664e
+src\app\admin\admin.module.css:12  #9b2445
+src\app\admin\admin.module.css:13  #815117
+src\app\admin\admin.module.css:21  #0d1523
+src\app\admin\admin.module.css:22  #141f31
+src\app\admin\admin.module.css:23  #101a2a
+src\app\admin\admin.module.css:24  #2d3c53
+src\app\admin\admin.module.css:25  #eef4fd
+src\app\admin\admin.module.css:26  #aebed4
+src\app\admin\admin.module.css:27  #61b7ff
+src\app\admin\admin.module.css:28  #7cb6ff
+src\app\admin\admin.module.css:29  #203653
+src\app\admin\admin.module.css:30  #86e2ba
+src\app\admin\admin.module.css:31  #ffabc1
+src\app\admin\admin.module.css:32  #f2d195
+src\app\admin\admin.module.css:39  #0e1d30
+src\app\admin\admin.module.css:40  #eef4fd
+src\app\admin\admin.module.css:41  #b0c1d7
+src\app\admin\admin.module.css:42  #85c5ff
+src\app\admin\admin.module.css:43  #263d55
+src\app\admin\admin.module.css:61  #b0c1d7
+src\app\admin\admin.module.css:68  #5689b9
+src\app\admin\admin.module.css:70  #9cd1ff
+src\app\admin\admin.module.css:71  #18324e
+src\app\admin\admin.module.css:74  #263d55 | #14263b
+src\app\admin\admin.module.css:84  #d3e1f1
+src\app\admin\admin.module.css:90  #234261
+src\app\admin\admin.module.css:91  #fff
+src\app\admin\admin.module.css:105  #315877
+src\app\admin\admin.module.css:108  #f2f8ff
+src\app\admin\admin.module.css:110  #12243a | #162e48d9 | #24517966
+src\app\admin\admin.module.css:111  #9fc6eb28
+src\app\admin\admin.module.css:112  #9fc6eb28
+src\app\admin\admin.module.css:113  #1b3e60
+src\app\admin\admin.module.css:116  #c9daee
+src\app\admin\admin.module.css:117  #af864d | #392c22 | #f5d39a
+src\app\api\emergency-card\route.ts:41  #09090B | #FAFAFA
+src\app\emergency-card\[token]\page.tsx:33  border-emerald-500/30
+src\app\emergency-card\[token]\page.tsx:36  text-emerald-500
+src\app\emergency-card\[token]\page.tsx:41  text-rose-400
+src\app\emergency-card\[token]\page.tsx:49  text-emerald-400
+src\app\emergency-card\[token]\page.tsx:81  text-emerald-500
+src\app\forgot-password\page.tsx:56  border-emerald-500/30 | bg-emerald-500/10
+src\app\forgot-password\page.tsx:62  text-emerald-500
+src\app\globals.css:19  #fafafa
+src\app\globals.css:20  #ffffff
+src\app\globals.css:21  #f4f4f5
+src\app\globals.css:22  #e4e4e7
+src\app\globals.css:23  #09090b
+src\app\globals.css:24  #52525b
+src\app\globals.css:25  #059669
+src\app\globals.css:26  #047857
+src\app\globals.css:27  rgba(5, 150, 105, 0.12)
+src\app\globals.css:33  #09090b
+src\app\globals.css:34  #18181b
+src\app\globals.css:35  #111114
+src\app\globals.css:36  #27272a
+src\app\globals.css:37  #fafafa
+src\app\globals.css:38  #a1a1aa
+src\app\globals.css:39  #10b981
+src\app\globals.css:40  #059669
+src\app\globals.css:41  rgba(16, 185, 129, 0.14)
+src\app\globals.css:149  rgb(16 185 129 / 35%)
+src\app\how-it-works\page.tsx:43  text-emerald-500
+src\app\how-it-works\page.tsx:57  text-emerald-500
+src\app\icon.svg:1  fill="none"
+src\app\icon.svg:2  #09090B | #27272A
+src\app\icon.svg:3  #10B981
+src\app\icon.svg:4  #10B981
+src\app\icon.svg:5  #10B981
+src\app\icon.svg:6  #FAFAFA | #10B981
+src\app\icon.svg:7  #FAFAFA | #10B981
+src\app\icon.svg:8  #10B981
+src\app\landing.module.css:1  #246249
+src\app\landing.module.css:2  #acccb0
+src\app\landing.module.css:19  #c8d2bd
+src\app\landing.module.css:20  #182b202b
+src\app\landing.module.css:21  #345744
+src\app\landing.module.css:23  #faf4df | #393a2e
+src\app\landing.module.css:27  #85836c
+src\app\landing.module.css:28  #f5efda | #315341 | #819275
+src\app\landing.module.css:29  #c1c9a8 | #e2e6c9
+src\app\layout.tsx:26  bg-emerald-500/30 | text-emerald-200
+src\app\login\login.module.css:17  #0002
+src\app\login\login.module.css:29  #d59a9e | #fff1f2 | #8d1d37
+src\app\login\login.module.css:30  #783b48 | #3c2029 | #fecdd3
+src\app\login\login.module.css:53  #087353 | #fff
+src\app\login\login.module.css:54  #066246
+src\app\login\login.module.css:63  #f3f7e9
+src\app\login\login.module.css:64  #207260 | #154d43 | #0b3029
+src\app\login\login.module.css:72  #b4e4ca60
+src\app\login\login.module.css:74  #a9e8c61a | #a9e8c60e | #a9e8c608
+src\app\login\login.module.css:82  #c6ebd680
+src\app\login\login.module.css:83  #e0f9d92f | #092a231a
+src\app\login\login.module.css:84  #071f2250
+src\app\login\login.module.css:86  #e0f9d9
+src\app\login\login.module.css:87  #c6ebd660
+src\app\login\login.module.css:89  #d3ebdb
+src\app\register\page.tsx:73  border-rose-500/30 | bg-rose-500/10 | text-rose-400
+src\app\register\page.tsx:133  text-emerald-500
+src\app\reset-password\page.tsx:42  border-rose-500/30 | bg-rose-500/10 | text-rose-400
+src\app\security\page.tsx:32  text-emerald-500
+src\components\brand\logo.tsx:21  fill="none"
+src\components\brand\logo.tsx:28  fill-zinc-950 | fill-zinc-900 | stroke-zinc-700 | stroke-zinc-700
+src\components\brand\logo.tsx:33  #10B981
+src\components\brand\logo.tsx:39  #10B981
+src\components\brand\logo.tsx:43  #10B981
+src\components\brand\logo.tsx:44  #FAFAFA | #10B981
+src\components\brand\logo.tsx:45  #FAFAFA | #10B981
+src\components\brand\logo.tsx:46  #10B981
+src\components\brand\logo.tsx:53  text-emerald-500
+src\components\demo\demo-control-panel.tsx:158  border-amber-500/30 | bg-amber-500/5
+src\components\demo\demo-control-panel.tsx:161  text-amber-400
+src\components\demo\demo-control-panel.tsx:231  text-emerald-500
+src\components\demo\demo-control-panel.tsx:246  border-emerald-500/50 | bg-emerald-500/10
+src\components\demo\demo-control-panel.tsx:252  text-emerald-400
+src\components\demo\demo-control-panel.tsx:289  text-amber-400
+src\components\demo\demo-control-panel.tsx:342  text-rose-400
+src\components\demo\demo-control-panel.tsx:361  border-emerald-500/30 | bg-emerald-500/10
+src\components\demo\demo-control-panel.tsx:362  text-emerald-400
+src\components\demo\demo-control-panel.tsx:382  text-emerald-500
+src\components\landing\policy-specimen.tsx:79  border-emerald-500
+src\components\layout\dashboard-shell.tsx:140  border-emerald-500/20
+src\components\layout\dashboard-shell.tsx:141  bg-zinc-500/10
+src\components\layout\dashboard-shell.tsx:149  bg-emerald-500 | text-zinc-950
+src\components\layout\dashboard-shell.tsx:167  border-emerald-500/20
+src\components\layout\dashboard-shell.tsx:168  bg-zinc-500/10
+src\components\layout\dashboard-shell.tsx:185  border-amber-500/40 | bg-amber-500/15 | text-amber-300
+src\components\layout\dashboard-shell.tsx:186  border-amber-500/25 | bg-amber-500/5 | text-amber-400 | bg-amber-500/10
+src\components\layout\dashboard-shell.tsx:292  bg-black/60
+src\components\layout\public-header.tsx:52  bg-zinc-500/10
+src\components\providers\toast.css:6  #51deb1
+src\components\providers\toast.css:7  #ff795f
+src\components\providers\toast.css:8  #f9bd55
+src\components\providers\toast.css:9  #75bcff
+src\components\providers\toast.css:12  rgb(13 15 18 / 96%)
+src\components\providers\toast.css:14  #fafafa
+src\components\providers\toast.css:19  rgb(0 0 0 / 24%)
+src\components\providers\toast.css:25  #d1d5db
+src\components\providers\toast.css:33  #bfc1c7
+src\components\trust-graph\trust-graph-canvas.tsx:33  border-emerald-500/60
+src\components\trust-graph\trust-graph-canvas.tsx:34  bg-emerald-500/15 | text-emerald-400
+src\components\trust-graph\trust-graph-canvas.tsx:38  border-sky-500/45
+src\components\trust-graph\trust-graph-canvas.tsx:39  bg-sky-500/15 | text-sky-400
+src\components\trust-graph\trust-graph-canvas.tsx:43  border-teal-500/45
+src\components\trust-graph\trust-graph-canvas.tsx:44  bg-teal-500/15 | text-teal-400
+src\components\trust-graph\trust-graph-canvas.tsx:48  border-amber-500/50
+src\components\trust-graph\trust-graph-canvas.tsx:49  bg-amber-500/15 | text-amber-400
+src\components\trust-graph\trust-graph-canvas.tsx:53  border-rose-500/50
+src\components\trust-graph\trust-graph-canvas.tsx:54  bg-rose-500/15 | text-rose-400
+src\components\trust-graph\trust-graph-canvas.tsx:75  ring-emerald-500
+src\components\trust-graph\trust-graph-canvas.tsx:78  bg-emerald-500
+src\components\trust-graph\trust-graph-canvas.tsx:90  text-emerald-400
+src\components\trust-graph\trust-graph-canvas.tsx:102  bg-emerald-500
+src\components\trust-graph\trust-graph-canvas.tsx:145  #10b981
+src\components\trust-graph\trust-graph-canvas.tsx:147  #f59e0b
+src\components\trust-graph\trust-graph-canvas.tsx:148  #71717a
+src\components\trust-graph\trust-graph-canvas.tsx:153  #10b981
+src\components\trust-graph\trust-graph-canvas.tsx:155  #f59e0b
+src\components\trust-graph\trust-graph-canvas.tsx:156  #52525b
+src\components\trust-graph\trust-graph-canvas.tsx:160  #a1a1aa
+src\components\trust-graph\trust-graph-canvas.tsx:165  #18181b
+src\components\trust-graph\trust-graph-canvas.tsx:177  text-emerald-500
+src\components\trust-graph\trust-graph-canvas.tsx:198  #10b981
+src\components\trust-graph\trust-graph-canvas.tsx:199  #38bdf8
+src\components\trust-graph\trust-graph-canvas.tsx:200  #14b8a6
+src\components\trust-graph\trust-graph-canvas.tsx:201  #f59e0b
+src\components\trust-graph\trust-graph-canvas.tsx:202  #fb7185
+src\components\trust-graph\trust-graph-canvas.tsx:218  text-emerald-500
+src\components\ui\primitives.tsx:6  ring-emerald-500
+src\components\ui\primitives.tsx:11  bg-emerald-500 | text-zinc-950 | bg-emerald-400
+src\components\ui\primitives.tsx:13  bg-zinc-500/10
+src\components\ui\primitives.tsx:15  bg-zinc-500/10
+src\components\ui\primitives.tsx:17  bg-rose-600 | text-white | bg-rose-500
+src\components\ui\primitives.tsx:19  border-emerald-500/40 | bg-emerald-500/10 | text-emerald-500 | bg-emerald-500/20
+src\components\ui\primitives.tsx:67  bg-emerald-500/12 | text-emerald-400 | border-emerald-500/30
+src\components\ui\primitives.tsx:68  bg-amber-500/12 | text-amber-400 | border-amber-500/30
+src\components\ui\primitives.tsx:69  bg-rose-500/12 | text-rose-400 | border-rose-500/30
+src\components\ui\primitives.tsx:70  bg-sky-500/12 | text-sky-400 | border-sky-500/30
+src\components\ui\primitives.tsx:71  bg-zinc-500/12
+src\components\ui\primitives.tsx:93  ring-emerald-500/70
+src\components\ui\primitives.tsx:108  ring-emerald-500/70
+src\components\ui\primitives.tsx:124  ring-emerald-500/70
+src\components\ui\primitives.tsx:155  bg-zinc-500/15
+src\components\ui\primitives.tsx:175  bg-emerald-500/10 | border-emerald-500/20 | text-emerald-500
+src\lib\services\emergency-card.ts:60  #09090B
+src\lib\services\emergency-card.ts:61  #FAFAFA

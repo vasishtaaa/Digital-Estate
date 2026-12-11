@@ -1,0 +1,2 @@
+src\components\providers\theme-provider.tsx:43  return window.localStorage.getItem("de-theme") === "light" ? "light" : "dark";
+src\components\providers\theme-provider.tsx:60  window.localStorage.setItem("de-theme", t);

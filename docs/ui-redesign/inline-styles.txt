@@ -1,0 +1,6 @@
+src\app\(portal)\dashboard\page.tsx:208  style={{ width: `${data.readiness.score}%` }}
+src\app\(portal)\dashboard\vault\page.tsx:131  style={{ width: `${usedPct}%` }}
+src\app\global-error.tsx:7  style={{ maxWidth: "32rem", margin: "18vh auto", padding: "1.5rem", fontFamily: "system-ui" }}
+src\components\trust-graph\trust-graph-canvas.tsx:150  style: { stroke: e.tone === "emerald" ? "#10b981" : e.tone === "amber" ? "#f59e0b" : "#52525b", strokeWidth: 1.75, }
+src\components\trust-graph\trust-graph-canvas.tsx:190  style={{ marginTop: 40 }}
+src\components\trust-graph\trust-graph-canvas.tsx:204  style={{ width: 140, height: 92, backgroundColor: "var(--surface)", border: "1px solid var(--border)", }}
