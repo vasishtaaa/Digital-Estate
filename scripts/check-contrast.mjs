@@ -64,6 +64,8 @@ for (const [theme, palette] of [["Light", light], ["Dark", dark]]) {
     }
     for (const status of statuses) {
       check(theme, palette, status, `${status}-soft`, 4.5, surface);
+      check(theme, palette, "ink", `${status}-soft`, 4.5, surface);
+      check(theme, palette, "ink-muted", `${status}-soft`, 4.5, surface);
     }
   }
   check(theme, palette, "on-accent", "accent", 4.5);
