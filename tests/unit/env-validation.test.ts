@@ -73,3 +73,18 @@ it("uses the Vercel production host and rejects loopback in production", () => {
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
   expect(getAppUrl).toThrow();
 });
+
+it("starts unscheduled Vercel previews with the preview origin and required app secrets", () => {
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_URL", "estate-preview.vercel.app");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "");
+  vi.stubEnv("CRON_SECRET", "");
+  expect(getAppUrl()).toBe("https://estate-preview.vercel.app");
+  expect(assertSecurityConfig).not.toThrow();
+
+  vi.stubEnv("CRON_SECRET", "weak");
+  expect(assertSecurityConfig).toThrow(/CRON_SECRET/);
+  vi.stubEnv("CRON_SECRET", "");
+  vi.stubEnv("AUTH_SESSION_SECRET", "");
+  expect(assertSecurityConfig).toThrow(/AUTH_SESSION_SECRET/);
+});

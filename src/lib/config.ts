@@ -31,6 +31,10 @@ function productionOrigin(value: string | undefined, name: string): string {
 
 export function getAppUrl(): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (process.env.VERCEL_ENV === "preview") {
+    const previewHost = process.env.VERCEL_URL?.trim();
+    return productionOrigin(previewHost ? `https://${previewHost}` : configured, "Vercel preview origin");
+  }
   if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") {
     const origin = productionOrigin(configured, "NEXT_PUBLIC_APP_URL");
     const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();

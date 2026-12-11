@@ -36,7 +36,9 @@ export function readVaultKeys(): Map<string, string | undefined> {
 
 export function assertSecurityConfig() {
   if (process.env.NODE_ENV === "production") {
-    readSecret("CRON_SECRET");
+    if (process.env.VERCEL_ENV !== "preview" || process.env.CRON_SECRET?.trim()) {
+      readSecret("CRON_SECRET");
+    }
     getAppUrl();
     if (!isSupabaseConfigured() && !isEmailDeliveryConfigured()) {
       throw new Error("Configure SMTP or Resend for local production email delivery.");
