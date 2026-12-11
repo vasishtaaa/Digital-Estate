@@ -159,7 +159,7 @@ npm run db:seed-demo # Seed local evaluation demonstration dataset
 
 ## Hourly safety checks
 
-Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Set a unique CRON_SECRET generated with `openssl rand -hex 32` in the server environment before starting production. Vercel runs GET /api/cron/checkins hourly using this bearer secret. Verify that your hosting plan supports hourly schedules. Monitor non-2xx responses and reconcile missing notifications before retrying. The hourly job retries recorded critical email failures up to five times.
+Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Set a unique CRON_SECRET generated with `openssl rand -hex 32` in the server environment before starting production. The Vercel configuration requests GET /api/cron/checkins hourly for production and omits the schedule from previews. Vercel production requires a plan that supports hourly schedules. Monitor non-2xx responses and reconcile missing notifications before retrying. The hourly job retries recorded critical email failures up to five times.
 
 Alternatively, enable pg_cron and pg_net, store the HTTPS endpoint as checkin_url and the same secret as checkin_secret in Supabase Vault, and use a single schedule instead of the Vercel cron.
 

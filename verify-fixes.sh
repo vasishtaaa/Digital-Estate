@@ -68,7 +68,7 @@ notifications=tests/integration/notifications.test.ts
 findings=tests/integration/review-findings.test.ts
 
 echo "=== Critical and high ==="
-check '#1' 'Cron route and Vercel schedule' files_exist vercel.json src/app/api/cron/checkins/route.ts
+check '#1' 'Cron route and Vercel schedule' files_exist vercel.ts src/app/api/cron/checkins/route.ts
 check '#1' 'Deadlines and cron authorization' run_tests tests/integration/checkin-sweep.test.ts
 check '#2' 'Migration revokes client writes' has 'REVOKE.*(INSERT|UPDATE|DELETE)' "$migration"
 check '#2' 'Composite estate-owner foreign keys' has 'FOREIGN KEY \(estate_id, owner_id\)' "$migration"
