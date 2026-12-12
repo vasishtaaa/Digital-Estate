@@ -5,16 +5,20 @@ import Link from "next/link";
 import { loginDestination } from "@/lib/login-destination";
 import { useRouter } from "next/navigation";
 import { WorkspaceLoader } from "@/components/layout/workspace-loader";
-import { Lock } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
-import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
+import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { OtpInput } from "@/components/ui/otp-input";
+import { Seal } from "@/components/ui/seal";
+import styles from "./login.module.css";
 
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [totpCode, setTotpCode] = useState("");
   const [mfaStep, setMfaStep] = useState(false);
   const [opening, startTransition] = useTransition();
@@ -49,6 +53,7 @@ export default function LoginPage() {
     }
 
     if (data.mfaRequired) {
+      setShowPassword(false);
       setMfaStep(true);
       toast({
         kind: "info",
@@ -69,102 +74,131 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
+    <main id="main" className={styles.page}>
       {(loading || opening) && (
         <div className="fixed inset-0 z-40 grid place-items-center bg-[var(--bg)]">
           <WorkspaceLoader label={opening ? "Signed in. Opening your workspace..." : mfaStep ? "Verifying your code" : "Signing you in"} />
         </div>
       )}
-      <div inert={loading || opening} className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex justify-center">
-            <DigitalEstateLogo />
-          </Link>
-          <h1 className="text-2xl font-semibold tracking-tight pt-2">
-            Sign in to DigitalEstate
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Access your encrypted vault, beneficiary portal, or verifier console.
-          </p>
-        </div>
+      <div inert={loading || opening} className={styles.shell}>
+        <div className={styles.formSide}>
+          <header className={styles.header}>
+            <Link href="/" aria-label="DigitalEstate home">
+              <DigitalEstateLogo />
+            </Link>
+            <Link href="/" className={styles.back}>
+              <ArrowLeft size={16} aria-hidden="true" /> Home
+            </Link>
+          </header>
 
-        <Card>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
-                {error}
-              </div>
-            )}
+          <div className={styles.formPanel}>
+            <h1>{mfaStep ? "Verify your sign-in" : "Sign in to DigitalEstate"}</h1>
+            <p className={styles.intro}>{mfaStep
+              ? "Enter the six-digit code from your authenticator app."
+              : "Use the email address associated with your account."}</p>
+            <form onSubmit={handleSubmit} className={styles.form}>
+              {error && (
+                <div role="alert" className={styles.error}>
+                  {error}
+                </div>
+              )}
 
-            <div>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                disabled={mfaStep}
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="password" className="text-xs font-medium text-[var(--text-secondary)]">
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-emerald-500 hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                disabled={mfaStep}
-              />
-            </div>
-
-            {mfaStep && (
               <div>
-                <FieldLabel htmlFor="totpCode">6-Digit Authenticator Code</FieldLabel>
+                <FieldLabel htmlFor="email">Email address</FieldLabel>
                 <Input
-                  id="totpCode"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
+                  id="email"
+                  type="email"
+                  autoComplete="username"
                   required
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="123456"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className={styles.field}
+                  disabled={mfaStep}
                 />
               </div>
-            )}
 
-            <Button type="submit" className="w-full" disabled={loading}>
-              <Lock className="w-4 h-4" />
-              {loading ? "Authenticating..." : mfaStep ? "Verify & Sign In" : "Sign In"}
-            </Button>
-          </form>
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 text-xs">
+                  <label htmlFor="password" className="text-xs font-medium text-[var(--text-secondary)]">
+                    Password
+                  </label>
+                  <Link
+                    href="/forgot-password"
+                    className={styles.inlineLink}
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    spellCheck={false}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    disabled={mfaStep}
+                    className={`${styles.field} ${styles.password}`}
+                  />
+                  <button
+                    type="button"
+                    className={styles.passwordToggle}
+                    aria-controls="password"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    disabled={mfaStep}
+                  >
+                    {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
 
-          <div className="mt-5 pt-4 border-t border-[var(--border)] flex flex-col gap-2 text-xs text-center">
-            <p className="text-[var(--text-secondary)]">
-              New to DigitalEstate?{" "}
-              <Link href="/register" className="text-emerald-500 font-medium hover:underline">
-                Create an estate account
-              </Link>
-            </p>
+              {mfaStep && (
+                <div>
+                  <FieldLabel htmlFor="totpCode">6-Digit Authenticator Code</FieldLabel>
+                  <OtpInput
+                    id="totpCode"
+                    required
+                    value={totpCode}
+                    onValueChange={setTotpCode}
+                  />
+                  <button type="button" className={`${styles.inlineLink} mt-3 min-h-11 text-sm`} onClick={() => {
+                    setMfaStep(false);
+                    setTotpCode("");
+                    setError(null);
+                  }}>Use a different sign-in</button>
+                </div>
+              )}
 
+              <Button type="submit" className={styles.submit} disabled={loading}>
+                {loading ? "Authenticating..." : mfaStep ? "Verify & Sign In" : "Sign In"}
+              </Button>
+            </form>
+
+            <div className={styles.register}>
+              <p>
+                New to DigitalEstate?{" "}
+                <Link href="/register" className={styles.inlineLink}>
+                  Create an estate account
+                </Link>
+              </p>
+            </div>
           </div>
-        </Card>
+        </div>
+        <aside className={styles.brandPanel} aria-hidden="true">
+          <div className={styles.artwork}>
+            <Seal state="sealed" className="size-28 text-3xl [&>svg]:size-6" decorative />
+          </div>
+          <div className={styles.brandCopy}>
+            <p>Your digital legacy,<br />in safe keeping.</p>
+            <span>Organize your estate, protect private records, and plan who can access them.</span>
+          </div>
+        </aside>
       </div>
-    </div>
+    </main>
   );
 }

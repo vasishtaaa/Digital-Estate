@@ -4,8 +4,10 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldPlus } from "lucide-react";
-import { DigitalEstateLogo } from "@/components/brand/logo";
-import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
+import { AuthShell } from "@/components/layout/auth-shell";
+import { Button, FieldLabel, Input } from "@/components/ui/primitives";
+import { Callout } from "@/components/ui/callout";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/components/providers/toast-provider";
 
 export default function RegisterPage() {
@@ -53,32 +55,19 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex justify-center">
-            <DigitalEstateLogo />
-          </Link>
-          <h1 className="text-2xl font-semibold tracking-tight pt-2">
-            Create your DigitalEstate
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Set up an encrypted legacy vault with periodic safety check-ins.
-          </p>
-        </div>
-
-        <Card>
+    <AuthShell heading="Create your DigitalEstate" description="Set up an encrypted vault and choose a safety check-in schedule.">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
+              <Callout tone="danger" role="alert">
                 {error}
-              </div>
+              </Callout>
             )}
 
             <div>
               <FieldLabel htmlFor="fullName">Full name</FieldLabel>
               <Input
                 id="fullName"
+                autoComplete="name"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -90,6 +79,7 @@ export default function RegisterPage() {
               <FieldLabel htmlFor="email">Email address</FieldLabel>
               <Input
                 id="email"
+                autoComplete="email"
                 type="email"
                 required
                 value={email}
@@ -112,17 +102,17 @@ export default function RegisterPage() {
               <FieldLabel htmlFor="password">
                 Password (min 10 chars, uppercase, lowercase, number)
               </FieldLabel>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
+                autoComplete="new-password"
+                showStrength
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="StrongPassphrase2026"
               />
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full" loading={loading}>
               <ShieldPlus className="w-4 h-4" />
               {loading ? "Provisioning Encrypted Vault..." : "Create Estate Account"}
             </Button>
@@ -130,12 +120,10 @@ export default function RegisterPage() {
 
           <p className="mt-5 pt-4 border-t border-[var(--border)] text-xs text-center text-[var(--text-secondary)]">
             Already registered?{" "}
-            <Link href="/login" className="text-emerald-500 font-medium hover:underline">
+            <Link href="/login" className="text-accent font-medium hover:underline">
               Sign in
             </Link>
           </p>
-        </Card>
-      </div>
-    </div>
+    </AuthShell>
   );
 }

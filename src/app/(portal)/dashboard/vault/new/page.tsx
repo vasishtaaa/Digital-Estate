@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ShieldAlert, UploadCloud } from "lucide-react";
+import { ArrowLeft, UploadCloud } from "lucide-react";
 import {
   Button,
   Card,
@@ -13,7 +13,12 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { buttonVariants } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { Stepper } from "@/components/ui/stepper";
 import { ASSET_CATEGORY_LABELS, type AssetCategory } from "@/types/database";
+
+const steps = [{ id: "basics", label: "Basics" }, { id: "access", label: "Access" }, { id: "review", label: "Review" }];
 
 export default function AddNewAssetPage() {
   const router = useRouter();
@@ -34,6 +39,13 @@ export default function AddNewAssetPage() {
   const [dragActive, setDragActive] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  function goTo(next: number) {
+    setStep(next);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
 
   useEffect(() => {
     fetch("/api/vault/assets")
@@ -46,6 +58,7 @@ export default function AddNewAssetPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step < 2) { goTo(step + 1); return; }
     if (!estateId) return;
     setSaving(true);
     setError(null);
@@ -66,7 +79,13 @@ export default function AddNewAssetPage() {
         sensitivityLevel,
         isEssential,
       }),
-    });
+    }).catch(() => null);
+
+    if (!res) {
+      setSaving(false);
+      setError("Couldn’t reach the vault. Check your connection and try again.");
+      return;
+    }
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -83,14 +102,14 @@ export default function AddNewAssetPage() {
       const upRes = await fetch(`/api/vault/assets/${assetId}/files`, {
         method: "POST",
         body: fd,
-      });
-      if (!upRes.ok) {
-        const upErr = await upRes.json().catch(() => ({}));
+      }).catch(() => null);
+      if (!upRes?.ok) {
+        const upErr = await upRes?.json().catch(() => ({}));
         setSaving(false);
         toast({
           kind: "error",
           title: "Asset created, but file upload rejected",
-          description: upErr.error,
+          description: upErr?.error || "Open the asset to attach the file again.",
         });
         router.push(`/dashboard/vault/${assetId}`);
         return;
@@ -125,24 +144,22 @@ export default function AddNewAssetPage() {
         </p>
       </div>
 
-      <Card className="border-amber-500/30 bg-amber-500/5 flex items-start gap-3 text-xs">
-        <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-        <p className="text-[var(--text-secondary)] leading-relaxed">
-          <strong className="text-[var(--text-primary)]">Security Reminder:</strong> Do
-          not enter banking passwords, ATM PINs, OTPs, or cryptocurrency seed phrases. Automatic checks can miss credentials.
-          Use masked identifiers (e.g., <code>POL-****-8841</code>) and institutional
-          instructions.
-        </p>
-      </Card>
+      <Callout tone="warning" heading="Keep credentials in a password manager">
+        Record where to find the credentials. Use masked references such as <code>POL-****-8841</code>.
+      </Callout>
+
+      <Stepper aria-label="Asset setup steps" steps={steps} current={step} />
 
       <Card>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
+            <Callout tone="danger" role="alert">
               {error}
-            </div>
+            </Callout>
           )}
 
+          <h2 ref={heading} tabIndex={-1} className="font-serif text-2xl">{steps[step].label}</h2>
+          <fieldset hidden={step !== 0} className="space-y-4" disabled={step !== 0}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <FieldLabel htmlFor="name">Asset Name</FieldLabel>
@@ -213,6 +230,8 @@ export default function AddNewAssetPage() {
             />
           </div>
 
+          </fieldset>
+          <fieldset hidden={step !== 1} className="space-y-4" disabled={step !== 1}>
           <div>
             <FieldLabel htmlFor="conditions">Conditional Access Rules</FieldLabel>
             <Input
@@ -244,7 +263,7 @@ export default function AddNewAssetPage() {
                 type="checkbox"
                 checked={isEssential}
                 onChange={(e) => setIsEssential(e.target.checked)}
-                className="rounded border-[var(--border)] accent-emerald-500"
+                className="rounded border-[var(--border)] accent-accent"
               />
               <label htmlFor="isEssential" className="text-sm text-[var(--text-primary)]">
                 Count toward Estate Readiness essential assets
@@ -252,7 +271,14 @@ export default function AddNewAssetPage() {
             </div>
           </div>
 
-          {/* Drag-and-drop encrypted upload */}
+          </fieldset>
+          <fieldset hidden={step !== 2} className="space-y-4" disabled={step !== 2}>
+          <dl className="grid gap-3 rounded-lg bg-surface-muted p-4 text-sm sm:grid-cols-2">
+            <div><dt className="text-ink-muted">Asset name</dt><dd className="break-words font-medium">{name}</dd></div>
+            <div><dt className="text-ink-muted">Category</dt><dd>{ASSET_CATEGORY_LABELS[category]}</dd></div>
+            <div><dt className="text-ink-muted">Access rules</dt><dd className="break-words">{accessConditions}</dd></div>
+            <div><dt className="text-ink-muted">Sensitivity</dt><dd className="capitalize">{sensitivityLevel}</dd></div>
+          </dl>
           <div>
             <FieldLabel>Encrypted Document Attachment (Optional, max 20 MB)</FieldLabel>
             <div
@@ -269,11 +295,11 @@ export default function AddNewAssetPage() {
               }}
               className={`rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
                 dragActive
-                  ? "border-emerald-500 bg-emerald-500/10"
+                  ? "border-accent bg-accent-soft"
                   : "border-[var(--border)] bg-[var(--surface-muted)]"
               }`}
             >
-              <UploadCloud className="w-7 h-7 text-emerald-500 mx-auto mb-2" />
+              <UploadCloud className="w-7 h-7 text-accent mx-auto mb-2" />
               <p className="text-sm font-medium">
                 {selectedFile
                   ? `Selected: ${selectedFile.name} (${Math.ceil(selectedFile.size / 1024)} KB)`
@@ -282,28 +308,24 @@ export default function AddNewAssetPage() {
               <p className="text-xs text-[var(--text-secondary)] mt-1">
                 Validated by file signature and encrypted with AES-256-GCM before saving.
               </p>
-              <label className="inline-block mt-3">
-                <span className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium hover:bg-zinc-500/10">
-                  Browse File
-                </span>
+              <label className="mt-3 block text-sm">
+                <span className="sr-only">Choose encrypted attachment</span>
                 <input
                   type="file"
-                  className="hidden"
+                  className="max-w-full rounded-lg text-sm file:mr-2 file:rounded-lg file:border file:border-line-strong file:bg-surface file:px-3 file:py-2 file:text-ink"
                   accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.md,.json,.docx"
                   onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                 />
               </label>
             </div>
           </div>
+          </fieldset>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Link href="/dashboard/vault">
-              <Button type="button" variant="secondary">
-                Cancel
-              </Button>
-            </Link>
-            <Button type="submit" disabled={saving || !estateId}>
-              {saving ? "Encrypting & Saving..." : "Save Encrypted Asset"}
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            {step > 0 ? <Button type="button" variant="secondary" onClick={() => goTo(step - 1)}>Back</Button>
+              : <Link href="/dashboard/vault" className={buttonVariants({ variant: "secondary" })}>Cancel</Link>}
+            <Button type="submit" loading={saving} disabled={step === 2 && !estateId}>
+              {saving ? "Encrypting & Saving..." : step === 2 ? "Save Encrypted Asset" : "Continue"}
             </Button>
           </div>
         </form>

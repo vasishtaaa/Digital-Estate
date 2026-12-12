@@ -1,10 +1,11 @@
 "use client";
 
 import React, { Suspense, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { DigitalEstateLogo } from "@/components/brand/logo";
-import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
+import { AuthShell } from "@/components/layout/auth-shell";
+import { Button, FieldLabel, Input, Skeleton } from "@/components/ui/primitives";
+import { Callout } from "@/components/ui/callout";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/components/providers/toast-provider";
 
 function ResetPasswordForm() {
@@ -36,17 +37,18 @@ function ResetPasswordForm() {
   };
 
   return (
-    <Card>
       <form onSubmit={submit} className="space-y-4">
         {error && (
-          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
+          <Callout tone="danger" role="alert">
             {error}
-          </div>
+          </Callout>
         )}
         {!params.get("code") && !params.get("token") && <div>
           <FieldLabel htmlFor="token">Reset token</FieldLabel>
           <Input
             id="token"
+            type="password"
+            autoComplete="off"
             required
             value={token}
             onChange={(e) => setToken(e.target.value)}
@@ -54,37 +56,28 @@ function ResetPasswordForm() {
         </div>}
         <div>
           <FieldLabel htmlFor="newPassword">New password</FieldLabel>
-          <Input
+          <PasswordInput
             id="newPassword"
-            type="password"
+            autoComplete="new-password"
+            showStrength
             required
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="StrongNewPass2026"
           />
         </div>
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="w-full" loading={loading}>
           {loading ? "Updating..." : "Reset Password"}
         </Button>
       </form>
-    </Card>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] px-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex justify-center">
-            <DigitalEstateLogo />
-          </Link>
-          <h1 className="text-2xl font-semibold pt-2">Set a new password</h1>
-        </div>
-        <Suspense fallback={<Card>Loading...</Card>}>
+    <AuthShell heading="Set a new password" description="Choose a new password for your vault.">
+        <Suspense fallback={<Skeleton className="h-40" />}>
           <ResetPasswordForm />
         </Suspense>
-      </div>
-    </div>
+    </AuthShell>
   );
 }

@@ -3,7 +3,7 @@ import { HeartPulse, Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import styles from "./emergency-card-view.module.css";
 
-interface EmergencyCardDetails {
+export interface EmergencyCardDetails {
   preferredName?: string;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
@@ -15,7 +15,7 @@ interface EmergencyCardDetails {
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
-export function EmergencyCardView({ card, qrSrc, preview = false }: { card: EmergencyCardDetails; qrSrc?: string; preview?: boolean }) {
+export function EmergencyCardView({ card, qrSrc, preview = false, printable }: { card: EmergencyCardDetails; qrSrc?: string; preview?: boolean; printable?: boolean }) {
   const phone = card.emergencyContactPhone?.trim();
   const number = phone?.replace(/[^+\d]/g, "");
   const callable = number && /^\+?\d{3,15}$/.test(number);
@@ -23,7 +23,7 @@ export function EmergencyCardView({ card, qrSrc, preview = false }: { card: Emer
   const Heading = preview ? "h2" : "h1";
 
   return (
-    <article className={cn(styles.card, "mx-auto max-w-xl space-y-5 rounded-xl border border-line bg-surface p-5 text-xl text-ink sm:p-7")}>
+    <article data-emergency-print={printable || undefined} className={cn(styles.card, "mx-auto max-w-xl space-y-5 rounded-xl border border-line bg-surface p-5 text-xl text-ink sm:p-7")}>
       <header>
         <p className="text-sm font-medium text-ink-muted">Emergency information</p>
         <Heading className="mt-1 break-words font-serif text-4xl font-semibold leading-tight">{card.preferredName || "Emergency card"}</Heading>
@@ -51,7 +51,7 @@ export function EmergencyCardView({ card, qrSrc, preview = false }: { card: Emer
         {Number.isFinite(updated) && <p>Last updated <time dateTime={card.updatedAt}>{dateFormat.format(updated)}</time></p>}
         <p>Shared by the card owner through DigitalEstate.</p>
       </footer>
-      {qrSrc && <Image className={styles.printQr} src={qrSrc} unoptimized width={112} height={112} alt="DigitalEstate Emergency QR Code" />}
+      {qrSrc && <Image className={styles.printQr} src={qrSrc} unoptimized width={112} height={112} alt="QR code for the public emergency card" />}
     </article>
   );
 }

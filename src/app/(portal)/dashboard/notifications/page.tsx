@@ -1,136 +1,99 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, CheckCheck, Mail } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
-import { formatDateTime } from "@/lib/utils";
+import { Bell, Mail } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { RelativeTime } from "@/components/ui/relative-time";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusPill } from "@/components/ui/status-pill";
+import { safeRelativePath } from "@/lib/safe-relative-path";
 import type { NotificationItem } from "@/types/database";
 
-export default function NotificationsPage() {
-  const [items, setItems] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
+const day = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" });
 
-  const [reloadKey, setReloadKey] = useState(0);
-  const load = useCallback(() => setReloadKey((k) => k + 1), []);
+export default function NotificationsPage() {
+  const router = useRouter();
+  const [items, setItems] = useState<NotificationItem[] | null>(null);
+  const [now, setNow] = useState(0);
+  const [reload, setReload] = useState(0);
+  const [error, setError] = useState("");
+  const [marking, setMarking] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/notifications")
-      .then(async (res) => {
-        if (cancelled) return;
-        if (res.ok) {
-          const data = await res.json();
-          setItems(data.notifications || []);
-        }
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) setLoading(false);
+    const controller = new AbortController();
+    fetch("/api/notifications", { signal: controller.signal }).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!controller.signal.aborted) { setItems(data.notifications); setNow(Date.now()); setError(""); }
+    }).catch(() => { if (!controller.signal.aborted) setError("Could not load notifications."); });
+    return () => controller.abort();
+  }, [reload]);
+
+  async function mark(notificationId?: string) {
+    setMarking(true);
+    setError("");
+    try {
+      const response = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(notificationId ? { notificationId } : { markAll: true }),
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
+      if (!response.ok) throw new Error();
+      setItems((current) => current?.map((item) => !notificationId || item.id === notificationId ? { ...item, is_read: true } : item) ?? null);
+      router.refresh();
+    } catch {
+      setError("Could not mark notifications as read. Try again.");
+    } finally {
+      setMarking(false);
+    }
+  }
 
-  const markAll = async () => {
-    await fetch("/api/notifications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ markAll: true }),
-    });
-    await load();
-  };
-
-  const markOne = async (id: string) => {
-    await fetch("/api/notifications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notificationId: id }),
-    });
-    await load();
-  };
-
-  if (loading) return <Skeleton className="h-80 w-full" />;
+  const groups = new Map<string, NotificationItem[]>();
+  for (const item of items ?? []) {
+    const timestamp = Date.parse(item.created_at);
+    const key = Number.isFinite(timestamp) ? day.format(timestamp) : "Date unavailable";
+    const entries = groups.get(key) ?? [];
+    entries.push(item);
+    groups.set(key, entries);
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Notifications &amp; Email Simulator
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Real-time security alerts. When external SMTP/Resend credentials are not
-            configured, email dispatches appear clearly labeled as Dev Simulator messages.
-          </p>
-        </div>
-        {items.some((n) => !n.is_read) && (
-          <Button variant="secondary" size="sm" onClick={markAll}>
-            <CheckCheck className="w-4 h-4" />
-            Mark All Read
-          </Button>
-        )}
-      </div>
-
-      {items.length === 0 ? (
-        <EmptyState
-          icon={<Bell className="w-5 h-5" />}
-          title="No notifications"
-          description="Safety check-in reminders, invitations, and verification alerts appear here."
-        />
-      ) : (
-        <div className="space-y-3">
-          {items.map((n) => (
-            <Card
-              key={n.id}
-              className={`space-y-2 ${!n.is_read ? "border-emerald-500/40" : ""}`}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {!n.is_read && <Badge tone="emerald">Unread</Badge>}
-                  <Badge tone="zinc">{n.type.replaceAll("_", " ")}</Badge>
-                  {n.delivery_channel === "dev_simulator" && (
-                    <Badge tone="amber">Dev Email Simulator</Badge>
-                  )}
+    <div className="space-y-5">
+      <PageHeader heading="Notifications" description="Check-in reminders, invitations, and updates on access requests."
+        action={items?.some((item) => !item.is_read) && <Button type="button" variant="secondary" loading={marking} onClick={() => { void mark(); }}>Mark all read</Button>} />
+      {error && <Callout tone="danger" role="alert">{error}{!items && <Button type="button" variant="secondary" onClick={() => { setError(""); setReload((value) => value + 1); }}>Try again</Button>}</Callout>}
+      {!items && !error && <Skeleton className="h-60" />}
+      {items?.length === 0 && <EmptyState title="No notifications" description="Updates will appear here when there’s something to review." />}
+      {[...groups.entries()].map(([date, entries]) => (
+        <section key={date} className="space-y-2">
+          <h2 className="border-b border-line pb-2 font-serif text-xl font-semibold">{date}</h2>
+          <ul className="divide-y divide-line">
+            {entries.map((item) => {
+              const link = safeRelativePath(item.action_url);
+              return <li key={item.id} className="space-y-2 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {!item.is_read && <StatusPill tone="emerald">Unread</StatusPill>}
+                  {item.delivery_channel === "dev_simulator" && <Badge tone="amber">Dev Email Simulator</Badge>}
+                  <RelativeTime date={item.created_at} now={now} className="text-xs text-ink-muted" />
                 </div>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {formatDateTime(n.created_at)}
-                </span>
-              </div>
-              <h3 className="text-sm font-semibold">{n.title}</h3>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                {n.message}
-              </p>
-              {n.email_preview && (
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-2.5 text-[11px] text-[var(--text-secondary)] flex items-start gap-2">
-                  <Mail className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                  <span>{n.email_preview}</span>
+                <h3 className="flex items-start gap-2 text-base font-semibold"><Bell aria-hidden className="mt-1 size-4 shrink-0 text-accent" />{item.title}</h3>
+                <p className="break-words text-sm text-ink-muted">{item.message}</p>
+                {item.email_preview && <div className="flex items-start gap-2 rounded-lg bg-surface-muted p-2 text-sm text-ink-muted"><Mail aria-hidden className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 break-words">{item.email_preview}</span></div>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {link && <Link href={link} className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline">Open details</Link>}
+                  {!item.is_read && <Button type="button" size="sm" variant="ghost" disabled={marking} onClick={() => { void mark(item.id); }}>Mark as read</Button>}
                 </div>
-              )}
-              <div className="flex items-center gap-3 pt-1">
-                {n.action_url && (
-                  <Link
-                    href={n.action_url}
-                    className="text-xs text-emerald-400 hover:underline"
-                  >
-                    Open Action Link
-                  </Link>
-                )}
-                {!n.is_read && (
-                  <button
-                    type="button"
-                    onClick={() => markOne(n.id)}
-                    className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    Mark as read
-                  </button>
-                )}
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
+              </li>;
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

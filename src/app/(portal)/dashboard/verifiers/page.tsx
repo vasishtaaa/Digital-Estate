@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Copy, ShieldCheck, Trash2, UserCheck } from "lucide-react";
+import { ShieldCheck, UserCheck } from "lucide-react";
 import {
   Badge,
   Button,
@@ -12,6 +12,10 @@ import {
   Skeleton,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { PersonCard } from "@/components/estate/person-card";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { Callout } from "@/components/ui/callout";
+import { CopyButton } from "@/components/ui/copy-button";
 import type { TrustedVerifier } from "@/types/database";
 
 export default function TrustedVerifiersPage() {
@@ -61,7 +65,7 @@ export default function TrustedVerifiersPage() {
       toast({ kind: "error", title: "Could not invite verifier", description: data.error });
       return;
     }
-    setInviteUrl(data.invitationUrl);
+    setInviteUrl(data.invitationUrl ? new URL(data.invitationUrl, window.location.origin).href : null);
     setFullName("");
     setEmail("");
     toast({ kind: "success", title: "Trusted Verifier invitation created" });
@@ -72,10 +76,9 @@ export default function TrustedVerifiersPage() {
     const res = await fetch(`/api/verifiers?verifierId=${verifierId}`, {
       method: "DELETE",
     });
-    if (res.ok) {
-      toast({ kind: "success", title: "Trusted Verifier removed" });
-      await load();
-    }
+    if (!res.ok) throw new Error("Could not remove verifier");
+    toast({ kind: "success", title: "Trusted Verifier removed" });
+    await load();
   };
 
   if (loading) return <Skeleton className="h-80 w-full" />;
@@ -100,7 +103,7 @@ export default function TrustedVerifiersPage() {
       <Card>
         <form onSubmit={handleInvite} className="space-y-4">
           <h2 className="text-base font-semibold flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+            <ShieldCheck className="w-4 h-4 text-accent" />
             Appoint Trusted Verifier
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -140,19 +143,10 @@ export default function TrustedVerifiersPage() {
         </form>
 
         {inviteUrl && (
-          <div className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs flex items-center justify-between gap-2">
-            <code className="truncate">{inviteUrl}</code>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                navigator.clipboard.writeText(`${window.location.origin}${inviteUrl}`);
-                toast({ kind: "info", title: "Verifier invite link copied" });
-              }}
-            >
-              <Copy className="w-3.5 h-3.5" />
-            </Button>
-          </div>
+          <Callout className="mt-4" tone="success" heading="Verifier invitation ready">
+            <p>This personal link is for the person you just invited.</p>
+            <CopyButton text={inviteUrl} label="Copy invitation link" />
+          </Callout>
         )}
       </Card>
 
@@ -167,40 +161,15 @@ export default function TrustedVerifiersPage() {
         ) : (
           <div className="divide-y divide-[var(--border)]">
             {verifiers.map((v) => (
-              <div
-                key={v.id}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium">{v.full_name}</p>
-                    <Badge
-                      tone={
-                        v.status === "accepted"
-                          ? "emerald"
-                          : v.status === "invited"
-                            ? "amber"
-                            : "rose"
-                      }
-                    >
-                      {v.status}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {v.email} • {v.relationship}
-                  </p>
-                </div>
-                {v.status !== "revoked" && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleRevoke(v.id)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    Remove
-                  </Button>
-                )}
-              </div>
+              <PersonCard key={v.id} name={v.full_name} relationship={v.relationship} status={v.status}
+                detail="Independent review"
+                actions={v.status !== "revoked" && <ConfirmedAction
+                  trigger={<Button size="sm" variant="danger" type="button">Remove</Button>}
+                  heading={`Remove ${v.full_name}?`}
+                  consequence="They will lose the ability to review access requests for this estate."
+                  confirmLabel="Remove verifier" onConfirm={() => handleRevoke(v.id)}
+                />}
+              />
             ))}
           </div>
         )}

@@ -155,10 +155,10 @@ export function DemoControlPanel() {
 
   return (
     <div className="space-y-6">
-      <Card className="border-amber-500/30 bg-amber-500/5">
+      <Card className="border-brass/30 bg-brass-soft">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-amber-400">
+            <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-brass">
               Isolated Evaluation Sandbox · Simulated Operations
             </p>
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
@@ -228,7 +228,7 @@ export function DemoControlPanel() {
       <Card className="space-y-4">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2">
-            <Users className="w-4 h-4 text-emerald-500" />
+            <Users className="w-4 h-4 text-accent" />
             1. Switch Fictional Evaluation Personas
           </h2>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
@@ -243,13 +243,13 @@ export function DemoControlPanel() {
                 key={acc.key}
                 className={`rounded-lg border p-3.5 flex flex-col justify-between gap-3 ${
                   isCurrent
-                    ? "border-emerald-500/50 bg-emerald-500/10"
+                    ? "border-accent/50 bg-accent-soft"
                     : "border-[var(--border)] bg-[var(--surface-muted)]"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-emerald-400">
+                    <span className="text-xs font-semibold text-accent">
                       {acc.roleLabel}
                     </span>
                     {isCurrent && <Badge tone="emerald">Active</Badge>}
@@ -286,7 +286,7 @@ export function DemoControlPanel() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="space-y-4">
           <h2 className="text-base font-semibold flex items-center gap-2">
-            <Clock className="w-4 h-4 text-amber-400" />
+            <Clock className="w-4 h-4 text-brass" />
             2. Simulate Check-in &amp; Verification Triggers
           </h2>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -339,7 +339,7 @@ export function DemoControlPanel() {
 
         <Card className="space-y-4">
           <h2 className="text-base font-semibold flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-rose-400" />
+            <ShieldAlert className="w-4 h-4 text-danger" />
             3. Test Server-Side Unauthorized Access Blocking
           </h2>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -358,8 +358,8 @@ export function DemoControlPanel() {
             Run Unauthorized Cross-Beneficiary Download Probe
           </Button>
           {probeResult && (
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs space-y-1">
-              <p className="font-semibold text-emerald-400 flex items-center gap-1.5">
+            <div className="rounded-lg border border-accent/30 bg-accent-soft p-3.5 text-xs space-y-1">
+              <p className="font-semibold text-accent flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4" />
                 Server Access Control Decision: {probeResult.blocked ? "BLOCKED (403)" : "ALLOWED"}
               </p>
@@ -379,7 +379,7 @@ export function DemoControlPanel() {
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-emerald-500" />
+            <UserCheck className="w-4 h-4 text-accent" />
             Recent Demo Audit Trail
           </h2>
           <span className="text-xs text-[var(--text-secondary)]">Append-only log</span>

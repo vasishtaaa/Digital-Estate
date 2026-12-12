@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ExternalLink, QrCode, RefreshCw, Shield } from "lucide-react";
 import {
   Badge,
@@ -13,6 +14,9 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { EmergencyCardView, type EmergencyCardDetails } from "@/components/estate/emergency-card-view";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 
 export default function EmergencyCardPage() {
   const { toast } = useToast();
@@ -25,6 +29,8 @@ export default function EmergencyCardPage() {
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  const [savedCard, setSavedCard] = useState<EmergencyCardDetails>();
 
   const [preferredName, setPreferredName] = useState("");
   const [contactName, setContactName] = useState("");
@@ -54,6 +60,9 @@ export default function EmergencyCardPage() {
           setQrDataUrl(data.qrDataUrl);
           setPublicUrl(data.publicUrl);
           if (data.card) {
+            setSavedCard({ preferredName: data.card.preferred_name, emergencyContactName: data.card.emergency_contact_name,
+              emergencyContactPhone: data.card.emergency_contact_phone, bloodGroup: data.card.blood_group,
+              medicalNotes: data.card.medical_notes, generalInstructions: data.card.general_instructions, updatedAt: data.card.updated_at });
             setPreferredName(data.card.preferred_name);
             setContactName(data.card.emergency_contact_name);
             setContactPhone(data.card.emergency_contact_phone);
@@ -108,6 +117,9 @@ export default function EmergencyCardPage() {
     setSavedActive(Boolean(data.card.is_active && !data.card.revoked_at));
     setQrDataUrl(data.qrDataUrl);
     setPublicUrl(data.publicUrl);
+    setSavedCard({ preferredName, emergencyContactName: contactName, emergencyContactPhone: contactPhone,
+      bloodGroup, medicalNotes, generalInstructions: instructions, updatedAt: data.card.updated_at });
+    setRevokeOpen(false);
     toast({
       kind: "success",
       title: rotateToken
@@ -151,7 +163,8 @@ export default function EmergencyCardPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              save(false);
+              if (savedActive && !isActive) setRevokeOpen(true);
+              else void save(false);
             }}
             className="space-y-4"
           >
@@ -227,7 +240,7 @@ export default function EmergencyCardPage() {
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="accent-emerald-500"
+                className="accent-accent"
               />
               <label htmlFor="cardActive" className="text-sm">
                 Enable public QR access (uncheck and save to revoke)
@@ -237,25 +250,26 @@ export default function EmergencyCardPage() {
             <div className="flex flex-wrap gap-2 pt-2">
               <Button type="submit" disabled={saving || !estateId}>{saving ? "Saving…" : "Save & Generate QR"}</Button>
               {publicUrl && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={saving || !estateId}
-                  onClick={() => save(true)}
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  Rotate Token
-                </Button>
+                <ConfirmedAction
+                  trigger={<Button type="button" variant="secondary" disabled={saving || !estateId || !isActive}><RefreshCw aria-hidden className="size-4" />Replace QR code</Button>}
+                  heading="Replace the public QR code?"
+                  consequence="The current QR code and link will stop opening this card. Share the new code with the people who need it."
+                  confirmLabel="Replace QR code"
+                  onConfirm={() => save(true)}
+                />
               )}
             </div>
             </fieldset>
           </form>
+          <AlertDialog open={revokeOpen} onOpenChange={setRevokeOpen} heading="Revoke public card access?"
+            description="People who scan the current code will see the unavailable page. You can restore public access by saving the card again."
+            confirmLabel="Revoke public access" busy={saving} onConfirm={() => { void save(false); }} />
         </Card>
 
         <Card className="flex flex-col items-center justify-between text-center gap-4">
           <div className="space-y-1">
             <div className="flex items-center justify-center gap-2">
-              <QrCode className="w-4 h-4 text-emerald-500" />
+              <QrCode className="w-4 h-4 text-accent" />
               <h2 className="text-base font-semibold">Live QR Pass</h2>
             </div>
             <div role="status">
@@ -270,9 +284,11 @@ export default function EmergencyCardPage() {
           </div>
 
           {canShare && qrDataUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image
               src={qrDataUrl}
+              unoptimized
+              width={208}
+              height={208}
               alt="DigitalEstate Emergency QR Code"
               className="w-52 h-52 rounded-xl border border-[var(--border)] bg-white p-2"
             />
@@ -283,18 +299,22 @@ export default function EmergencyCardPage() {
           )}
 
           {canShare && publicUrl && (
+            <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               href={publicUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-accent hover:underline"
             >
               Open Public Card View <ExternalLink className="w-3.5 h-3.5" />
             </Link>
+            {qrDataUrl && <a href={qrDataUrl} download="digitalestate-emergency-qr.png" className="inline-flex min-h-11 items-center text-sm text-accent underline">Download PNG</a>}
+            {savedCard && <Button type="button" variant="secondary" onClick={() => window.print()}>Print card</Button>}
+            </div>
           )}
 
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-[11px] text-[var(--text-secondary)] flex items-start gap-2 text-left">
-            <Shield className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+            <Shield className="w-4 h-4 text-accent shrink-0 mt-0.5" />
             <span>
               The QR encodes only a random URL token—zero private data is embedded in the
               QR image.
@@ -302,6 +322,14 @@ export default function EmergencyCardPage() {
           </div>
         </Card>
       </div>
+      <section aria-label="Live preview" className="space-y-3 print:hidden">
+        <h2 className="font-serif text-2xl font-semibold">Live preview</h2>
+        <EmergencyCardView preview card={{ preferredName, emergencyContactName: contactName, emergencyContactPhone: contactPhone,
+          bloodGroup, medicalNotes, generalInstructions: instructions, updatedAt: savedCard?.updatedAt }} />
+      </section>
+      {canShare && savedCard && qrDataUrl && <div className="hidden print:block" aria-hidden>
+        <EmergencyCardView card={savedCard} qrSrc={qrDataUrl} preview printable />
+      </div>}
     </div>
   );
 }

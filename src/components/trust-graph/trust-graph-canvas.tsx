@@ -1,5 +1,6 @@
 "use client";
 
+import "@xyflow/react/dist/style.css";
 import { useMemo, useRef, useState } from "react";
 import {
   ReactFlow, Controls, MiniMap, Handle, Position, MarkerType,

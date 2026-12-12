@@ -76,7 +76,7 @@ export function PolicySpecimen() {
               onClick={() => setActiveId(stage.id)}
               className={`px-3.5 py-2.5 text-left text-xs font-medium transition-colors border-b-2 cursor-pointer ${
                 isCurrent
-                  ? "border-emerald-500 text-[var(--text-primary)] bg-[var(--surface)]"
+                  ? "border-accent text-[var(--text-primary)] bg-[var(--surface)]"
                   : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >

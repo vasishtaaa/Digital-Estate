@@ -77,9 +77,9 @@ function InvitationsContent() {
       </div>
 
       {tokenFromUrl && (
-        <Card className="border-emerald-500/40 bg-emerald-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Card className="border-accent/40 bg-accent-soft flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold">Direct Invitation Token Detected</p>
+            <p className="text-sm font-semibold">You have an estate invitation</p>
             <p className="text-xs text-[var(--text-secondary)]">
               Confirm whether you wish to accept or decline this estate role.
             </p>
@@ -133,6 +133,11 @@ function InvitationsContent() {
                 </div>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
                   Invited by {inv.ownerName} • Expires {formatDateTime(inv.expires_at)}
+                </p>
+                <p className="mt-2 max-w-[45ch] text-sm text-ink-muted">
+                  {inv.role_type === "beneficiary"
+                    ? "This role lets you see the records assigned to you. Their contents stay sealed until the estate grants access."
+                    : "This role lets you review access requests independently. Your workspace shows the request and supporting evidence."}
                 </p>
               </div>
               {inv.status === "pending" && (

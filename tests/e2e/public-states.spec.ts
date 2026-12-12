@@ -55,3 +55,20 @@ test("per-request script policy allows landing and sign-in hydration", async ({ 
     expect(await page.locator("html").getAttribute("data-csp-violation")).toBeNull();
   }
 });
+
+test("the sign-in password can be revealed and masked without submitting", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/login");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("example-password");
+  await expect(password).toHaveAttribute("type", "password");
+
+  const show = page.getByRole("button", { name: "Show password" });
+  await show.focus();
+  await page.keyboard.press("Space");
+  await expect(password).toHaveAttribute("type", "text");
+
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue("example-password");
+});

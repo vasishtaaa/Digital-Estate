@@ -2,7 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
-import { Button } from "@/components/ui/primitives";
+import { EditorialContents } from "@/components/layout/editorial-contents";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "About DigitalEstate" };
 
@@ -10,9 +11,9 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)]">
       <PublicHeader />
-      <main className="flex-1 mx-auto max-w-4xl px-4 sm:px-6 py-16 space-y-10">
+      <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-(--gutter) py-12">
         <div className="space-y-4 border-b border-[var(--border)] pb-8">
-          <p className="text-xs font-mono uppercase tracking-[0.16em] text-emerald-500">
+          <p className="text-xs font-mono uppercase tracking-[0.16em] text-accent">
             About DigitalEstate
           </p>
           <h1 className="font-editorial text-4xl tracking-tight">
@@ -26,16 +27,16 @@ export default function AboutPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="space-y-2">
+        <EditorialContents sections={[{ id: "role", title: "What DigitalEstate does" }, { id: "scope", title: "Legal and credential scope" }]}>
+          <section id="role" className="scroll-mt-24 space-y-2">
             <h2 className="text-base font-semibold">Operational Role</h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               DigitalEstate catalogs essential asset references across 11 categories,
               encrypts attached documents with AES-256-GCM, links beneficiaries with
               per-asset rules, and coordinates multi-person emergency verification.
             </p>
-          </div>
-          <div className="space-y-2">
+          </section>
+          <section id="scope" className="scroll-mt-24 space-y-2">
             <h2 className="text-base font-semibold">Legal &amp; Credential Scope</h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               DigitalEstate supports authorized information handoff and organizational
@@ -43,16 +44,12 @@ export default function AboutPage() {
               transfer property title or financial custody, and it warns against storing
               raw banking passwords, PINs, OTPs, or cryptocurrency seed phrases.
             </p>
-          </div>
-        </div>
+          </section>
+        </EditorialContents>
 
         <div className="flex flex-wrap gap-3 pt-2 border-t border-[var(--border)]">
-          <Link href="/how-it-works">
-            <Button>Read the Release Workflow</Button>
-          </Link>
-          <Link href="/security">
-            <Button variant="secondary">Inspect Security Architecture</Button>
-          </Link>
+          <Link href="/how-it-works" className={buttonVariants()}>Read the release workflow</Link>
+          <Link href="/security" className={buttonVariants({ variant: "secondary" })}>Review security controls</Link>
         </div>
       </main>
       <PublicFooter />

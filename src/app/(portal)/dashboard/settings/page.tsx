@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { KeyRound, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
 import {
   Badge,
   Button,
@@ -11,6 +14,10 @@ import {
   Skeleton,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { Callout } from "@/components/ui/callout";
+import { CopyButton } from "@/components/ui/copy-button";
+import { OtpInput } from "@/components/ui/otp-input";
 import { formatDateTime } from "@/lib/utils";
 
 interface AccountResponse {
@@ -35,8 +42,11 @@ interface AccountResponse {
 
 export default function AccountSettingsPage() {
   const { toast } = useToast();
+  const router = useRouter();
   const [data, setData] = useState<AccountResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [mfaResult, setMfaResult] = useState("");
 
   const [fullName, setFullName] = useState("");
   const [preferredName, setPreferredName] = useState("");
@@ -44,7 +54,7 @@ export default function AccountSettingsPage() {
 
   const [mfaSetup, setMfaSetup] = useState<{
     secret: string;
-    otpauthUri: string;
+    qr?: string;
   } | null>(null);
   const [totpCode, setTotpCode] = useState("");
 
@@ -62,11 +72,12 @@ export default function AccountSettingsPage() {
           setFullName(json.user.full_name);
           setPreferredName(json.user.preferred_name || "");
           setPhone(json.user.phone || "");
-        }
+          setFailed(false);
+        } else setFailed(true);
         setLoading(false);
       })
       .catch(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) { setFailed(true); setLoading(false); }
       });
     return () => {
       cancelled = true;
@@ -96,9 +107,13 @@ export default function AccountSettingsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "begin" }),
     });
-    if (res.ok) {
-      setMfaSetup(await res.json());
+    if (!res.ok) {
+      toast({ kind: "error", title: "Could not start two-step setup" });
+      return;
     }
+    const { secret, otpauthUri } = await res.json();
+    const qr = await import("qrcode").then(({ toDataURL }) => toDataURL(otpauthUri, { width: 180, margin: 2 })).catch(() => undefined);
+    setMfaSetup({ secret, qr });
   };
 
   const confirmMfa = async (e: React.FormEvent) => {
@@ -115,6 +130,7 @@ export default function AccountSettingsPage() {
     }
     setMfaSetup(null);
     setTotpCode("");
+    setMfaResult("Two-step verification is on.");
     toast({ kind: "success", title: "TOTP Multi-Factor Authentication enabled" });
     await load();
   };
@@ -129,6 +145,7 @@ export default function AccountSettingsPage() {
     });
     if (res.ok) {
       toast({ kind: "info", title: "TOTP MFA disabled" });
+      setMfaResult("Two-step verification is off.");
       setTotpCode("");
       await load();
     } else {
@@ -137,11 +154,22 @@ export default function AccountSettingsPage() {
   };
 
   const revokeSession = async (sessionId: string) => {
-    await fetch(`/api/auth/me?sessionId=${sessionId}`, { method: "DELETE" });
+    const response = await fetch(`/api/auth/me?sessionId=${sessionId}`, { method: "DELETE" });
+    if (!response.ok) throw new Error();
     toast({ kind: "success", title: "Session revoked" });
     await load();
   };
 
+  async function signOutEverywhere() {
+    const response = await fetch("/api/auth/me", { method: "DELETE" });
+    if (!response.ok) throw new Error();
+    router.replace("/login");
+    router.refresh();
+  }
+
+  if (failed && !data) return <Callout tone="danger" heading="Could not load security settings" role="alert">
+    <Button type="button" variant="secondary" onClick={() => { setFailed(false); setLoading(true); load(); }}>Try again</Button>
+  </Callout>;
   if (loading || !data) return <Skeleton className="h-96 w-full" />;
 
   return (
@@ -202,8 +230,8 @@ export default function AccountSettingsPage() {
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-emerald-500" />
-              Multi-Factor Authentication (TOTP)
+              <Smartphone className="w-4 h-4 text-accent" />
+              Two-step verification
             </h2>
             <Badge tone={data.user.mfa_enabled ? "emerald" : "amber"}>
               {data.user.mfa_enabled ? "Enabled" : "Not Enabled"}
@@ -219,26 +247,22 @@ export default function AccountSettingsPage() {
               <FieldLabel htmlFor="disablePassword">Current password</FieldLabel>
               <Input id="disablePassword" type="password" name="password" autoComplete="current-password" required />
               <FieldLabel htmlFor="disableCode">New 6-digit authenticator code</FieldLabel>
-              <Input id="disableCode" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required />
+              <OtpInput id="disableCode" name="code" required />
               <Button variant="danger" type="submit">Disable MFA</Button>
             </form>
           ) : mfaSetup ? (
             <form onSubmit={confirmMfa} className="space-y-3">
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs space-y-1">
-                <p className="font-medium">Authenticator Secret (Base32):</p>
-                <code className="block break-all text-emerald-400">
-                  {mfaSetup.secret}
-                </code>
-              </div>
+              <Callout tone="info" heading="Add DigitalEstate to your authenticator">
+                {mfaSetup.qr && <Image src={mfaSetup.qr} unoptimized alt="Authenticator setup QR code" width={180} height={180} />}
+                <CopyButton text={mfaSetup.secret} label="Copy manual setup key" />
+              </Callout>
               <div>
                 <FieldLabel htmlFor="totpVerify">Enter 6-Digit Code</FieldLabel>
-                <Input
+                <OtpInput
                   id="totpVerify"
                   required
-                  maxLength={6}
                   value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="123456"
+                  onValueChange={setTotpCode}
                 />
               </div>
               <Button type="submit" className="w-full">
@@ -250,6 +274,7 @@ export default function AccountSettingsPage() {
               <KeyRound className="w-4 h-4" /> Set Up Authenticator App
             </Button>
           )}
+          {mfaResult && <Callout tone={data.user.mfa_enabled ? "success" : "warning"} role="status">{mfaResult}</Callout>}
         </Card>
       </div>
 
@@ -268,7 +293,7 @@ export default function AccountSettingsPage() {
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono">{s.ipAddress}</span>
+                    <span className="font-mono">{s.ipAddress ? `Network ····${s.ipAddress.slice(-4)}` : "Network unavailable"}</span>
                     {s.isCurrent && <Badge tone="emerald">Current Session</Badge>}
                   </div>
                   <p className="text-[var(--text-secondary)] truncate max-w-md mt-0.5">
@@ -276,19 +301,21 @@ export default function AccountSettingsPage() {
                   </p>
                 </div>
                 {!s.isCurrent && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => revokeSession(s.id)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    Revoke
-                  </Button>
+                  <ConfirmedAction trigger={<Button type="button" size="sm" variant="secondary">Sign out session</Button>}
+                    heading="Sign out this session?" consequence="The other device will need to sign in again."
+                    confirmLabel="Sign out session" onConfirm={() => revokeSession(s.id)} />
                 )}
               </div>
             ))}
           </div>
         )}
+      </Card>
+      <Card className="space-y-3">
+        <h2 className="font-serif text-2xl font-semibold">Password and session access</h2>
+        <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-accent underline">Request a password reset</Link>
+        {data.sessions.length > 0 && <div><ConfirmedAction trigger={<Button type="button" variant="danger">Sign out everywhere</Button>}
+          heading="Sign out on all devices?" consequence="Every active session, including this one, will end."
+          confirmLabel="Sign out everywhere" typedValue="SIGN OUT" onConfirm={signOutEverywhere} /></div>}
       </Card>
     </div>
   );

@@ -31,10 +31,16 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
       page.getByRole("heading", { name: "Welcome back, Rohan" })
     ).toBeVisible();
 
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("heading", { name: "Welcome back, Rohan" })).toBeVisible();
+
     await page.goto("/dashboard/vault/new");
     await page.getByLabel("Asset Name").fill("Family Medical Insurance");
     await page.getByLabel("Institution / Issuer").fill("Aegis Assurance");
     await page.getByLabel("Masked Reference Number").fill("POL-****-3310");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("button", { name: /Save Encrypted Asset/i }).click();
     await page.waitForURL("**/dashboard/vault/*");
     await expect(
@@ -106,9 +112,13 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     ).toBeVisible();
     await expect(page.getByText("Locked").first()).toBeVisible();
 
+    await page.getByRole("tab", { name: "Request access" }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page
       .getByPlaceholder("Provide verifiable context for the trusted verifiers...")
       .fill("Emergency hospitalization confirmed; submitting life insurance claim.");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page
       .getByRole("button", { name: /Submit Emergency Request/i })
       .click();
@@ -122,6 +132,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
       .getByRole("button", { name: /Approve Request/i })
       .first()
       .click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Confirm approval" }).click();
     await expect(
       page.getByText("Your independent vote has already been recorded.")
     ).toBeVisible();
@@ -133,6 +144,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
       .getByRole("button", { name: /Approve Request/i })
       .first()
       .click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Confirm approval" }).click();
     await expect(page.getByText("approved").first()).toBeVisible();
 
     // 8. Complete Waiting Period & Release in Demo Lab
@@ -148,6 +160,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     await page.getByRole("button", { name: /Enter Portal/i }).nth(1).click();
     await page.waitForURL("**/beneficiary");
     await expect(page.getByText("Released").first()).toBeVisible();
+    await page.getByRole("tab", { name: "Messages for you" }).click();
     await expect(
       page.getByText("Personal Letter & Family Guidance for Marcus")
     ).toBeVisible();
@@ -167,6 +180,27 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     await expect(
       page.getByRole("heading", { name: "System Administrator Console" })
     ).toBeVisible();
+    const adminNav = page.getByRole("navigation", { name: "Admin navigation" });
+    await expect(adminNav).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Account management" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: /eleanor.vance@demo.digitalestate.local/ })).toBeVisible();
+    const search = page.getByRole("searchbox", { name: "Search accounts" });
+    await search.fill("eleanor.vance");
+    await expect(page.getByRole("cell", { name: /eleanor.vance@demo.digitalestate.local/ })).toBeVisible();
+    await expect(page.getByRole("cell", { name: /marcus.vance@demo.digitalestate.local/ })).toHaveCount(0);
+    await search.fill("no-matching-account");
+    await expect(page.getByText("No matching accounts.")).toBeVisible();
+    await search.clear();
+    await page.setViewportSize({ width: 320, height: 812 });
+    await adminNav.getByRole("link", { name: "Audit events" }).click();
+    await expect(page).toHaveURL(/\/admin#audit$/);
+    await expect(page.getByRole("heading", { name: "Recent security audit events" })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/login\?next=%2Fadmin$/);
 
     // 12. Mobile responsiveness on 375x812
     await page.setViewportSize({ width: 375, height: 812 });

@@ -14,6 +14,10 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { AlertDialog } from "@/components/ui/alert-dialog";
+import { Callout } from "@/components/ui/callout";
+import { StatusPill } from "@/components/ui/status-pill";
 import type { Beneficiary } from "@/types/database";
 import { formatDateTime } from "@/lib/utils";
 
@@ -35,6 +39,10 @@ export default function LegacyMessagesPage() {
   const [messages, setMessages] = useState<DecryptedLegacyItem[]>([]);
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [view, setView] = useState<"compose" | string>("compose");
+  const [sealOpen, setSealOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const [beneficiaryId, setBeneficiaryId] = useState("");
   const [title, setTitle] = useState("");
@@ -59,19 +67,20 @@ export default function LegacyMessagesPage() {
             (b: Beneficiary) => b.status !== "revoked"
           );
           if (firstActive) setBeneficiaryId((p) => p || firstActive.id);
-        }
+          setFailed(false);
+        } else setFailed(true);
         setLoading(false);
       })
       .catch(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) { setFailed(true); setLoading(false); }
       });
     return () => {
       cancelled = true;
     };
   }, [reloadKey]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveLetter = async () => {
+    setSaving(true);
     const fd = new FormData();
     fd.append("estateId", estateId);
     fd.append("beneficiaryId", beneficiaryId);
@@ -81,12 +90,13 @@ export default function LegacyMessagesPage() {
     fd.append("releaseCondition", "upon_emergency_grant");
     if (attachment) fd.append("attachment", attachment);
 
-    const res = await fetch("/api/legacy-messages", { method: "POST", body: fd });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast({ kind: "error", title: "Could not save message", description: data.error });
+    const res = await fetch("/api/legacy-messages", { method: "POST", body: fd }).catch(() => null);
+    setSaving(false);
+    if (!res?.ok) {
+      toast({ kind: "error", title: "Could not save message", description: "Review the letter and try again." });
       return;
     }
+    setSealOpen(false);
     setTitle("");
     setBody("");
     setAttachment(null);
@@ -94,24 +104,29 @@ export default function LegacyMessagesPage() {
     await load();
   };
 
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (status === "sealed") setSealOpen(true);
+    else void saveLetter();
+  }
+
   const toggleStatus = async (id: string, next: "draft" | "sealed" | "revoked") => {
     const res = await fetch(`/api/legacy-messages/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: next }),
     });
-    if (res.ok) {
-      toast({ kind: "success", title: `Message marked ${next}` });
-      await load();
-    }
+    if (!res.ok) throw new Error();
+    toast({ kind: "success", title: `Message marked ${next}` });
+    await load();
   };
 
   const deleteMessage = async (id: string) => {
     const res = await fetch(`/api/legacy-messages/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      toast({ kind: "success", title: "Legacy message deleted" });
-      await load();
-    }
+    if (!res.ok) throw new Error();
+    setView("compose");
+    toast({ kind: "success", title: "Legacy message deleted" });
+    await load();
   };
 
   if (loading) return <Skeleton className="h-96 w-full" />;
@@ -126,10 +141,31 @@ export default function LegacyMessagesPage() {
         </p>
       </div>
 
-      <Card>
+      {failed && <Callout tone="danger" role="alert" heading="Could not load your letters">
+        <Button type="button" variant="secondary" onClick={() => { setLoading(true); load(); }}>Try again</Button>
+      </Callout>}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(13rem,1fr)_minmax(0,2.5fr)]">
+      <Card className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-serif text-xl font-semibold">Your letters</h2>
+          <Button variant="secondary" type="button" size="sm" onClick={() => setView("compose")}>New letter</Button>
+        </div>
+        <ul className="divide-y divide-line">
+          {messages.map((message) => <li key={message.id}>
+            <button type="button" aria-pressed={view === message.id}
+              className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left text-sm hover:text-accent"
+              onClick={() => setView(message.id)}>
+              <span className="min-w-0 break-words"><strong>{message.title}</strong><span className="block text-xs text-ink-muted">To {message.beneficiary_name}</span></span>
+              <StatusPill tone={message.status === "sealed" ? "emerald" : "zinc"}>{message.status}</StatusPill>
+            </button>
+          </li>)}
+        </ul>
+        {!messages.length && <p className="text-sm text-ink-muted">Saved drafts and sealed letters will appear here.</p>}
+      </Card>
+      {view === "compose" ? <Card>
         <form onSubmit={submit} className="space-y-4">
           <h2 className="text-base font-semibold flex items-center gap-2">
-            <Lock className="w-4 h-4 text-emerald-500" />
+            <Lock className="w-4 h-4 text-accent" />
             Compose Encrypted Legacy Letter
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -193,16 +229,17 @@ export default function LegacyMessagesPage() {
               type="file"
               accept=".pdf,.png,.jpg,.jpeg,.txt"
               onChange={(e) => setAttachment(e.target.files?.[0] ?? null)}
-              className="text-xs text-[var(--text-secondary)]"
+              aria-label="Attach a file to the letter"
+              className="max-w-full text-xs text-ink-muted"
             />
-            <Button type="submit" disabled={!beneficiaryId}>
-              Encrypt &amp; Save Letter
+            <Button type="submit" disabled={!beneficiaryId} loading={saving}>
+              {status === "sealed" ? "Seal this message" : "Save encrypted draft"}
             </Button>
           </div>
         </form>
-      </Card>
+      </Card> :
 
-      {messages.length === 0 ? (
+      messages.filter((message) => message.id === view).length === 0 ? (
         <EmptyState
           icon={<FileHeart className="w-5 h-5" />}
           title="No legacy messages yet"
@@ -210,7 +247,7 @@ export default function LegacyMessagesPage() {
         />
       ) : (
         <div className="space-y-4">
-          {messages.map((m) => (
+          {messages.filter((message) => message.id === view).map((m) => (
             <Card key={m.id} className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
@@ -234,21 +271,13 @@ export default function LegacyMessagesPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   {m.status === "draft" && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => toggleStatus(m.id, "sealed")}
-                    >
-                      Seal Message
-                    </Button>
+                    <ConfirmedAction trigger={<Button type="button" size="sm" variant="secondary">Seal Message</Button>}
+                      heading={`Seal ${m.title}?`} consequence="The recipient can open this letter after verified access is granted."
+                      confirmLabel="Seal message" onConfirm={() => toggleStatus(m.id, "sealed")} />
                   )}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => deleteMessage(m.id)}
-                  >
-                    <Trash2 className="w-4 h-4 text-rose-400" />
-                  </Button>
+                  <ConfirmedAction trigger={<Button type="button" size="icon" variant="ghost" aria-label="Delete letter"><Trash2 aria-hidden className="size-4 text-danger" /></Button>}
+                    heading={`Delete ${m.title}?`} consequence="The letter and its attached file will be permanently removed."
+                    confirmLabel="Delete letter" onConfirm={() => deleteMessage(m.id)} />
                 </div>
               </div>
               <p className="text-sm whitespace-pre-wrap rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
@@ -257,7 +286,7 @@ export default function LegacyMessagesPage() {
               {m.attachment_filename && (
                 <a
                   href={`/api/legacy-messages/${m.id}?attachment=1`}
-                  className="text-xs text-emerald-400 underline inline-block"
+                  className="text-xs text-accent underline inline-block"
                 >
                   Download encrypted attachment ({m.attachment_filename})
                 </a>
@@ -266,6 +295,10 @@ export default function LegacyMessagesPage() {
           ))}
         </div>
       )}
+      </div>
+      <AlertDialog open={sealOpen} onOpenChange={setSealOpen} heading={`Seal ${title}?`}
+        description="The letter will be encrypted. The recipient can open it after verified access is granted."
+        confirmLabel="Seal this message" onConfirm={() => { void saveLetter(); }} busy={saving} />
     </div>
   );
 }

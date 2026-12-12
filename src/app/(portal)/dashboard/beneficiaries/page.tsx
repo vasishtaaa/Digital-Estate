@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Copy, KeyRound, Trash2, UserPlus, Users } from "lucide-react";
+import { KeyRound, UserPlus, Users } from "lucide-react";
 import {
   Badge,
   Button,
@@ -13,6 +13,10 @@ import {
   Skeleton,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { PersonCard } from "@/components/estate/person-card";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { Callout } from "@/components/ui/callout";
+import { CopyButton } from "@/components/ui/copy-button";
 import type { Asset, AssetPermission, Beneficiary, PermissionLevel } from "@/types/database";
 
 export default function BeneficiariesPage() {
@@ -75,7 +79,7 @@ export default function BeneficiariesPage() {
       toast({ kind: "error", title: "Invitation failed", description: data.error });
       return;
     }
-    setLatestInviteUrl(data.invitationUrl);
+    setLatestInviteUrl(data.invitationUrl ? new URL(data.invitationUrl, window.location.origin).href : null);
     setFullName("");
     setEmail("");
     toast({
@@ -112,10 +116,9 @@ export default function BeneficiariesPage() {
     const res = await fetch(`/api/beneficiaries?beneficiaryId=${id}`, {
       method: "DELETE",
     });
-    if (res.ok) {
-      toast({ kind: "success", title: "Beneficiary revoked & access removed" });
-      await load();
-    }
+    if (!res.ok) throw new Error();
+    toast({ kind: "success", title: "Beneficiary revoked & access removed" });
+    await load();
   };
 
   const handleRevokePermission = async (permissionId: string) => {
@@ -150,7 +153,7 @@ export default function BeneficiariesPage() {
         <Card>
           <form id="invite-beneficiary" onSubmit={handleInvite} className="scroll-mt-24 space-y-4">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-emerald-500" />
+              <UserPlus className="w-4 h-4 text-accent" />
               Invite Beneficiary
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -192,33 +195,17 @@ export default function BeneficiariesPage() {
           </form>
 
           {latestInviteUrl && (
-            <div className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs space-y-1.5">
-              <p className="font-medium text-emerald-400">
-                Invitation Link Generated (14-day expiry):
-              </p>
-              <div className="flex items-center gap-2">
-                <code className="truncate flex-1">{latestInviteUrl}</code>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    navigator.clipboard.writeText(
-                      `${window.location.origin}${latestInviteUrl}`
-                    );
-                    toast({ kind: "info", title: "Invitation link copied" });
-                  }}
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-            </div>
-          )}
+          <Callout className="mt-4" tone="success" heading="Beneficiary invitation ready">
+            <p>This personal link is for the person you just invited.</p>
+            <CopyButton text={latestInviteUrl} label="Copy invitation link" />
+          </Callout>
+        )}
         </Card>
 
         <Card>
           <form onSubmit={handleAssignPermission} className="space-y-4">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-emerald-500" />
+              <KeyRound className="w-4 h-4 text-accent" />
               Assign Asset-Specific Permission
             </h2>
             <div>
@@ -293,40 +280,15 @@ export default function BeneficiariesPage() {
         ) : (
           <div className="divide-y divide-[var(--border)]">
             {beneficiaries.map((b) => (
-              <div
-                key={b.id}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium">{b.full_name}</p>
-                    <Badge
-                      tone={
-                        b.status === "accepted"
-                          ? "emerald"
-                          : b.status === "invited"
-                            ? "amber"
-                            : "rose"
-                      }
-                    >
-                      {b.status}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {b.email} • {b.relationship}
-                  </p>
-                </div>
-                {b.status !== "revoked" && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleRevokeBeneficiary(b.id)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    Revoke
-                  </Button>
-                )}
-              </div>
+              <PersonCard key={b.id} name={b.full_name} relationship={b.relationship} status={b.status}
+                detail={`${permissions.filter((permission) => permission.beneficiary_id === b.id).length} assigned assets`}
+                actions={b.status !== "revoked" && <ConfirmedAction
+                  trigger={<Button size="sm" variant="danger" type="button">Revoke</Button>}
+                  heading={`Revoke access for ${b.full_name}?`}
+                  consequence="Their future access and current grants for this estate will be revoked."
+                  confirmLabel={`Revoke access for ${b.full_name}`} onConfirm={() => handleRevokeBeneficiary(b.id)}
+                />}
+              />
             ))}
           </div>
         )}
@@ -368,7 +330,7 @@ export default function BeneficiariesPage() {
                       <button
                         type="button"
                         onClick={() => handleRevokePermission(p.id)}
-                        className="text-rose-400 hover:underline"
+                        className="text-danger hover:underline"
                       >
                         Revoke
                       </button>

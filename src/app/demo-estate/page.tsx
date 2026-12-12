@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { DigitalEstateLogo } from "@/components/brand/logo";
+import { PageHeader } from "@/components/ui/page-header";
+import { Callout } from "@/components/ui/callout";
 import { isSupabaseConfigured } from "@/lib/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -43,15 +45,16 @@ export default async function DemoEstate() {
     .eq("estate_id", id).order("title") : null;
   if (records?.error) throw new Error("Could not load the demonstration records.");
   return (
-    <main className="mx-auto max-w-4xl space-y-8 px-5 py-8 sm:px-10">
+    <main id="main" className="mx-auto max-w-4xl space-y-8 px-(--gutter) py-8">
       <header className="flex items-center justify-between border-b border-[var(--border)] pb-5">
         <DigitalEstateLogo /><form action={signOut}><button className="min-h-11 underline">Sign out</button></form>
       </header>
-      <div className="space-y-3">
-        <p className="font-mono text-sm">{owner ? "Demo estate owner" : "Demo administration · Read only"}</p>
-        <h1 className="font-editorial text-4xl sm:text-6xl">{estate.name}</h1>
-        <p className="text-[var(--text-secondary)]">{owner ? "Practice a safety check-in and explore fictional family records." : "Review this fictional estate’s check-in status."}</p>
-      </div>
+      <Callout tone="warning" heading="Simulation">This workspace uses fictional estate records.</Callout>
+      <PageHeader
+        heading={estate.name}
+        meta={owner ? "Demo estate owner" : "Demo administration · Read only"}
+        description={owner ? "Practice a safety check-in and explore fictional family records." : "Review this fictional estate’s check-in status."}
+      />
       <section className="de-card space-y-3 p-6">
         <h2 className="text-xl font-semibold">Safety check-in</h2>
         <p>{estate.last_checkin ? `Last confirmed on ${new Date(estate.last_checkin).toUTCString()}` : "Awaiting the first check-in."}</p>

@@ -1,266 +1,115 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, FileSearch, ShieldCheck, XCircle } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  FieldLabel,
-  Skeleton,
-  Textarea,
-} from "@/components/ui/primitives";
-import { useToast } from "@/components/providers/toast-provider";
+import { useEffect, useState } from "react";
 import { useEstateSelection } from "@/components/layout/estate-context";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { EstateStatusRail } from "@/components/estate/estate-status-rail";
+import { EvidenceList } from "@/components/estate/evidence-list";
+import { RequestCard } from "@/components/estate/request-card";
+import { useToast } from "@/components/providers/toast-provider";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FieldLabel } from "@/components/ui/field-label";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Textarea } from "@/components/ui/textarea";
 import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
-import { formatDateTime } from "@/lib/utils";
-import type { VerificationDecision } from "@/types/database";
+import type { AccessRequest, EstateStatus, VerificationDecision } from "@/types/database";
 
-interface VerifierRequestItem {
-  id: string;
-  estate_id: string;
+type VerifierRequest = AccessRequest & {
   estateName: string;
-  estateStatus: string;
+  estateStatus: EstateStatus;
   beneficiaryName: string;
-  reason: string;
-  explanation: string;
-  status: string;
-  required_approvals_snapshot: number;
-  requestedAssetCount: number;
-  submitted_at: string;
   viewerHasVoted: boolean;
+  requestedAssetCount: number;
   votes: RequestVoteSummary[];
   evidence: RequestEvidenceSummary[];
-}
+};
+
+const pending = new Set(["submitted", "awaiting_verification", "under_review", "additional_evidence_required"]);
+const decisions = [
+  { value: "approve", label: "Approve Request", confirm: "Confirm approval", detail: "Your approval counts toward the required total. Any release is subject to the estate’s waiting period.", fallback: "Approved after reviewing the submitted request." },
+  { value: "request_more_evidence", label: "Request Additional Evidence", confirm: "Request more evidence", detail: "The requester will be asked to add supporting information before review can continue.", fallback: "Additional supporting documentation is required." },
+  { value: "reject", label: "Reject Request", confirm: "Confirm rejection", detail: "Your rejection is recorded as your independent decision for this request.", fallback: "The evidence did not support the request." },
+] as const;
 
 export default function VerifierConsolePage() {
+  const scope = useEstateSelection("verifier");
   const { toast } = useToast();
-  const scopeEstateId = useEstateSelection("verifier");
-  const [requests, setRequests] = useState<VerifierRequestItem[]>([]);
+  const [data, setData] = useState<{ requests: VerifierRequest[]; now: number } | null>(null);
   const [comments, setComments] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-
-  const [reloadKey, setReloadKey] = useState(0);
-  const load = useCallback(() => setReloadKey((k) => k + 1), []);
+  const [error, setError] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/requests?scope=verifier")
-      .then(async (rRes) => {
-        if (cancelled) return;
-        if (rRes.ok) {
-          const data = await rRes.json();
-          const matches: VerifierRequestItem[] = data.requests || [];
-          setRequests(scopeEstateId ? matches.filter((request) => request.estate_id === scopeEstateId) : matches);
-        }
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey, scopeEstateId]);
+    const controller = new AbortController();
+    fetch("/api/requests?scope=verifier", { signal: controller.signal }).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const payload: { requests: VerifierRequest[] } = await response.json();
+      if (!controller.signal.aborted) {
+        setData({ requests: scope ? payload.requests.filter((request) => request.estate_id === scope) : payload.requests, now: Date.now() });
+        setError(false);
+      }
+    }).catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [reload, scope]);
 
-  const castVote = async (requestId: string, decision: VerificationDecision) => {
-    const comment =
-      comments[requestId]?.trim() ||
-      (decision === "approve"
-        ? "Verified submitted emergency evidence and confirmed legitimacy."
-        : decision === "reject"
-          ? "Insufficient verification or suspected premature request."
-          : "Additional supporting documentation required.");
-
-    const res = await fetch(`/api/requests/${requestId}/vote`, {
+  async function vote(id: string, decision: VerificationDecision, fallback: string) {
+    const response = await fetch(`/api/requests/${id}/vote`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ decision, comment }),
+      body: JSON.stringify({ decision, comment: comments[id]?.trim() || fallback }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast({ kind: "error", title: "Vote rejected", description: data.error });
-      return;
-    }
-    toast({
-      kind: "success",
-      title: `Verification decision recorded: ${decision.replaceAll("_", " ")}`,
-    });
-    await load();
-  };
+    if (!response.ok) throw new Error();
+    toast({ kind: "success", title: "Verification decision recorded" });
+    setReload((value) => value + 1);
+  }
 
-  if (loading) return <Skeleton className="h-96 w-full" />;
-
-  const pending = requests.filter((r) =>
-    ["submitted", "awaiting_verification", "under_review", "additional_evidence_required"].includes(
-      r.status
-    )
-  );
-  const history = requests.filter((r) => !pending.includes(r));
+  const queue = data?.requests.filter((request) => pending.has(request.status)) ?? [];
+  const history = data?.requests.filter((request) => !pending.has(request.status)) ?? [];
+  const focused = data?.requests[0];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Trusted Verifier Console
-        </h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Review emergency access claims and supporting evidence independently. As a
-          trusted verifier, you do not receive access to the estate owner&apos;s private
-          vault documents.
-        </p>
-      </div>
-
-      {requests.length === 0 ? (
-        <EmptyState
-          icon={<ShieldCheck className="w-5 h-5" />}
-          title="No verification requests assigned"
-          description="When an estate you verify receives an emergency access request or enters Verification Required status, it will appear here."
-        />
-      ) : (
-        <>
-          <div className="space-y-4">
-            <h2 className="text-base font-semibold">Pending Verification Cases</h2>
-            {pending.length === 0 ? (
-              <Card className="text-xs text-[var(--text-secondary)]">
-                No pending requests requiring your vote right now.
-              </Card>
-            ) : (
-              pending.map((r) => {
-                const alreadyVoted = r.viewerHasVoted;
-                const approvals = r.votes.filter((v) => v.decision === "approve").length;
-                return (
-                  <Card key={r.id} className="space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-base font-semibold">{r.estateName}</h3>
-                          <Badge tone="amber">{r.status.replaceAll("_", " ")}</Badge>
-                        </div>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                          Requester: {r.beneficiaryName} • Reason:{" "}
-                          {r.reason.replaceAll("_", " ")} • Requested assets:{" "}
-                          {r.requestedAssetCount} (names redacted for vault privacy)
-                        </p>
-                      </div>
-                      <Badge tone="emerald">
-                        {approvals} / {r.required_approvals_snapshot} Approvals
-                      </Badge>
-                    </div>
-
-                    <p className="text-sm rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3">
-                      {r.explanation}
-                    </p>
-
-                    <div className="space-y-1.5 text-xs">
-                      <p className="font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <FileSearch className="w-3.5 h-3.5 text-emerald-500" />
-                        Private Supporting Evidence ({r.evidence.length})
-                      </p>
-                      {r.evidence.length === 0 ? (
-                        <p className="text-[var(--text-secondary)]">
-                          No evidence files uploaded yet.
-                        </p>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          {r.evidence.map((ev) => (
-                            <a
-                              key={ev.id}
-                              href={`/api/evidence/${ev.id}`}
-                              className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-emerald-400 hover:underline"
-                            >
-                              {ev.original_filename} ({ev.document_type.replaceAll("_", " ")})
-                            </a>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {alreadyVoted ? (
-                      <Badge tone="emerald">
-                        Your independent vote has already been recorded.
-                      </Badge>
-                    ) : (
-                      <div className="space-y-3 border-t border-[var(--border)] pt-3">
-                        <div>
-                          <FieldLabel htmlFor={`c-${r.id}`}>
-                            Verification Review Comment
-                          </FieldLabel>
-                          <Textarea
-                            id={`c-${r.id}`}
-                            rows={2}
-                            value={comments[r.id] ?? ""}
-                            onChange={(e) =>
-                              setComments((p) => ({ ...p, [r.id]: e.target.value }))
-                            }
-                            placeholder="Document your independent verification rationale..."
-                          />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            onClick={() => castVote(r.id, "approve")}
-                          >
-                            <CheckCircle2 className="w-4 h-4" /> Approve Request
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => castVote(r.id, "request_more_evidence")}
-                          >
-                            Request Additional Evidence
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => castVote(r.id, "reject")}
-                          >
-                            <XCircle className="w-4 h-4" /> Reject Request
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </Card>
-                );
-              })
-            )}
-          </div>
-
-          {history.length > 0 && (
-            <Card className="space-y-3">
-              <h2 className="text-base font-semibold">Verification History</h2>
-              <div className="divide-y divide-[var(--border)]">
-                {history.map((r) => (
-                  <div
-                    key={r.id}
-                    className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-medium">{r.estateName}</span> —{" "}
-                      {r.beneficiaryName} ({r.reason.replaceAll("_", " ")})
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        tone={
-                          r.status === "access_granted" || r.status === "approved"
-                            ? "emerald"
-                            : "rose"
-                        }
-                      >
-                        {r.status.replaceAll("_", " ")}
-                      </Badge>
-                      <span className="text-[var(--text-secondary)]">
-                        {formatDateTime(r.submitted_at)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-        </>
+    <div className="space-y-5">
+      <PageHeader heading="Trusted Verifier Console" description="Review the evidence and record your independent decision." />
+      {error && <Callout tone="danger" role="alert" heading="Could not load verification requests">
+        <Button type="button" variant="secondary" onClick={() => { setError(false); setReload((value) => value + 1); }}>Try again</Button>
+      </Callout>}
+      {!data && !error && <Skeleton className="h-64" />}
+      {data && focused && (scope || data.requests.every((request) => request.estate_id === focused.estate_id)) && (
+        <EstateStatusRail status={focused.estateStatus} waitingEndsAt={data.requests.find((request) => request.status === "approved")?.waiting_period_ends_at}
+          now={data.now} perspective="verifier" />
       )}
+      {data && queue.length === 0 && <EmptyState title="No requests waiting for your vote" description="New cases for estates you verify will appear here." />}
+      {queue.map((request) => (
+        <RequestCard key={request.id} heading={request.estateName} status={request.status} submitted={request.submitted_at} now={data!.now}
+          approvals={request.votes.filter((item) => item.decision === "approve").length} required={request.required_approvals_snapshot}
+          actions={request.viewerHasVoted
+            ? <Callout tone="success" heading="Your independent vote has already been recorded." />
+            : <>
+                <FieldLabel htmlFor={`comment-${request.id}`}>Verification review comment</FieldLabel>
+                <Textarea id={`comment-${request.id}`} rows={3} value={comments[request.id] ?? ""}
+                  onChange={(event) => setComments((current) => ({ ...current, [request.id]: event.target.value }))} />
+                <div className="grid gap-2 sm:grid-cols-3">{decisions.map((decision) => (
+                  <ConfirmedAction key={decision.value} heading={`${decision.label} for ${request.estateName}?`}
+                    consequence={decision.detail} confirmLabel={decision.confirm} onConfirm={() => vote(request.id, decision.value, decision.fallback)}
+                    trigger={<Button type="button" variant="secondary">{decision.label}</Button>} />
+                ))}</div>
+              </>}
+        >
+          <p className="text-sm text-ink-muted">{request.beneficiaryName} requested {request.requestedAssetCount} {request.requestedAssetCount === 1 ? "asset" : "assets"} · {request.reason.replaceAll("_", " ")}</p>
+          <p className="whitespace-pre-line break-words">{request.explanation}</p>
+          <EvidenceList items={request.evidence.map((item) => ({ id: item.id, type: item.document_type, filename: item.original_filename, bytes: item.file_size_bytes, href: `/api/evidence/${item.id}` }))} />
+        </RequestCard>
+      ))}
+      {history.length > 0 && <section className="space-y-3" aria-label="Verification history">
+        <h2 className="font-serif text-2xl font-semibold">Verification history</h2>
+        <ul className="divide-y divide-line">{history.map((request) => <li key={request.id} className="flex items-center justify-between gap-2 py-2">
+          <span>{request.estateName}</span><StatusPill tone={request.status === "approved" || request.status === "access_granted" ? "emerald" : "rose"}>{request.status.replaceAll("_", " ")}</StatusPill>
+        </li>)}</ul>
+      </section>}
     </div>
   );
 }

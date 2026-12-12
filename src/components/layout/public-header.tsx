@@ -14,11 +14,13 @@ const NAV_LINKS = [
 
 ];
 
-export function PublicHeader() {
+export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
   const menuButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
   return (
+    <>
+    {showSkip && <a href="#main" className="sr-only z-[80] focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:rounded-lg focus:bg-surface focus:p-3">Skip to content</a>}
     <header
       onKeyDown={(event) => {
         if (open && event.key === "Escape") {
@@ -96,5 +98,6 @@ export function PublicHeader() {
         </div>
       </nav>
     </header>
+    </>
   );
 }

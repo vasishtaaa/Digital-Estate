@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
+import { EditorialContents } from "@/components/layout/editorial-contents";
 import { Button } from "@/components/ui/primitives";
 
 export const metadata = { title: "How It Works" };
@@ -38,9 +39,9 @@ export default function HowItWorksPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)]">
       <PublicHeader />
-      <main className="flex-1 mx-auto max-w-4xl px-4 sm:px-6 py-16 space-y-10">
+      <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-(--gutter) py-12">
         <div className="space-y-3">
-          <p className="text-xs font-mono uppercase tracking-[0.16em] text-emerald-500">
+          <p className="text-xs font-mono uppercase tracking-[0.16em] text-accent">
             Conditional Release Lifecycle
           </p>
           <h1 className="font-editorial text-4xl tracking-tight">
@@ -48,13 +49,15 @@ export default function HowItWorksPage() {
           </h1>
         </div>
 
-        <ol className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
+        <EditorialContents sections={STEPS.map(({ step, title }) => ({ id: `step-${step}`, title }))}>
+        <ol className="divide-y divide-line border-y border-line">
           {STEPS.map((s) => (
             <li
               key={s.step}
-              className="py-6 flex flex-col sm:flex-row sm:items-baseline gap-3 sm:gap-8"
+              id={`step-${s.step}`}
+              className="scroll-mt-24 flex flex-col gap-3 py-6 sm:flex-row sm:items-baseline sm:gap-8"
             >
-              <span className="text-xs font-mono font-semibold text-emerald-500 shrink-0 w-16">
+              <span className="text-xs font-mono font-semibold text-accent shrink-0 w-16">
                 STEP {s.step}
               </span>
               <div className="space-y-1.5">
@@ -66,6 +69,7 @@ export default function HowItWorksPage() {
             </li>
           ))}
         </ol>
+        </EditorialContents>
 
         <div>
           <Link href="/demo">

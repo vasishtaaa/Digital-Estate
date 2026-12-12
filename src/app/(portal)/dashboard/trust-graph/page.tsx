@@ -1,9 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { TrustGraphCanvas } from "@/components/trust-graph/trust-graph-canvas";
+import dynamic from "next/dynamic";
 import { Card, Skeleton } from "@/components/ui/primitives";
 import type { TrustGraphData } from "@/lib/services/trust-graph";
+
+const TrustGraphCanvas = dynamic(
+  () => import("@/components/trust-graph/trust-graph-canvas").then((module) => module.TrustGraphCanvas),
+  { ssr: false, loading: () => <Skeleton className="h-[620px]" /> },
+);
 
 export default function TrustGraphPage() {
   const [graph, setGraph] = useState<TrustGraphData | null>(null);
@@ -13,6 +18,7 @@ export default function TrustGraphPage() {
     fetch("/api/trust-graph")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setGraph(d))
+      .catch(() => setGraph(null))
       .finally(() => setLoading(false));
   }, []);
 

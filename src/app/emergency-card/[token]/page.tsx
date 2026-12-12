@@ -1,92 +1,29 @@
-import React from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { HeartPulse, Phone, Shield } from "lucide-react";
-import { DigitalEstateLogo } from "@/components/brand/logo";
-import { Card } from "@/components/ui/primitives";
+import QRCode from "qrcode";
+import { EmergencyCardView } from "@/components/estate/emergency-card-view";
 import { checkPublicEmergencyCardLimit, getSanitizedPublicEmergencyCard } from "@/lib/services/emergency-card";
+import { getAppUrl } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Emergency Information Card" };
+export const metadata = { title: "Emergency Information Card", robots: { index: false, follow: false } };
 
-export default async function PublicEmergencyCardPage({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
+export default async function PublicEmergencyCardPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const limit = await checkPublicEmergencyCardLimit(await headers());
-  if (!limit.allowed) return <main className="p-8"><p>Too many requests. Please wait before trying again.</p></main>;
+  if (!limit.allowed) return (
+    <main id="main" className="mx-auto max-w-xl p-6">
+      <h1>Card temporarily unavailable</h1><p>Please wait a moment and try again.</p>
+    </main>
+  );
   const card = await getSanitizedPublicEmergencyCard(token);
   if (!card) notFound();
+  const url = new URL(`/emergency-card/${encodeURIComponent(token)}`, getAppUrl());
+  const qr = await QRCode.toDataURL(url.href, { width: 160, margin: 2 }).catch(() => undefined);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] flex flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-lg space-y-6">
-        <div className="flex justify-center">
-          <Link href="/">
-            <DigitalEstateLogo />
-          </Link>
-        </div>
-
-        <Card className="space-y-5 p-6 border-emerald-500/30">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-emerald-500">
-                Public Emergency Information
-              </p>
-              <h1 className="text-2xl font-semibold mt-1">{card.preferredName}</h1>
-            </div>
-            <HeartPulse className="w-7 h-7 text-rose-400 shrink-0" />
-          </div>
-
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-              Primary Emergency Contact
-            </p>
-            <p className="text-base font-semibold">{card.emergencyContactName}</p>
-            <p className="text-sm text-emerald-400 flex items-center gap-2 font-mono">
-              <Phone className="w-4 h-4" />
-              {card.emergencyContactPhone}
-            </p>
-          </div>
-
-          {card.bloodGroup && (
-            <div className="text-sm">
-              <span className="text-[var(--text-secondary)]">Blood Group: </span>
-              <span className="font-semibold">{card.bloodGroup}</span>
-            </div>
-          )}
-
-          {card.medicalNotes && (
-            <div className="space-y-1">
-              <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-                Medical Notes
-              </p>
-              <p className="text-sm leading-relaxed">{card.medicalNotes}</p>
-            </div>
-          )}
-
-          {card.generalInstructions && (
-            <div className="space-y-1">
-              <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-                General Instructions
-              </p>
-              <p className="text-sm leading-relaxed">{card.generalInstructions}</p>
-            </div>
-          )}
-
-          <div className="border-t border-[var(--border)] pt-3 flex items-start gap-2 text-xs text-[var(--text-secondary)]">
-            <Shield className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-            <span>
-              Security notice: This card contains only owner-approved public emergency
-              contacts. It provides zero access to encrypted vault documents, financial
-              records, or beneficiary data.
-            </span>
-          </div>
-        </Card>
-      </div>
-    </div>
+    <main id="main" className="mx-auto max-w-2xl px-4 py-5 sm:py-12 print:m-0 print:p-0">
+      <EmergencyCardView card={card} qrSrc={qr} printable />
+    </main>
   );
 }
