@@ -260,7 +260,7 @@ export function DashboardShell({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-line bg-surface">
+          <header className="de-glass sticky top-0 z-30 border-b">
             <div className="mx-auto flex max-w-(--content-width) flex-wrap items-center justify-between gap-x-3 gap-y-1 px-(--gutter) py-2">
               <Link href="/dashboard" aria-label="DigitalEstate home" className="lg:hidden"><DigitalEstateLogo size={26} showWordmark={false} /></Link>
               <div className="hidden min-w-0 flex-1 lg:block"><Breadcrumbs items={crumbs} /></div>
@@ -271,7 +271,7 @@ export function DashboardShell({
                   <Search aria-hidden className="size-4" /><Kbd className="hidden lg:inline-flex">Ctrl K</Kbd>
                 </Button>
                 <PortalNotices notices={notices} unread={unreadCount} />
-                <div className="hidden md:block"><ThemeControl label="Switch color mode" /></div>
+                <div className="hidden md:block"><ThemeControl /></div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild><IconButton type="button" aria-label="Account menu"><Users aria-hidden className="size-4" /></IconButton></DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
@@ -298,7 +298,7 @@ export function DashboardShell({
           </main>
 
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <nav aria-label="Mobile shortcuts" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 gap-0.5 border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
+            <nav aria-label="Mobile shortcuts" className="de-glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 gap-0.5 border-t px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
               {compactMobileLinks.map(({ href, label, icon: Icon }) => {
                 const sections = scope === "owner" ? mobileRouteGroups[label as keyof typeof mobileRouteGroups] : undefined;
                 const current = sections ? sections.some((section) => isCurrent(pathname, section)) : isCurrent(pathname, href);
@@ -316,7 +316,7 @@ export function DashboardShell({
             </nav>
             <SheetContent side="bottom" heading="Navigation" className="max-h-[85dvh] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden">
               {contextMenu()}
-              <ThemeControl label="Switch color mode" className="md:hidden" />
+              <ThemeControl className="md:hidden" />
               <div className="grid gap-4 sm:grid-cols-2">{groupLinks(false, true)}</div>
             </SheetContent>
           </Sheet>

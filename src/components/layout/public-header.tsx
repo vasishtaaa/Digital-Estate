@@ -28,7 +28,7 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
           menuButton.current?.focus();
         }
       }}
-      className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
+      className="de-glass sticky top-0 z-40 border-b">
       <div className="mx-auto flex h-[4.25rem] max-w-[84rem] items-center justify-between px-[clamp(1rem,4vw,4rem)]">
         <Link href="/" className="shrink-0 whitespace-nowrap">
           <DigitalEstateLogo className="max-[350px]:[&>span]:sr-only max-[420px]:[&>span>span:last-child]:sr-only" />

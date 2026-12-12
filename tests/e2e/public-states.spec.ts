@@ -17,7 +17,7 @@ for (const width of [320, 768, 1440]) {
     const response = await page.goto("/missing-estate-page");
     expect(response?.status()).toBe(404);
     await page.getByRole("link", { name: "Return home" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your digital estate");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Protect what matters. Pass it on.");
   });
 }
 

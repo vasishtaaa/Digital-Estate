@@ -80,59 +80,98 @@
 .accessBackdrop {
   position: relative;
   isolation: isolate;
-  min-width: 0;
-  overflow: hidden;
-  padding: clamp(1rem, 5vw, 4.5rem);
-  border: 1px solid var(--line);
-  border-radius: 1.2rem;
-  background: var(--surface-muted);
+  display: grid;
+  place-items: center;
+  padding: clamp(1.1rem, 4vw, 3.3rem);
+  margin: 0;
 }
 
 .accessBackdrop::before {
   content: "";
   position: absolute;
-  inset: -18%;
   z-index: -1;
-  background:
-    radial-gradient(ellipse at 55% 40%, var(--accent-soft), transparent 65%),
-    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 28px),
-    repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 28px);
-  mask-image: radial-gradient(ellipse at center, black, transparent 76%);
+  inset: 1% 2%;
+  background: radial-gradient(ellipse at 55% 52%, var(--accent-soft), transparent 72%);
+  pointer-events: none;
 }
 
-.accessPanel {
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
+.envelope {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 30rem);
+  aspect-ratio: 1.16;
+  margin: 0;
+  isolation: isolate;
+  filter: drop-shadow(0 22px 23px color-mix(in srgb, var(--bg) 42%, transparent));
 }
 
-.accessPanel h2 {
+.flap {
+  position: absolute;
+  inset: 3% 0 41%;
+  border-radius: 10px 10px 0 0;
+  clip-path: polygon(0 100%, 43% 4%, 47% 0, 53% 0, 57% 4%, 100% 100%);
+  background: linear-gradient(150deg, var(--accent), var(--surface-raised) 64%, var(--line));
+}
+
+.letter {
+  position: absolute;
+  inset: 15% 9% 18%;
+  z-index: 1;
   display: flex;
-  align-items: center;
-  gap: .7rem;
-  padding: 1.1rem;
-  border-bottom: 1px solid var(--line);
-  font-size: 1rem;
-  font-weight: 650;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2cqw;
+  padding: 6cqw;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: .85rem;
+  color: var(--ink);
+  transform: rotate(-4deg);
 }
 
-.accessPanel h2 svg { color: var(--accent); flex-shrink: 0; }
-.accessSteps { padding-inline: 1.1rem; }
-.accessSteps li { display: flex; align-items: center; gap: .8rem; padding-block: .95rem; }
-.accessSteps li + li { border-top: 1px solid var(--line); }
-.accessSteps h3 { font-size: .9rem; font-weight: 650; }
-.accessSteps p { font-size: .82rem; color: var(--ink-muted); line-height: 1.45; }
+.letter svg { color: var(--accent); }
+.letter small, .pocket small { display: block; color: var(--ink-muted); font-size: clamp(.7rem, 2.85cqw, .85rem); }
+.letter strong { display: block; margin-top: .24rem; font: 550 clamp(1.45rem, 8cqw, 2.65rem)/1 var(--de-serif); }
+.letter strong, .pocket strong { overflow-wrap: anywhere; }
 
-.accessIcon {
-  display: grid;
-  place-items: center;
+.pocket {
+  position: absolute;
+  z-index: 2;
+  inset: 59% 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .5rem;
+  overflow: hidden;
+  padding: 5cqw;
+  border: 1px solid color-mix(in srgb, var(--accent) 43%, var(--line));
+  border-radius: 0 0 1rem 1rem;
+  background: linear-gradient(155deg, var(--surface-raised), var(--surface) 74%);
+  box-shadow: var(--shadow-2), inset 0 1px 0 color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.pocket::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(170deg, var(--accent-soft), transparent 55%);
+  clip-path: polygon(0 0, 50% 69%, 100% 0);
+  pointer-events: none;
+}
+
+.pocket > span { position: relative; }
+.pocket strong { font: 550 clamp(.84rem, 4.7cqw, 1.4rem)/1.1 var(--de-serif); }
+.sealed {
+  display: inline-flex;
+  align-items: center;
+  gap: .36rem;
   flex-shrink: 0;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: .45rem;
+  padding: .35rem .55rem;
+  border-radius: 999px;
   color: var(--accent);
   background: var(--accent-soft);
+  font-size: .72rem;
+  font-weight: 650;
 }
 
 .trust {
@@ -170,7 +209,6 @@
   padding: clamp(1rem, 4vw, 3.25rem);
   border: 1px solid var(--line);
   border-radius: 1.25rem;
-  background: var(--surface-muted);
   scroll-margin-top: 4.5rem;
 }
 
@@ -211,7 +249,6 @@
 
 @media (hover: hover) and (pointer: fine) {
   .steps li:hover { border-color: var(--accent); box-shadow: var(--shadow-2); }
-  .accessSteps li:hover .accessIcon { background: var(--accent); color: var(--on-accent); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -220,7 +257,7 @@
   .primary, .secondary { transition: background-color var(--dur-1) ease, transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease); }
   .primary svg, .secondary svg { transition: transform var(--dur-2) var(--ease); }
   .steps li { transition: border-color var(--dur-1) ease, box-shadow var(--dur-2) var(--ease), transform var(--dur-3) var(--ease); }
-  .accessIcon { transition: color var(--dur-1) ease, background-color var(--dur-1) ease; }
+  .letter { transition: transform 340ms var(--ease); }
   .primary:active { transform: translateY(0) scale(.98); }
 
   @media (hover: hover) and (pointer: fine) {
@@ -228,6 +265,7 @@
     .primary:hover svg { transform: translate(2px, -2px); }
     .secondary:hover svg { transform: translateY(3px); }
     .steps li:hover { transform: translateY(-3px); }
+    .envelope:hover .letter { transform: translateY(-12px) rotate(-2deg); }
   }
 
   @supports (animation-timeline: scroll()) {
@@ -247,12 +285,12 @@
     .accessBackdrop { view-timeline-name: --access-view; }
 
     .accessBackdrop::before {
-      animation: grid-drift linear both;
+      animation: glow-drift linear both;
       animation-timeline: --access-view;
       animation-range: exit 0% exit 100%;
     }
 
-    .accessPanel {
+    .envelope {
       animation: panel-drift linear both;
       animation-timeline: --access-view;
       animation-range: exit 5% exit 85%;
@@ -267,6 +305,6 @@
 }
 
 @keyframes arrival { from { opacity: .76; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes grid-drift { to { transform: translateY(13%); } }
+@keyframes glow-drift { to { transform: translateY(13%); } }
 @keyframes panel-drift { from { transform: none; } to { transform: translateY(18px) scale(.97); } }
 @keyframes scroll-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }

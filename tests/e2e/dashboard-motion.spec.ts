@@ -31,8 +31,7 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);
   await page.getByRole("button", { name: "Open sidebar" }).click();
   await expect(page.getByRole("navigation", { name: "My estate" })).toBeVisible();
-  const theme = page.getByRole("combobox", { name: "Switch color mode" });
-  await expect(theme).toHaveValue("system");
+  await expect(page.getByRole("button", { name: "Switch to dark mode" })).toBeVisible();
   const palette = page.getByRole("button", { name: "Open command palette" });
   await palette.focus();
   await palette.press("Control+k");
@@ -49,11 +48,11 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(notifications).toBeFocused();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
-  await theme.selectOption("light");
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   await expect(page.locator("aside")).toHaveCSS("transition-duration", "0.2s");
-  await theme.selectOption("dark");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByText("Full setup checklist").click();
   for (const width of [1440, 768, 320]) {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Clock, FileLock2, ListChecks, ShieldCheck, Users } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Clock, FileLock2, ListChecks, LockKeyhole, Users } from "lucide-react";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PolicySpecimen } from "@/components/landing/policy-specimen";
@@ -10,12 +10,6 @@ const trust = [
   { label: "Multi-person verification", icon: Users },
   { label: "Waiting period", icon: Clock },
   { label: "Audit history", icon: ListChecks },
-];
-
-const accessSteps = [
-  { title: "Records stay sealed", description: "Store files and assign who can request access.", icon: FileLock2 },
-  { title: "Trusted people verify", description: "Your verifiers review the request independently.", icon: Users },
-  { title: "Approved access waits", description: "Files can be released after your waiting period.", icon: Clock },
 ];
 
 const questions = [
@@ -33,7 +27,7 @@ export default function LandingPage() {
       <main id="main" className={s.main}>
         <section className={s.hero}>
           <div className={s.heroCopy}>
-            <h1>Your digital <em>estate</em></h1>
+            <h1>Protect what matters. <em>Pass it on.</em></h1>
             <p>Keep policies, property records, and personal instructions in a private vault. Choose who can open each file and when.</p>
             <div className={s.actions}>
               <Link className={s.primary} href="/register">Create your vault <ArrowUpRight size={18} aria-hidden /></Link>
@@ -42,17 +36,17 @@ export default function LandingPage() {
             <div className={s.signIn}>Already have a vault? <Link href="/login" aria-label="Sign in to your vault">Sign in</Link></div>
           </div>
           <div className={s.accessBackdrop}>
-            <section className={s.accessPanel} aria-labelledby="access-title">
-              <h2 id="access-title"><ShieldCheck size={21} aria-hidden /> How vault access works</h2>
-              <ol className={s.accessSteps}>
-                {accessSteps.map(({ title, description, icon: Icon }) => (
-                  <li key={title}>
-                    <span className={s.accessIcon}><Icon size={19} aria-hidden /></span>
-                    <div><h3>{title}</h3><p>{description}</p></div>
-                  </li>
-                ))}
-              </ol>
-            </section>
+            <figure className={s.envelope}>
+              <div className={s.flap} aria-hidden="true" />
+              <div className={`${s.letter} de-glass`}>
+                <FileLock2 size={22} aria-hidden />
+                <div><small>Life insurance policy</small><strong>A. Vance</strong></div>
+              </div>
+              <figcaption className={s.pocket}>
+                <span><strong>Vance Family Archive</strong><small>Example estate</small></span>
+                <span className={s.sealed}><LockKeyhole size={15} aria-hidden /> Sealed</span>
+              </figcaption>
+            </figure>
           </div>
         </section>
         <ul aria-label="Vault safeguards" className={s.trust}>
@@ -68,7 +62,7 @@ export default function LandingPage() {
             <li><Clock aria-hidden /><h3>Set the conditions</h3><p>Choose your check-in schedule, the approvals required, and how long a release must wait.</p></li>
           </ul>
         </section>
-        <section id="example" className={s.example}>
+        <section id="example" className={`${s.example} de-glass`}>
           <div className={s.intro}>
             <h2>Who gets the policy?</h2>
             <p>Follow one family’s example. Select a stage to see when a spouse can open a life insurance policy and what stays private for a sibling.</p>

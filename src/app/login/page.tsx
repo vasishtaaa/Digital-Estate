@@ -1,16 +1,15 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { loginDestination } from "@/lib/login-destination";
 import { useRouter } from "next/navigation";
 import { WorkspaceLoader } from "@/components/layout/workspace-loader";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Fingerprint, ShieldCheck } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { OtpInput } from "@/components/ui/otp-input";
-import { Seal } from "@/components/ui/seal";
 import styles from "./login.module.css";
 
 export default function LoginPage() {
@@ -24,9 +23,14 @@ export default function LoginPage() {
   const [opening, startTransition] = useTransition();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const adminIntent = useRef(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!mfaStep) {
+      const submitter = (e.nativeEvent as SubmitEvent).submitter;
+      adminIntent.current = submitter?.getAttribute("value") === "admin";
+    }
     setLoading(true);
     setError(null);
 
@@ -63,8 +67,11 @@ export default function LoginPage() {
       return;
     }
 
+    if (adminIntent.current && data.user?.platform_role !== "admin") {
+      toast({ kind: "info", title: "This account doesn’t have admin access" });
+    }
     const destination = data.hostedDemo ? "/demo-estate" : loginDestination(
-      new URLSearchParams(window.location.search).get("next"),
+      adminIntent.current ? null : new URLSearchParams(window.location.search).get("next"),
       data.user?.platform_role === "admin" ? "/admin" : "/dashboard",
     );
     startTransition(() => {
@@ -80,7 +87,7 @@ export default function LoginPage() {
           <WorkspaceLoader label={opening ? "Signed in. Opening your workspace..." : mfaStep ? "Verifying your code" : "Signing you in"} />
         </div>
       )}
-      <div inert={loading || opening} className={styles.shell}>
+      <div inert={loading || opening} className={`${styles.shell} de-glass`}>
         <div className={styles.formSide}>
           <header className={styles.header}>
             <Link href="/">
@@ -177,6 +184,11 @@ export default function LoginPage() {
               <Button type="submit" className={styles.submit} disabled={loading}>
                 {loading ? "Authenticating..." : mfaStep ? "Verify & Sign In" : "Sign In"}
               </Button>
+              {!mfaStep && (
+                <Button type="submit" name="workspace" value="admin" variant="secondary" className={styles.admin} disabled={loading}>
+                  <ShieldCheck size={16} aria-hidden /> Sign in as admin
+                </Button>
+              )}
             </form>
 
             <div className={styles.register}>
@@ -191,7 +203,10 @@ export default function LoginPage() {
         </div>
         <aside className={styles.brandPanel} aria-hidden="true">
           <div className={styles.artwork}>
-            <Seal state="sealed" className="size-28 text-3xl [&>svg]:size-6" decorative />
+            <div className={`${styles.glassCard} de-glass`}>
+              <Fingerprint className={styles.fingerprint} aria-hidden />
+              <span className={styles.shield}><ShieldCheck size={22} aria-hidden /></span>
+            </div>
           </div>
           <div className={styles.brandCopy}>
             <p>Your digital legacy,<br />in safe keeping.</p>

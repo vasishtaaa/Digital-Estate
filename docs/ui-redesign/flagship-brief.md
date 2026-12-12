@@ -1,8 +1,7 @@
 # DigitalEstate interaction design brief
 
-Lead the landing page with “Your digital estate” and explain the purpose of the vault directly. Present an accessible, text-based walkthrough of vault access. Use a CSS grid and restrained depth around the walkthrough so it stays crisp on high-density displays.
+Use “Protect what matters. Pass it on.” as the landing headline. Pair it with an open envelope containing the Vance sample insurance policy. Use a midnight blue palette for dark mode and keep the paper palette in light mode. Give the envelope, sign-in artwork, and navigation translucent surfaces with subtle edge highlights.
 
-- **Scroll.** Show reading progress, move the background grid as the hero leaves the viewport, and bring section headings into place as they enter view.
-- **Feedback.** Keep buttons responsive, with brief press and hover motion. Use slower timing for the hero entrance and quick feedback on interactive controls.
-- **Theme.** Use the earlier warm paper and ink-green palette. Bring back the earlier dashboard and sign-in layouts, with the seal artwork on sign-in. Crossfade explicit theme changes in browsers with native view transitions.
-- **Acceptance.** Keep content and controls usable with reduced motion and in browsers without scroll-driven animations. Verify the landing, sign-in, and estate overview on phone and desktop in both themes.
+- **Motion.** Keep the reading progress line and scroll-linked depth. Let the envelope letter lift on hover, give controls quick feedback, and crossfade deliberate theme switches. Respect reduced motion.
+- **Sign-in.** Use layered glass artwork. Offer a separate admin submit action in the common sign-in form. The existing authentication, MFA, and administrator authorization apply.
+- **Acceptance.** Check both themes and viewports. Verify that the theme is saved, the fictional estate example is legible, and the admin action works with an authorized account.

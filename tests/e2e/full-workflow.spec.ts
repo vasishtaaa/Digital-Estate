@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { demoFixturePassword } from "./demo-fixture";
 
 test.describe("DigitalEstate Full UI & Security E2E", () => {
   test("real registration, vault creation, demo 17-step workflow, admin console, and emergency card", async ({
@@ -7,7 +8,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     // 1. Public pages & interactive Policy Specimen
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "Your digital estate" })
+      page.getByRole("heading", { name: "Protect what matters. Pass it on." })
     ).toBeVisible();
     await page.getByRole("button", { name: /4\. Released to Spouse/i }).click();
     await expect(page.getByText("Unlocked (30d Grant)")).toBeVisible();
@@ -31,6 +32,13 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
       page.getByRole("heading", { name: "Welcome back, Rohan" })
     ).toBeVisible();
 
+    await page.request.post("/api/auth/logout");
+    await page.goto("/login");
+    await page.getByLabel("Email address").fill(uniqueEmail);
+    await page.getByLabel("Password", { exact: true }).fill("VaultSecure2026");
+    await page.getByRole("button", { name: "Sign in as admin" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByText("This account doesn’t have admin access")).toBeVisible();
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Welcome back, Rohan" })).toBeVisible();
@@ -174,8 +182,10 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     ).toHaveCount(0);
 
     // 11. System Administrator Console
-    await page.goto("/demo");
-    await page.getByRole("button", { name: /Enter Portal/i }).nth(5).click();
+    await page.goto("/login");
+    await page.getByLabel("Email address").fill("secops.admin@demo.digitalestate.local");
+    await page.getByLabel("Password", { exact: true }).fill(demoFixturePassword);
+    await page.getByRole("button", { name: "Sign in as admin" }).click();
     await page.waitForURL("**/admin");
     await expect(
       page.getByRole("heading", { name: "System Administrator Console" })

@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   padding: clamp(1rem, 4vw, 4rem);
-  background: var(--bg);
+  background: radial-gradient(ellipse at 15% 12%, var(--accent-soft), transparent 55%), var(--bg);
 }
 
 .shell {
@@ -13,8 +13,6 @@
   min-height: 39rem;
   border: 1px solid var(--border);
   border-radius: 1.4rem;
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
   overflow: hidden;
 }
 
@@ -50,6 +48,7 @@
 .passwordToggle:hover { background: var(--accent-soft); }
 .passwordToggle:disabled { opacity: .45; cursor: default; }
 .submit { width: 100%; min-height: 3rem; }
+.admin { width: 100%; min-height: 2.75rem; margin-top: -.48rem; }
 .register { border-top: 1px solid var(--border); margin-top: 1.5rem; padding-top: 1rem; font-size: .875rem; color: var(--text-secondary); line-height: 1.6; }
 .inlineLink { color: var(--text-primary); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 
@@ -61,17 +60,60 @@
   padding: clamp(1.5rem, 4vw, 3rem);
   border-right: 1px solid var(--line);
   color: var(--ink);
-  background: var(--surface-muted);
+  background: radial-gradient(ellipse at 40% 36%, var(--accent-soft), transparent 62%), var(--surface-muted);
 }
-.artwork { display: grid; place-items: center; min-height: 17rem; }
+.artwork { display: grid; place-items: center; min-height: 17rem; padding: 1rem 1rem 2rem; perspective: 850px; }
+.glassCard {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  inline-size: min(70%, 13rem);
+  aspect-ratio: 1;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 1.75rem;
+  color: var(--accent);
+  transform: rotate(-9deg) rotateX(12deg);
+}
+.glassCard::before, .glassCard::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  z-index: -1;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-radius: 1.35rem;
+  background: linear-gradient(140deg, var(--accent-soft), transparent 65%);
+}
+.glassCard::before { transform: translate(11%, -19%) rotate(17deg); }
+.glassCard::after { transform: translate(-13%, 16%) rotate(-11deg); }
+.fingerprint { width: 45%; height: auto; stroke-width: 1.15; }
+.shield {
+  position: absolute;
+  right: -10%;
+  bottom: 2%;
+  display: grid;
+  place-items: center;
+  inline-size: 2.9rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--line-strong);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-2);
+  transform: rotate(9deg);
+}
 .brandCopy { position: relative; padding-top: 1rem; border-top: 1px solid var(--line); }
 .brandCopy p { font-family: var(--font-serif); font-size: clamp(2rem, 4.2vw, 3.35rem); line-height: 1; letter-spacing: -.035em; }
 .brandCopy span { display: block; max-width: 25ch; margin-top: .85rem; line-height: 1.5; font-size: .9rem; color: var(--ink-muted); }
 
 @media (prefers-reduced-motion: no-preference) {
   .formPanel { animation: settle 360ms var(--ease) both; }
-  .artwork > * { animation: settle 480ms var(--ease) 65ms both; }
+  .artwork { animation: settle 520ms var(--ease) 60ms both; }
+  .glassCard { transition: transform var(--dur-3) var(--ease); }
   .passwordToggle { transition: background-color var(--dur-1) ease; }
+  @media (hover: hover) and (pointer: fine) {
+    .artwork:hover .glassCard { transform: translateY(-7px) rotate(-4deg) rotateX(5deg); }
+  }
 }
 
 @keyframes settle { from { opacity: .8; transform: translateY(9px); } to { opacity: 1; transform: none; } }
