@@ -124,6 +124,9 @@ export async function GET(req: NextRequest) {
     },
     readiness,
     checkinSettings,
+    releaseWaitingUntil: requests
+      .flatMap((request) => request.status === "approved" && request.waiting_period_ends_at ? [request.waiting_period_ends_at] : [])
+      .sort((first, second) => Date.parse(first) - Date.parse(second))[0] ?? null,
     categoryDistribution: Array.from(categoryCounts.entries()).map(([name, count]) => ({
       name,
       count,

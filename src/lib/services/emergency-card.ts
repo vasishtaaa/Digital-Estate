@@ -86,6 +86,7 @@ export async function getSanitizedPublicEmergencyCard(token: string): Promise<{
   bloodGroup?: string;
   medicalNotes?: string;
   generalInstructions?: string;
+  updatedAt?: string;
 } | null> {
   const card = await getDbRepo().getEmergencyCardByToken(token);
   if (!card?.is_active || card.revoked_at) return null;
@@ -108,5 +109,6 @@ export async function getSanitizedPublicEmergencyCard(token: string): Promise<{
     bloodGroup: card.blood_group,
     medicalNotes: card.medical_notes,
     generalInstructions: card.general_instructions,
+    updatedAt: card.updated_at,
   };
 }

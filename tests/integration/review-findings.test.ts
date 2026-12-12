@@ -68,7 +68,7 @@ it("returns vote and evidence summaries with the current verifier’s vote statu
     { id: "vote", decision: "approve", verifier_user_id: "reporter", comment: "Private note", verifier_id: "verifier" },
   ]);
   repo.listVerificationEvidenceByRequest.mockResolvedValue([
-    { id: "evidence", original_filename: "certificate.pdf", document_type: "death_certificate",
+    { id: "evidence", original_filename: "certificate.pdf", document_type: "death_certificate", file_size_bytes: 1024,
       encryption_iv: "iv", storage_path: "private-path", sha256_checksum: "checksum", uploaded_by: "uploader" },
   ]);
   const response = await listRequests(new NextRequest("https://estate.test/api/requests?scope=verifier"));
@@ -76,7 +76,7 @@ it("returns vote and evidence summaries with the current verifier’s vote statu
   expect(requests[0]).toMatchObject({
     viewerHasVoted: true,
     votes: [{ id: "vote", decision: "approve" }],
-    evidence: [{ id: "evidence", original_filename: "certificate.pdf", document_type: "death_certificate" }],
+    evidence: [{ id: "evidence", original_filename: "certificate.pdf", document_type: "death_certificate", file_size_bytes: 1024 }],
   });
   expect(JSON.stringify(requests)).not.toMatch(/verifier_user_id|Private note|encryption_iv|storage_path|sha256_checksum|uploaded_by/);
 });
