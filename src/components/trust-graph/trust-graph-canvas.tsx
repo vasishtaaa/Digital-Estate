@@ -102,7 +102,7 @@ export function TrustGraphCanvas({ graph, heightClass = "h-[540px]", showMiniMap
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(15rem,1fr)]">
         {view === "graph" ? (
-          <div className={cn("relative min-w-0 overflow-hidden rounded-xl border border-line bg-surface-muted", heightClass)}>
+          <div className={cn("relative min-w-0 overflow-hidden rounded-xl border border-line bg-surface-muted [&_.react-flow__attribution]:bg-surface! [&_.react-flow__attribution_a]:text-ink-muted!", heightClass)}>
             <ReactFlow<Node<NodeData>>
               nodes={flowNodes} edges={flowEdges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.27 }}
               nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}

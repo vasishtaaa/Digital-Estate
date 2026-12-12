@@ -40,6 +40,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   html:has(#plan-heading) { scroll-behavior: smooth; }
+  ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: var(--dur-2);
+    animation-timing-function: ease-out;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

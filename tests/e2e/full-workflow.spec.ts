@@ -7,7 +7,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     // 1. Public pages & interactive Policy Specimen
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "Give your family a place to start." })
+      page.getByRole("heading", { name: "Your digital estate" })
     ).toBeVisible();
     await page.getByRole("button", { name: /4\. Released to Spouse/i }).click();
     await expect(page.getByText("Unlocked (30d Grant)")).toBeVisible();

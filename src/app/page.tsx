@@ -1,6 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Clock, FileLock2, ListChecks, LockKeyhole, Users } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Clock, FileLock2, ListChecks, ShieldCheck, Users } from "lucide-react";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PolicySpecimen } from "@/components/landing/policy-specimen";
@@ -11,6 +10,12 @@ const trust = [
   { label: "Multi-person verification", icon: Users },
   { label: "Waiting period", icon: Clock },
   { label: "Audit history", icon: ListChecks },
+];
+
+const accessSteps = [
+  { title: "Records stay sealed", description: "Store files and assign who can request access.", icon: FileLock2 },
+  { title: "Trusted people verify", description: "Your verifiers review the request independently.", icon: Users },
+  { title: "Approved access waits", description: "Files can be released after your waiting period.", icon: Clock },
 ];
 
 const questions = [
@@ -24,10 +29,11 @@ export default function LandingPage() {
     <>
       <a className={s.skip} href="#main">Skip to content</a>
       <PublicHeader showSkip={false} />
+      <div className={s.progress} aria-hidden="true" data-scroll-progress />
       <main id="main" className={s.main}>
         <section className={s.hero}>
           <div className={s.heroCopy}>
-            <h1>Give your family <em>a place to start.</em></h1>
+            <h1>Your digital <em>estate</em></h1>
             <p>Keep policies, property records, and personal instructions in a private vault. Choose who can open each file and when.</p>
             <div className={s.actions}>
               <Link className={s.primary} href="/register">Create your vault <ArrowUpRight size={18} aria-hidden /></Link>
@@ -35,16 +41,19 @@ export default function LandingPage() {
             </div>
             <div className={s.signIn}>Already have a vault? <Link href="/login" aria-label="Sign in to your vault">Sign in</Link></div>
           </div>
-          <figure className={s.archive}>
-            <picture>
-              <source media="(max-width: 600px)" srcSet="/archive-still-life-mobile.webp" />
-              <Image src="/archive-still-life.webp" alt="" fill loading="eager" fetchPriority="high" className={s.archiveImage} />
-            </picture>
-            <figcaption className={s.archiveCaption}>
-              <span className={s.archiveIcon}><LockKeyhole size={19} aria-hidden /></span>
-              <span><strong>Family archive</strong><small>Example vault · Files sealed</small></span>
-            </figcaption>
-          </figure>
+          <div className={s.accessBackdrop}>
+            <section className={s.accessPanel} aria-labelledby="access-title">
+              <h2 id="access-title"><ShieldCheck size={21} aria-hidden /> How vault access works</h2>
+              <ol className={s.accessSteps}>
+                {accessSteps.map(({ title, description, icon: Icon }) => (
+                  <li key={title}>
+                    <span className={s.accessIcon}><Icon size={19} aria-hidden /></span>
+                    <div><h3>{title}</h3><p>{description}</p></div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
         </section>
         <ul aria-label="Vault safeguards" className={s.trust}>
           {trust.map(({ label, icon: Icon }) => <li key={label}><Icon aria-hidden className="size-5 shrink-0 text-accent" />{label}</li>)}

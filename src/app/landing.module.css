@@ -4,6 +4,8 @@
   padding-inline: clamp(1rem, 4vw, 4rem);
 }
 
+.progress { display: none; }
+
 .skip {
   position: fixed;
   top: -6rem;
@@ -34,14 +36,14 @@
 .hero h1 { font-size: clamp(3.05rem, 6.3vw, 6.25rem); }
 .hero h1 em { display: block; color: var(--accent); }
 
-.hero p, .intro p {
+.heroCopy > p, .intro p {
   max-width: 34ch;
   color: var(--ink-muted);
   font-size: clamp(1rem, 1.5vw, 1.15rem);
   line-height: 1.6;
 }
 
-.hero p { max-width: 38ch; margin-top: 1.4rem; }
+.heroCopy > p { max-width: 38ch; margin-top: 1.4rem; }
 
 .actions {
   display: flex;
@@ -75,48 +77,63 @@
 .signIn { margin-top: .9rem; color: var(--ink-muted); font-size: .875rem; }
 .signIn a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 650; }
 
-.archive {
+.accessBackdrop {
   position: relative;
   isolation: isolate;
-  aspect-ratio: 1.15;
   min-width: 0;
   overflow: hidden;
+  padding: clamp(1rem, 5vw, 4.5rem);
   border: 1px solid var(--line);
   border-radius: 1.2rem;
-  background: #18312a;
-  box-shadow: var(--shadow-2);
+  background: var(--surface-muted);
 }
 
-.archive picture { position: absolute; inset: 0; }
-.archiveImage { object-fit: cover; object-position: 53% center; }
-
-.archiveCaption {
+.accessBackdrop::before {
+  content: "";
   position: absolute;
-  bottom: clamp(.8rem, 2vw, 1.5rem);
-  right: clamp(.8rem, 2vw, 1.5rem);
-  display: flex;
-  align-items: center;
-  gap: .65rem;
-  padding: .65rem .85rem .65rem .65rem;
+  inset: -18%;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 55% 40%, var(--accent-soft), transparent 65%),
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 28px);
+  mask-image: radial-gradient(ellipse at center, black, transparent 76%);
+}
+
+.accessPanel {
   border: 1px solid var(--line);
-  border-radius: .75rem;
+  border-radius: 1rem;
   background: var(--surface);
   box-shadow: var(--shadow-2);
 }
 
-.archiveIcon {
+.accessPanel h2 {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  padding: 1.1rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.accessPanel h2 svg { color: var(--accent); flex-shrink: 0; }
+.accessSteps { padding-inline: 1.1rem; }
+.accessSteps li { display: flex; align-items: center; gap: .8rem; padding-block: .95rem; }
+.accessSteps li + li { border-top: 1px solid var(--line); }
+.accessSteps h3 { font-size: .9rem; font-weight: 650; }
+.accessSteps p { font-size: .82rem; color: var(--ink-muted); line-height: 1.45; }
+
+.accessIcon {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 2.35rem;
   height: 2.35rem;
   border-radius: .45rem;
   color: var(--accent);
   background: var(--accent-soft);
 }
-
-.archiveCaption strong, .archiveCaption small { display: block; }
-.archiveCaption strong { font-size: .875rem; }
-.archiveCaption small { margin-top: .12rem; font-size: .73rem; color: var(--ink-muted); }
 
 .trust {
   display: grid;
@@ -183,13 +200,73 @@
   .hero { grid-template-columns: 1fr; }
   .hero h1 { max-width: 15ch; }
   .hero h1 em { display: inline; }
-  .archive { aspect-ratio: 1.55; }
   .trust { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 600px) {
   .hero h1 { max-width: 12ch; }
-  .archive { aspect-ratio: 1.16; }
   .steps, .questions { grid-template-columns: 1fr; }
   .intro, .start { align-items: flex-start; flex-direction: column; }
 }
+
+@media (hover: hover) and (pointer: fine) {
+  .steps li:hover { border-color: var(--accent); box-shadow: var(--shadow-2); }
+  .accessSteps li:hover .accessIcon { background: var(--accent); color: var(--on-accent); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .heroCopy { animation: arrival 440ms var(--ease) both; }
+  .accessBackdrop { animation: arrival 580ms var(--ease) 75ms both; }
+  .primary, .secondary { transition: background-color var(--dur-1) ease, transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease); }
+  .primary svg, .secondary svg { transition: transform var(--dur-2) var(--ease); }
+  .steps li { transition: border-color var(--dur-1) ease, box-shadow var(--dur-2) var(--ease), transform var(--dur-3) var(--ease); }
+  .accessIcon { transition: color var(--dur-1) ease, background-color var(--dur-1) ease; }
+  .primary:active { transform: translateY(0) scale(.98); }
+
+  @media (hover: hover) and (pointer: fine) {
+    .primary:hover { box-shadow: var(--shadow-2); }
+    .primary:hover svg { transform: translate(2px, -2px); }
+    .secondary:hover svg { transform: translateY(3px); }
+    .steps li:hover { transform: translateY(-3px); }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .progress {
+      display: block;
+      position: fixed;
+      inset: 4.25rem 0 auto;
+      z-index: 39;
+      height: 2px;
+      background: var(--accent);
+      pointer-events: none;
+      transform-origin: left center;
+      animation: scroll-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+
+    .accessBackdrop { view-timeline-name: --access-view; }
+
+    .accessBackdrop::before {
+      animation: grid-drift linear both;
+      animation-timeline: --access-view;
+      animation-range: exit 0% exit 100%;
+    }
+
+    .accessPanel {
+      animation: panel-drift linear both;
+      animation-timeline: --access-view;
+      animation-range: exit 5% exit 85%;
+    }
+
+    .chapters h2, .intro h2, .questions h2, .start h2 {
+      animation: arrival linear both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 100%;
+    }
+  }
+}
+
+@keyframes arrival { from { opacity: .76; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes grid-drift { to { transform: translateY(13%); } }
+@keyframes panel-drift { from { transform: none; } to { transform: translateY(18px) scale(.97); } }
+@keyframes scroll-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }

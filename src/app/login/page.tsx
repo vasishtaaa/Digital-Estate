@@ -10,6 +10,7 @@ import { DigitalEstateLogo } from "@/components/brand/logo";
 import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { OtpInput } from "@/components/ui/otp-input";
+import { Seal } from "@/components/ui/seal";
 import styles from "./login.module.css";
 
 export default function LoginPage() {
@@ -188,7 +189,15 @@ export default function LoginPage() {
             </div>
           </div>
         </div>
-        <div className={styles.brandPanel} aria-hidden="true" />
+        <aside className={styles.brandPanel} aria-hidden="true">
+          <div className={styles.artwork}>
+            <Seal state="sealed" className="size-28 text-3xl [&>svg]:size-6" decorative />
+          </div>
+          <div className={styles.brandCopy}>
+            <p>Your digital legacy,<br />in safe keeping.</p>
+            <span>Organize your estate, protect private records, and plan who can access them.</span>
+          </div>
+        </aside>
       </div>
     </main>
   );

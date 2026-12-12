@@ -39,7 +39,7 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
             <Link
               key={item.href}
               href={item.href}
-              className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              className="text-sm text-ink-muted hover:text-ink motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]"
             >
               {item.label}
             </Link>
@@ -49,7 +49,7 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
         <div className="hidden lg:flex items-center gap-2.5">
           <ThemeControl />
           <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-semibold">Sign in</Link>
-          <Link href="/register" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Create your vault</Link>
+          <Link href="/register" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover motion-safe:transition-colors motion-safe:duration-[var(--dur-1)] dark:bg-ink dark:text-bg dark:hover:bg-ink-muted">Create your vault</Link>
         </div>
 
         <div className="flex lg:hidden items-center gap-1.5">
@@ -92,7 +92,7 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
               </Link>
             ))}
             <div className="pt-2 flex gap-2 border-t border-[var(--border)]">
-              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-accent py-3 text-center font-semibold text-on-accent hover:bg-accent-hover">Create your vault</Link>
+              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-accent py-3 text-center font-semibold text-on-accent hover:bg-accent-hover dark:bg-ink dark:text-bg dark:hover:bg-ink-muted">Create your vault</Link>
             </div>
           </div>
         </div>

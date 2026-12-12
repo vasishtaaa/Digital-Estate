@@ -114,7 +114,9 @@ for (const theme of themes) {
     await openPage(page, "/login"); await record("login");
     await demo(page, "reset");
     await openPage(page, "/dashboard"); await record("dashboard-active");
-    await openPage(page, "/dashboard/vault"); await record("vault");
+    await openPage(page, "/dashboard/vault");
+    await expect(page.getByRole("searchbox", { name: "Search assets" })).toBeVisible();
+    await record("vault");
     const dynamic = await assetAndCard(page);
     await openPage(page, dynamic.card); await record("emergency-card");
     await demo(page, "simulate_missed_checkin");

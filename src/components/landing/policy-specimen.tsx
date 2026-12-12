@@ -74,10 +74,10 @@ export function PolicySpecimen() {
               type="button"
               aria-pressed={isCurrent}
               onClick={() => setActiveId(stage.id)}
-              className={`px-3.5 py-2.5 text-left text-xs font-medium transition-colors border-b-2 cursor-pointer ${
+              className={`min-h-11 cursor-pointer border-b-2 px-3.5 py-2.5 text-left text-xs font-medium outline-offset-[-3px] motion-safe:transition-colors motion-safe:duration-[var(--dur-1)] ${
                 isCurrent
                   ? "border-accent text-[var(--text-primary)] bg-[var(--surface)]"
-                  : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  : "border-transparent text-ink-muted hover:bg-accent-soft hover:text-ink"
               }`}
             >
               {stage.label}

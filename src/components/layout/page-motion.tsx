@@ -13,9 +13,9 @@ export function PageMotion() {
     previous.current = pathname;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const content = document.querySelector("main") ?? document.getElementById("estate-content");
-    const animation = content?.animate([{ opacity: 0.45 }, { opacity: 1 }], {
-      duration: 240,
-      easing: "ease-out",
+    const animation = content?.animate([{ opacity: 0.88, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], {
+      duration: 220,
+      easing: "cubic-bezier(.2,.8,.2,1)",
     });
     return () => animation?.cancel();
   }, [pathname]);

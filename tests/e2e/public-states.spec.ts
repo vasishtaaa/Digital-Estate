@@ -17,7 +17,7 @@ for (const width of [320, 768, 1440]) {
     const response = await page.goto("/missing-estate-page");
     expect(response?.status()).toBe(404);
     await page.getByRole("link", { name: "Return home" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("your family");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your digital estate");
   });
 }
 
@@ -71,4 +71,22 @@ test("the sign-in password can be revealed and masked without submitting", async
   await page.getByRole("button", { name: "Hide password" }).click();
   await expect(password).toHaveAttribute("type", "password");
   await expect(password).toHaveValue("example-password");
+});
+
+test("landing motion responds to scroll, hover, and reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const progress = page.locator("[data-scroll-progress]");
+  await expect(progress).toHaveCSS("display", "block");
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight / 2, behavior: "instant" }));
+  await expect.poll(() => progress.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).a)).toBeGreaterThan(0.25);
+
+  const button = page.getByRole("main").getByRole("link", { name: "Create your vault" }).first();
+  const icon = button.locator("svg");
+  await button.hover();
+  await expect.poll(() => icon.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).e)).toBeGreaterThan(1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(progress).toBeHidden();
+  await expect(icon).toHaveCSS("transform", "none");
 });
