@@ -1,9 +1,9 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Clock, FileLock2, ListChecks, Users } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Clock, FileLock2, ListChecks, LockKeyhole, Users } from "lucide-react";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PolicySpecimen } from "@/components/landing/policy-specimen";
-import { Stepper } from "@/components/ui/stepper";
 import s from "./landing.module.css";
 
 const trust = [
@@ -13,8 +13,6 @@ const trust = [
   { label: "Audit history", icon: ListChecks },
 ];
 
-const stages = ["Active", "Check-in missed", "Grace period", "Verification", "Waiting period", "Access released"];
-
 const questions = [
   { question: "Can a beneficiary see my files while the vault is sealed?", answer: "They can see their assigned records. File contents stay sealed until the request is approved, the waiting period ends, and a grant is issued." },
   { question: "What happens if I miss a check-in?", answer: "Your grace period starts according to your settings. If it ends without a check-in, your trusted verifiers are notified and can review an access request." },
@@ -23,41 +21,43 @@ const questions = [
 
 export default function LandingPage() {
   return (
-    <div className={s.page}>
+    <>
       <a className={s.skip} href="#main">Skip to content</a>
       <PublicHeader showSkip={false} />
       <main id="main" className={s.main}>
         <section className={s.hero}>
-          <div>
-            <h1>A place for the papers your family <em>will need.</em></h1>
-            <p>Keep insurance policies, property records and personal instructions in one private vault. Choose who can open each file when the time comes.</p>
+          <div className={s.heroCopy}>
+            <h1>Give your family <em>a place to start.</em></h1>
+            <p>Keep policies, property records, and personal instructions in a private vault. Choose who can open each file and when.</p>
             <div className={s.actions}>
-              <Link className={s.primary} href="/register">Create your vault</Link>
-              <Link className={s.signIn} href="/login" aria-label="Sign in to your vault">Sign in</Link>
-              <a className={s.secondary} href="#example">See how access works</a>
+              <Link className={s.primary} href="/register">Create your vault <ArrowUpRight size={18} aria-hidden /></Link>
+              <a className={s.secondary} href="#example">See how access works <ArrowDown size={16} aria-hidden /></a>
             </div>
+            <div className={s.signIn}>Already have a vault? <Link href="/login" aria-label="Sign in to your vault">Sign in</Link></div>
           </div>
-          <figure className={s.archive} aria-label="Illustration of a family archive containing a life insurance policy">
-            <div className={s.folderBack} aria-hidden="true" />
-            <div className={s.sheet} aria-hidden="true">
-              <small>Family records</small><strong>Life insurance</strong><i>Policy schedule</i>
-              <hr /><span>Policy holder</span><b>A. Vance</b>
-            </div>
-            <div className={s.folder} aria-hidden="true"><small>Private collection</small><strong>Family archive</strong><div className={s.seal}>DE</div></div>
+          <figure className={s.archive}>
+            <picture>
+              <source media="(max-width: 600px)" srcSet="/archive-still-life-mobile.webp" />
+              <Image src="/archive-still-life.webp" alt="" fill loading="eager" fetchPriority="high" className={s.archiveImage} />
+            </picture>
+            <figcaption className={s.archiveCaption}>
+              <span className={s.archiveIcon}><LockKeyhole size={19} aria-hidden /></span>
+              <span><strong>Family archive</strong><small>Example vault · Files sealed</small></span>
+            </figcaption>
           </figure>
         </section>
-        <ul aria-label="Vault safeguards" className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-line py-5 text-sm font-medium text-ink-muted lg:grid-cols-4">
-          {trust.map(({ label, icon: Icon }) => <li key={label} className="flex items-center gap-2"><Icon aria-hidden className="size-5 shrink-0 text-accent" />{label}</li>)}
+        <ul aria-label="Vault safeguards" className={s.trust}>
+          {trust.map(({ label, icon: Icon }) => <li key={label}><Icon aria-hidden className="size-5 shrink-0 text-accent" />{label}</li>)}
         </ul>
         <section className={s.chapters} aria-labelledby="plan-heading">
           <div className={s.chapterHeading}>
             <h2 id="plan-heading">From your filing cabinet to the right hands.</h2>
           </div>
-          <ol className={s.steps}>
-            <li><h3>Gather the essentials</h3><p>Start with the policy, deed or set of instructions someone would need to find first.</p></li>
-            <li><h3>Name the people</h3><p>Choose a beneficiary for each record. Invite trusted verifiers to review an emergency request.</p></li>
-            <li><h3>Set the conditions</h3><p>A missed check-in starts a review. Approvals and a waiting period come before access.</p></li>
-          </ol>
+          <ul className={s.steps}>
+            <li><FileLock2 aria-hidden /><h3>Gather the essentials</h3><p>Start with the policy, deed, or instructions someone would need to find first.</p></li>
+            <li><Users aria-hidden /><h3>Name the people</h3><p>Assign each record to a beneficiary and invite trusted people to verify access requests.</p></li>
+            <li><Clock aria-hidden /><h3>Set the conditions</h3><p>Choose your check-in schedule, the approvals required, and how long a release must wait.</p></li>
+          </ul>
         </section>
         <section id="example" className={s.example}>
           <div className={s.intro}>
@@ -66,26 +66,21 @@ export default function LandingPage() {
           </div>
           <PolicySpecimen />
         </section>
-        <section className={s.example} aria-labelledby="release-stages">
-          <h2 id="release-stages" className="font-serif text-3xl">How a release works</h2>
-          <p className="mb-3 mt-2 max-w-[68ch] text-ink-muted">Here’s the path from a routine safety check-in to a time-limited release.</p>
-          <Stepper aria-label="Example release stages" steps={stages.map((label) => ({ id: label, label }))} current={0} />
-        </section>
-        <section className={s.example} aria-labelledby="landing-questions">
-          <h2 id="landing-questions" className="font-serif text-3xl">Common questions</h2>
-          <div className="mt-4 max-w-[68ch] divide-y divide-line border-y border-line">
-            {questions.map(({ question, answer }) => <details key={question} className="py-3">
-              <summary className="min-h-8 cursor-pointer font-medium text-ink">{question}</summary>
-              <p className="pb-2 text-ink-muted">{answer}</p>
+        <section className={s.questions} aria-labelledby="landing-questions">
+          <h2 id="landing-questions">Common questions</h2>
+          <div className={s.questionList}>
+            {questions.map(({ question, answer }) => <details key={question}>
+              <summary>{question}</summary>
+              <p>{answer}</p>
             </details>)}
           </div>
         </section>
         <section className={s.start}>
           <h2>Start with one document.</h2>
-          <Link className={s.primary} href="/register">Create your vault</Link>
+          <Link className={s.primary} href="/register">Create your vault <ArrowUpRight size={18} aria-hidden /></Link>
         </section>
       </main>
       <PublicFooter />
-    </div>
+    </>
   );
 }

@@ -29,9 +29,9 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
         }
       }}
       className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link href="/">
-          <DigitalEstateLogo className="max-[360px]:[&>span]:hidden" />
+      <div className="mx-auto flex h-[4.25rem] max-w-[84rem] items-center justify-between px-[clamp(1rem,4vw,4rem)]">
+        <Link href="/" className="shrink-0 whitespace-nowrap">
+          <DigitalEstateLogo className="max-[350px]:[&>span]:sr-only max-[420px]:[&>span>span:last-child]:sr-only" />
         </Link>
 
         <nav className="hidden lg:flex items-center gap-7">
@@ -49,11 +49,11 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
         <div className="hidden lg:flex items-center gap-2.5">
           <ThemeControl />
           <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-semibold">Sign in</Link>
-          <Link href="/register" className="bg-[var(--text-primary)] text-[var(--bg)] inline-flex px-4 min-h-11 items-center justify-center rounded text-sm font-semibold">Create Estate</Link>
+          <Link href="/register" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Create your vault</Link>
         </div>
 
         <div className="flex lg:hidden items-center gap-1.5">
-          <Link href="/login" className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border)] px-3 text-sm font-semibold hover:bg-[var(--surface-muted)]">Sign in</Link>
+          <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-[var(--border)] px-3 text-sm font-semibold hover:bg-[var(--surface-muted)]">Sign in</Link>
           <ThemeControl />
           <button
             type="button"
@@ -80,7 +80,7 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
         className={`grid lg:hidden motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-250 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
       >
         <div className="overflow-hidden">
-          <div className="max-h-[calc(100dvh-4rem)] overflow-auto border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <div className="max-h-[calc(100dvh-4.25rem)] overflow-auto border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3">
             {NAV_LINKS.map((item) => (
               <Link
                 key={item.href}
@@ -92,7 +92,7 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
               </Link>
             ))}
             <div className="pt-2 flex gap-2 border-t border-[var(--border)]">
-              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-[var(--text-primary)] text-[var(--bg)] py-3 text-center font-semibold">Create Estate</Link>
+              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-accent py-3 text-center font-semibold text-on-accent hover:bg-accent-hover">Create your vault</Link>
             </div>
           </div>
         </div>
