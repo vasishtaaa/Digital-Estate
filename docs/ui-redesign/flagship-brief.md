@@ -1,6 +1,6 @@
 # DigitalEstate interaction design brief
 
-Use “Protect what matters. Pass it on.” as the landing headline. Pair it with an open envelope containing the Vance sample insurance policy. Use a midnight blue palette for dark mode and keep the paper palette in light mode. Give the envelope, sign-in artwork, and navigation translucent surfaces with subtle edge highlights.
+Use “Protect what matters. Pass it on.” as the landing headline. Pair it with an open envelope containing the Vance sample insurance policy. Use a pure black background and neutral charcoal surfaces in dark mode. Give the envelope, sign-in artwork, and navigation translucent surfaces with subtle edge highlights.
 
 - **Motion.** Keep the reading progress line and scroll-linked depth. Let the envelope letter lift on hover, give controls quick feedback, and crossfade deliberate theme switches. Respect reduced motion.
 - **Sign-in.** Use layered glass artwork. Offer a separate admin submit action in the common sign-in form. The existing authentication, MFA, and administrator authorization apply.

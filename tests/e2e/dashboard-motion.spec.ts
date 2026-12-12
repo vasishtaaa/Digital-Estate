@@ -48,12 +48,14 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(notifications).toBeFocused();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await page.getByRole("button", { name: "Switch to light mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   await expect(page.locator("aside")).toHaveCSS("transition-duration", "0.2s");
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await page.getByText("Full setup checklist").click();
   for (const width of [1440, 768, 320]) {
     await page.setViewportSize({ width, height: 800 });
