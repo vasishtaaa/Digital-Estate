@@ -1,0 +1,27 @@
+.printQr { display: none; }
+
+@media print {
+  @page { size: 85.6mm 54mm; margin: 0; }
+
+  .card {
+    box-sizing: border-box;
+    position: relative;
+    width: 85.6mm;
+    min-height: 54mm;
+    padding: 3mm 23mm 3mm 3mm;
+    margin: 0;
+    border: 0;
+    color: #000;
+    background: #fff;
+    font-size: 8pt;
+    line-height: 1.2;
+  }
+
+  .card h1 { font-size: 14pt; }
+  .card h2, .card p, .card footer { font-size: 8pt; }
+  .card > * { margin-block: 1mm; }
+  .medical { padding: 1mm; border-color: #000; background: #fff; }
+  .call { display: block; min-height: 0; padding: 0; color: #000; background: #fff; }
+  .call svg { display: none; }
+  .printQr { display: block; position: absolute; top: 4mm; right: 3mm; width: 18mm; height: 18mm; }
+}

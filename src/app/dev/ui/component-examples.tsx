@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { ThemeControl } from "@/components/layout/theme-control";
+import { EstateExamples } from "./estate-examples";
 import {
   AlertDialog, Avatar, AvatarStack, Badge, Breadcrumbs, Button, Callout, Card, Checkbox, Combobox,
   CopyButton, Dialog, DialogContent, DialogTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -207,6 +208,7 @@ export function ComponentExamples() {
           <TimelineItem><p className="font-medium">Request received</p></TimelineItem>
         </Timeline>
       </Section>
+      <EstateExamples />
     </main>
   );
 }

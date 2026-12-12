@@ -1,256 +1,155 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
-  ReactFlow,
-  Controls,
-  MiniMap,
-  Handle,
-  Position,
-  MarkerType,
-  type Node,
-  type Edge,
-  type NodeProps,
+  ReactFlow, Controls, MiniMap, Handle, Position, MarkerType,
+  type Node, type Edge, type NodeProps,
 } from "@xyflow/react";
-import {
-  Shield,
-  Vault,
-  Users,
-  UserCheck,
-  ShieldAlert,
-  Info,
-} from "lucide-react";
+import { ShieldAlert, ShieldCheck, UserCheck, Users, Vault } from "lucide-react";
 import type { TrustGraphData, TrustGraphNode } from "@/lib/services/trust-graph";
-import { Badge, Card } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { Seal } from "@/components/ui/seal";
+import { StatusPill, type BadgeTone } from "@/components/ui";
+import { cn } from "@/lib/utils";
 
-type CustomNodeData = TrustGraphNode & Record<string, unknown>;
+const nodeStyles = {
+  owner: { label: "Owner", icon: ShieldCheck, mark: "rounded-full bg-accent-soft text-accent", color: "var(--accent)", tone: "emerald" },
+  asset: { label: "Asset", icon: Vault, mark: "rounded-sm bg-info-soft text-info", color: "var(--info)", tone: "sky" },
+  beneficiary: { label: "Beneficiary", icon: Users, mark: "rounded-full bg-accent-soft text-accent", color: "var(--accent)", tone: "emerald" },
+  verifier: { label: "Verifier", icon: UserCheck, mark: "rounded-md bg-brass-soft text-brass", color: "var(--brass)", tone: "amber" },
+  request: { label: "Request", icon: ShieldAlert, mark: "rounded-none bg-danger-soft text-danger", color: "var(--danger)", tone: "rose" },
+} satisfies Record<TrustGraphNode["type"], { label: string; icon: typeof Vault; mark: string; color: string; tone: BadgeTone }>;
 
-const NODE_STYLES: Record<
-  TrustGraphNode["type"],
-  { border: string; iconBg: string; label: string }
-> = {
-  owner: {
-    border: "border-emerald-500/60",
-    iconBg: "bg-emerald-500/15 text-emerald-400",
-    label: "Owner",
-  },
-  asset: {
-    border: "border-sky-500/45",
-    iconBg: "bg-sky-500/15 text-sky-400",
-    label: "Asset",
-  },
-  beneficiary: {
-    border: "border-teal-500/45",
-    iconBg: "bg-teal-500/15 text-teal-400",
-    label: "Beneficiary",
-  },
-  verifier: {
-    border: "border-amber-500/50",
-    iconBg: "bg-amber-500/15 text-amber-400",
-    label: "Verifier",
-  },
-  request: {
-    border: "border-rose-500/50",
-    iconBg: "bg-rose-500/15 text-rose-400",
-    label: "Request",
-  },
-};
+const edgeColors = { emerald: "var(--accent)", amber: "var(--brass)", zinc: "var(--ink-muted)", rose: "var(--danger)" };
+type NodeData = TrustGraphNode & Record<string, unknown> & { inspect: (nodeId: string, keyboard: boolean) => void };
 
-function TrustNodeCard({ data, selected }: NodeProps<Node<CustomNodeData>>) {
-  const style = NODE_STYLES[data.type] || NODE_STYLES.asset;
-  const Icon =
-    data.type === "owner"
-      ? Shield
-      : data.type === "asset"
-        ? Vault
-        : data.type === "beneficiary"
-          ? Users
-          : data.type === "verifier"
-            ? UserCheck
-            : ShieldAlert;
+function TrustNodeCard({ data, selected }: NodeProps<Node<NodeData>>) {
+  const style = nodeStyles[data.type];
+  const Icon = style.icon;
+  const sealState = data.status === "access_released" ? "unsealed" : data.status === "active" ? "sealed" : "pending";
 
   return (
-    <div
-      className={`w-56 rounded-xl border bg-[var(--surface)] p-3 shadow-lg transition-all ${style.border} ${
-        selected ? "ring-2 ring-emerald-500" : ""
-      }`}
-    >
-      <Handle type="target" position={Position.Left} className="!bg-emerald-500 !w-2 !h-2" />
-      <div className="flex items-start gap-2.5">
-        <div
-          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${style.iconBg}`}
-        >
-          <Icon className="w-4 h-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              {style.label}
-            </span>
-            <span className="text-[10px] text-emerald-400 truncate max-w-[85px]">
-              {String(data.status).replaceAll("_", " ")}
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-[var(--text-primary)] truncate mt-0.5">
-            {data.label}
-          </p>
-          <p className="text-[11px] text-[var(--text-secondary)] truncate">
-            {data.subtitle}
-          </p>
-        </div>
-      </div>
-      <Handle type="source" position={Position.Right} className="!bg-emerald-500 !w-2 !h-2" />
+    <div className={cn("w-56 rounded-xl border border-line-strong bg-surface shadow-(--shadow-1)", selected && "border-accent")}>
+      <Handle type="target" position={Position.Left} className="size-2 border-surface bg-accent" />
+      <button
+        type="button"
+        aria-label={`Inspect ${style.label.toLowerCase()} ${data.label}`}
+        className="nodrag flex w-full min-w-0 items-center gap-2.5 rounded-xl p-3 text-left hover:bg-surface-muted"
+        onClick={(event) => data.inspect(data.id, event.detail === 0)}
+      >
+        {data.type === "owner" ? <Seal state={sealState} decorative /> : (
+          <span className={cn("grid size-9 shrink-0 place-items-center", style.mark)}>
+            <Icon aria-hidden className="size-4" />
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs text-ink-muted">{style.label}</span>
+          <span className="block truncate text-sm font-semibold">{data.label}</span>
+          {data.status && <span className="block truncate text-xs text-ink-muted">{data.status.replaceAll("_", " ")}</span>}
+        </span>
+      </button>
+      <Handle type="source" position={Position.Right} className="size-2 border-surface bg-accent" />
     </div>
   );
 }
-
 const nodeTypes = { trustNode: TrustNodeCard };
 
-export function TrustGraphCanvas({
-  graph,
-  heightClass = "h-[540px]",
-  showMiniMap = true,
-}: {
-  graph: TrustGraphData;
-  heightClass?: string;
-  showMiniMap?: boolean;
+const detailsLabel = { RequiredApprovals: "Required approvals", VaultPrivacy: "Vault access" };
+
+export function TrustGraphCanvas({ graph, heightClass = "h-[540px]", showMiniMap = true }: {
+  graph: TrustGraphData; heightClass?: string; showMiniMap?: boolean;
 }) {
-  const [selectedNode, setSelectedNode] = useState<TrustGraphNode | null>(
-    graph.nodes[0] ?? null
-  );
+  const [view, setView] = useState<"graph" | "list">("graph");
+  const [selectedId, setSelectedId] = useState(graph.nodes[0]?.id);
+  const inspector = useRef<HTMLElement>(null);
+  const selected = graph.nodes.find((node) => node.id === selectedId);
+  const allTypes = [...new Set(graph.nodes.map((node) => node.type))];
+  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
 
-  const flowNodes: Node<CustomNodeData>[] = useMemo(
-    () =>
-      graph.nodes.map((n) => ({
-        id: n.id,
-        type: "trustNode",
-        position: n.position,
-        data: { ...n },
-      })),
-    [graph.nodes]
-  );
+  const flowNodes: Node<NodeData>[] = useMemo(() => graph.nodes.map((node) => ({
+    id: node.id,
+    type: "trustNode",
+    position: node.position,
+    data: { ...node, inspect: (nodeId, keyboard) => {
+      setSelectedId(nodeId);
+      if (keyboard) requestAnimationFrame(() => inspector.current?.focus());
+    } },
+  })), [graph.nodes]);
 
-  const flowEdges: Edge[] = useMemo(
-    () =>
-      graph.edges.map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        label: e.label,
-        animated: Boolean(e.animated),
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color:
-            e.tone === "emerald"
-              ? "#10b981"
-              : e.tone === "amber"
-                ? "#f59e0b"
-                : "#71717a",
-        },
-        style: {
-          stroke:
-            e.tone === "emerald"
-              ? "#10b981"
-              : e.tone === "amber"
-                ? "#f59e0b"
-                : "#52525b",
-          strokeWidth: 1.75,
-        },
-        labelStyle: {
-          fill: "#a1a1aa",
-          fontSize: 10,
-          fontWeight: 500,
-        },
-        labelBgStyle: {
-          fill: "#18181b",
-          fillOpacity: 0.9,
-        },
-      })),
-    [graph.edges]
-  );
+  const flowEdges: Edge[] = useMemo(() => graph.edges.map((edge) => {
+    const color = edgeColors[edge.tone ?? "zinc"];
+    return {
+      id: edge.id, source: edge.source, target: edge.target, label: edge.label,
+      markerEnd: { type: MarkerType.ArrowClosed, color },
+      style: { stroke: color, strokeWidth: 1.75 },
+      labelStyle: { fill: "var(--ink)", fontSize: 11, fontWeight: 500 },
+      labelBgStyle: { fill: "var(--surface)" },
+    };
+  }), [graph.edges]);
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
-      <div
-        className={`xl:col-span-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] overflow-hidden relative ${heightClass}`}
-      >
-        <div className="absolute top-3 left-3 z-10 rounded-md border border-[var(--border)] bg-[var(--surface)]/95 px-2.5 py-1 text-[11px] font-mono text-emerald-500">
-          SCOPED VIEW · {graph.viewerScope.toUpperCase()}
+    <section className="space-y-4" aria-label="Estate relationships">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Relationship view" className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant={view === "graph" ? "outline" : "secondary"} aria-pressed={view === "graph"} onClick={() => setView("graph")}>Graph view</Button>
+          <Button type="button" size="sm" variant={view === "list" ? "outline" : "secondary"} aria-pressed={view === "list"} onClick={() => setView("list")}>List view</Button>
         </div>
-        <ReactFlow
-          nodes={flowNodes}
-          edges={flowEdges}
-          nodeTypes={nodeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.32 }}
-          onNodeClick={(_evt, node) =>
-            setSelectedNode(node.data as unknown as TrustGraphNode)
-          }
-        >
-          <Controls position="top-left" style={{ marginTop: 40 }} />
-          {showMiniMap && (
-            <MiniMap
-              position="bottom-left"
-              pannable
-              zoomable
-              nodeColor={(n) => {
-                const t = (n.data as unknown as TrustGraphNode)?.type;
-                if (t === "owner") return "#10b981";
-                if (t === "asset") return "#38bdf8";
-                if (t === "beneficiary") return "#14b8a6";
-                if (t === "verifier") return "#f59e0b";
-                return "#fb7185";
-              }}
-              style={{
-                width: 140,
-                height: 92,
-                backgroundColor: "var(--surface)",
-                border: "1px solid var(--border)",
-              }}
-            />
-          )}
-        </ReactFlow>
+        <ul aria-label="Legend" className="flex flex-wrap gap-2">
+          {allTypes.map((type) => <li key={type}><StatusPill tone={nodeStyles[type].tone}>{nodeStyles[type].label}</StatusPill></li>)}
+        </ul>
       </div>
 
-      <Card className="flex flex-col justify-between gap-4">
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-            <Info className="w-3.5 h-3.5 text-emerald-500" />
-            Node Inspector
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(15rem,1fr)]">
+        {view === "graph" ? (
+          <div className={cn("relative min-w-0 overflow-hidden rounded-xl border border-line bg-surface-muted", heightClass)}>
+            <ReactFlow<Node<NodeData>>
+              nodes={flowNodes} edges={flowEdges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.27 }}
+              nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
+            >
+              <Controls position="top-left" showInteractive={false} />
+              {showMiniMap && <MiniMap<Node<NodeData>> position="bottom-left" pannable zoomable className="!hidden lg:!block" nodeColor={(node) => nodeStyles[node.data.type].color} />}
+            </ReactFlow>
           </div>
-          {selectedNode ? (
-            <div className="space-y-3">
-              <div>
-                <Badge tone="zinc">{selectedNode.type.toUpperCase()}</Badge>
-                <h4 className="text-base font-semibold text-[var(--text-primary)] mt-2">
-                  {selectedNode.label}
-                </h4>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {selectedNode.subtitle}
-                </p>
-              </div>
-              <dl className="space-y-2 border-t border-[var(--border)] pt-3">
-                {Object.entries(selectedNode.details).map(([k, v]) => (
-                  <div key={k} className="flex items-center justify-between gap-2 text-xs">
-                    <dt className="text-[var(--text-secondary)]">{k}</dt>
-                    <dd className="font-medium text-[var(--text-primary)] text-right">
-                      {v}
-                    </dd>
+        ) : (
+          <ul className="divide-y divide-line rounded-xl border border-line bg-surface px-4" aria-label="List of estate relationships">
+            {graph.nodes.map((node) => {
+              const related = graph.edges.filter(({ source, target }) => source === node.id || target === node.id);
+              return (
+                <li key={node.id} className="space-y-1 py-2">
+                  <Button type="button" size="sm" variant="ghost" className="justify-start text-left" onClick={(event) => {
+                    setSelectedId(node.id);
+                    if (event.detail === 0) requestAnimationFrame(() => inspector.current?.focus());
+                  }}>
+                    {node.label}<span className="text-ink-muted">· {nodeStyles[node.type].label}</span>
+                  </Button>
+                  {related.length > 0 && <ul className="ml-3 space-y-1 border-l border-line pl-3 text-sm text-ink-muted">
+                    {related.map((edge) => <li key={edge.id}>{edge.label} · {nodes.get(edge.source === node.id ? edge.target : edge.source)?.label ?? "Estate record"}</li>)}
+                  </ul>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <aside ref={inspector} tabIndex={-1} aria-label="Relationship details" className="min-w-0 self-start rounded-xl border border-line bg-surface p-4">
+          <h2 className="font-serif text-xl font-semibold">Relationship details</h2>
+          {selected ? (
+            <div className="mt-3 space-y-2">
+              <StatusPill tone={nodeStyles[selected.type].tone}>{nodeStyles[selected.type].label}</StatusPill>
+              <p className="break-words font-semibold">{selected.label}</p>
+              <p className="break-words text-sm text-ink-muted">{selected.subtitle}</p>
+              <dl className="divide-y divide-line text-sm">
+                {Object.entries(selected.details).map(([key, value]) => (
+                  <div className="flex justify-between gap-2 py-2" key={key}>
+                    <dt className="shrink-0 text-ink-muted">{detailsLabel[key as keyof typeof detailsLabel] ?? key}</dt>
+                    <dd className="min-w-0 break-words text-right">{key === "Email" ? `····${value.slice(-4)}` : value}</dd>
                   </div>
                 ))}
               </dl>
             </div>
-          ) : (
-            <p className="text-xs text-[var(--text-secondary)]">
-              Click any node in the graph to inspect permitted relationship metadata.
-            </p>
-          )}
-        </div>
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-[11px] text-[var(--text-secondary)] leading-relaxed">
-          Permission isolation enforced: graph nodes and edges are filtered server-side
-          to your active estate role. Unauthorized asset metadata is never transmitted.
-        </div>
-      </Card>
-    </div>
+          ) : <p className="mt-2 text-sm text-ink-muted">Choose a record to see how it is connected.</p>}
+        </aside>
+      </div>
+    </section>
   );
 }
