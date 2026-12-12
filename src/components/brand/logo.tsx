@@ -50,7 +50,7 @@ export function DigitalEstateLogo({
           <span className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
             DigitalEstate
           </span>
-          <span className="text-[9px] font-medium tracking-[0.14em] text-emerald-500 uppercase mt-0.5">
+          <span className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.14em] text-accent">
             Legacy Vault
           </span>
         </span>

@@ -83,7 +83,7 @@ export default function LoginPage() {
       <div inert={loading || opening} className={styles.shell}>
         <div className={styles.formSide}>
           <header className={styles.header}>
-            <Link href="/" aria-label="DigitalEstate home">
+            <Link href="/">
               <DigitalEstateLogo />
             </Link>
             <Link href="/" className={styles.back}>

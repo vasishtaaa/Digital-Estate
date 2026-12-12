@@ -10,6 +10,7 @@ import {
   ShieldAlert, ShieldCheck, SlidersHorizontal, UserCheck, Users, Vault,
 } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
+import { OfflineNotice } from "@/components/layout/offline-notice";
 import { EstateSelection, type EstateContext, type EstateScope } from "@/components/layout/estate-context";
 import { PortalNotices, type PortalNotice } from "@/components/layout/portal-notices";
 import { ThemeControl } from "@/components/layout/theme-control";
@@ -247,7 +248,7 @@ export function DashboardShell({
       <div className="flex min-h-dvh bg-bg text-ink">
         <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col self-start border-r border-line bg-surface motion-safe:transition-[width] motion-safe:duration-[var(--dur-2)] lg:flex", collapsed ? "w-[4.5rem]" : "w-60")}>
           <div className={cn("flex min-h-16 items-center justify-between gap-1 border-b border-line px-3", collapsed && "justify-center px-1")}>
-            {!collapsed && <Link href="/dashboard" aria-label="DigitalEstate home"><DigitalEstateLogo size={27} /></Link>}
+            {!collapsed && <Link href="/dashboard"><DigitalEstateLogo size={27} /></Link>}
             <IconButton type="button" aria-expanded={!collapsed} aria-controls="dashboard-sidebar" aria-label={collapsed ? "Open sidebar" : "Close sidebar"} onClick={() => setCollapsed((value) => !value)}>
               {collapsed ? <PanelLeftOpen aria-hidden size={19} /> : <PanelLeftClose aria-hidden size={19} />}
             </IconButton>
@@ -292,6 +293,7 @@ export function DashboardShell({
           </div>
 
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-(--content-width) flex-1 px-(--gutter) pb-24 pt-5 lg:pb-8" key={selection?.estateId ?? "workspace"}>
+            <OfflineNotice />
             {children}
           </main>
 
@@ -308,7 +310,7 @@ export function DashboardShell({
               })}
               <SheetTrigger asChild>
                 <button type="button" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-md text-[12px] text-ink-muted" aria-label="Toggle navigation menu">
-                  <Ellipsis aria-hidden className="size-4" />More
+                  <Ellipsis aria-hidden className="size-4" />Menu
                 </button>
               </SheetTrigger>
             </nav>

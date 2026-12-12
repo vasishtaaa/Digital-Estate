@@ -189,9 +189,9 @@ export default function AccountSettingsPage() {
           <form onSubmit={saveProfile} className="space-y-4">
             <h2 className="text-base font-semibold">Profile Details</h2>
             <div>
-              <FieldLabel>Email Address</FieldLabel>
+              <FieldLabel htmlFor="sEmail">Email Address</FieldLabel>
               <div className="flex items-center gap-2">
-                <Input value={data.user.email} disabled />
+                <Input id="sEmail" value={data.user.email} disabled />
                 <Badge tone={data.user.email_verified ? "emerald" : "amber"}>
                   {data.user.email_verified ? "Verified" : "Unverified"}
                 </Badge>

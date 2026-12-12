@@ -384,7 +384,7 @@ export function DemoControlPanel() {
           </h2>
           <span className="text-xs text-[var(--text-secondary)]">Append-only log</span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Recent demo audit events" tabIndex={0}>
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">

@@ -20,10 +20,12 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
     await waitForSubmit;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await page.getByRole("button", { name: "Sign In", exact: true }).press("Enter");
   await expect(page.getByText("Signing you in", { exact: true })).toBeVisible();
   resume();
   await expect(page.getByRole("heading", { name: "Welcome back, Mira" })).toBeVisible({ timeout: 20000 });
+  await page.getByRole("button", { name: "I’m OK, check in", exact: true }).press("Enter");
+  await expect(page.getByText("Safety check-in confirmed", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Quick access" }).getByRole("link")).toHaveCount(4);
   await page.getByRole("button", { name: "Close sidebar" }).click();
   await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);

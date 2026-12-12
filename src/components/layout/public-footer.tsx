@@ -12,7 +12,7 @@ export function PublicFooter() {
             <p className="text-sm text-[var(--text-secondary)] max-w-md leading-relaxed">
               A private archive for family records and instructions.
             </p>
-            <p className="text-xs text-[var(--text-secondary)]/80 max-w-md">
+            <p className="max-w-md text-xs text-ink-muted">
               Legal ownership and inheritance follow your estate documents.
             </p>
           </div>

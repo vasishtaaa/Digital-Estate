@@ -131,8 +131,8 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     await page
       .getByRole("button", { name: /Approve Request/i })
       .first()
-      .click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Confirm approval" }).click();
+      .press("Enter");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Confirm approval" }).press("Enter");
     await expect(
       page.getByText("Your independent vote has already been recorded.")
     ).toBeVisible();

@@ -30,7 +30,7 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
       }}
       className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" aria-label="DigitalEstate home">
+        <Link href="/">
           <DigitalEstateLogo className="max-[360px]:[&>span]:hidden" />
         </Link>
 

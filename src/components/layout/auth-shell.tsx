@@ -13,7 +13,7 @@ export function AuthShell({ heading, description, children }: { heading: string;
         </div>
         <div className="min-w-0">
           <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-6">
-            <Link href="/" aria-label="DigitalEstate home"><DigitalEstateLogo /></Link>
+            <Link href="/"><DigitalEstateLogo /></Link>
             <Link href="/" className="inline-flex min-h-11 items-center text-sm text-ink-muted hover:underline">Home</Link>
           </header>
           <div className="mx-auto max-w-md space-y-5 px-4 py-7 sm:px-7">

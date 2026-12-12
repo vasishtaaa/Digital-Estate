@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   distDir: process.env.DIGITALESTATE_NEXT_DIST || ".next",
+  devIndicators: false,
   turbopack: {
     root: process.cwd(),
   },
