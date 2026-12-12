@@ -26,13 +26,24 @@ export async function GET(req: NextRequest) {
 
   const seenIds = new Set<string>();
   const collected = [];
+  const activeGrants = new Map<string, { id: string; assetId: string; expiresAt: string }[]>();
 
   if (scope === "owner" || scope === "all") {
     for (const est of ownedEstates) {
-      for (const r of await repo.listAccessRequestsByEstate(est.id)) {
+      const estateRequests = await repo.listAccessRequestsByEstate(est.id);
+      for (const r of estateRequests) {
         if (!seenIds.has(r.id)) {
           seenIds.add(r.id);
           collected.push({ ...r, perspective: "owner" as const });
+        }
+      }
+      if (estateRequests.some((request) => request.status === "access_granted")) {
+        const now = Date.now();
+        for (const grant of await repo.listAccessGrantsByEstate(est.id)) {
+          if (grant.status !== "active" || Date.parse(grant.expires_at) <= now) continue;
+          const grants = activeGrants.get(grant.access_request_id) ?? [];
+          grants.push({ id: grant.id, assetId: grant.asset_id, expiresAt: grant.expires_at });
+          activeGrants.set(grant.access_request_id, grants);
         }
       }
     }
@@ -86,6 +97,7 @@ export async function GET(req: NextRequest) {
           name: a!.name,
           category: a!.category,
         })),
+        ...(item.perspective === "owner" ? { activeGrants: activeGrants.get(item.id) ?? [] } : {}),
         viewerHasVoted: votes.some(vote => vote.verifier_user_id === auth.user.id),
         votes: votes.map(({ id, decision }) => ({ id, decision })),
         evidence: evidence.map(summarizeEvidence),
