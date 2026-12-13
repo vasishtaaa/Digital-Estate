@@ -18,12 +18,12 @@ export async function proxy(request: NextRequest) {
   }
 
   const isProtected = PROTECTED_PREFIXES.some((prefix) =>
-    pathname.startsWith(prefix)
+    pathname === prefix || pathname.startsWith(prefix + "/")
   );
   if (isProtected) {
     const hasSessionCookie = Boolean(request.cookies.get("de_session")?.value);
     if (!hasSessionCookie) {
-      const loginUrl = new URL("/login", request.url);
+      const loginUrl = new URL(pathname === "/admin" || pathname.startsWith("/admin/") ? "/admin-login" : "/login", request.url);
       loginUrl.searchParams.set("next", pathname);
       return NextResponse.redirect(loginUrl);
     }

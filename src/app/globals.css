@@ -1,6 +1,19 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
+@media (prefers-reduced-motion: no-preference) {
+  html:has(#plan-heading) { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 3px; }
+
 @layer base {
   :root {
     --bg: #fafafa;
@@ -74,4 +87,112 @@
 
 .react-flow__controls-button svg {
   fill: currentColor !important;
+}
+
+.estate-intro, .estate-route-progress { display: none; }
+.estate-track {
+  height: 3px;
+  width: 9rem;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.estate-track::after, .estate-route-progress::after {
+  content: "";
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .estate-intro {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    z-index: 100;
+    background: var(--bg);
+    animation: estate-intro-out 720ms ease-in-out forwards;
+  }
+  .estate-intro > span { animation: estate-reveal 450ms cubic-bezier(.2,.8,.3,1); }
+  .estate-loader svg, .estate-intro svg { animation: estate-breathe 1.6s ease-in-out infinite alternate; }
+  .estate-intro svg { animation-iteration-count: 1; }
+  .estate-loader svg path:nth-child(2), .estate-intro svg path:nth-child(2) {
+    stroke-dasharray: 148;
+    animation: estate-draw 620ms ease-out;
+  }
+  .estate-arrival { animation: estate-reveal 320ms ease-out; }
+  [data-navigating] .estate-route-progress {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    height: 3px;
+    z-index: 110;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .estate-track::after, .estate-route-progress::after {
+    animation: estate-sweep 1.15s ease-in-out infinite;
+  }
+}
+@keyframes estate-intro-out {
+  0%, 55% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes estate-reveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes estate-breathe {
+  to { filter: drop-shadow(0 0 12px rgb(16 185 129 / 35%)); }
+}
+@keyframes estate-draw { from { stroke-dashoffset: 148; } to { stroke-dashoffset: 0; } }
+@keyframes estate-sweep { from { transform: translateX(-105%); } to { transform: translateX(255%); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-switching,
+  html.theme-switching body,
+  html.theme-switching #estate-content :where(*) {
+    transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+    transition-duration: 280ms;
+    transition-timing-function: ease-in-out;
+  }
+}
+
+
+/* Shared motion for controls and changing screen states. Never delay an action. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"], a[href], input[type="submit"]):not(:disabled):not([aria-disabled="true"]) {
+    transition-property: background-color, color, border-color, box-shadow, opacity, scale;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(.2,.75,.25,1);
+  }
+  :where(button, [role="button"], input[type="submit"]):not(:disabled):not([aria-disabled="true"]):active {
+    scale: .97;
+  }
+  :where(input, textarea, select) {
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+  :where([role="alert"], [role="status"], [role="tabpanel"], [data-state="open"][role="menu"], [data-state="open"][role="dialog"], details[open] > :not(summary)) {
+    animation: estate-state-in 200ms cubic-bezier(.2,.75,.25,1);
+  }
+  dialog[open] { animation: estate-state-in 180ms ease-out; }
+  dialog[open] > div.relative { animation: estate-drawer-in 250ms cubic-bezier(.2,.75,.25,1); }
+  dialog::backdrop { animation: estate-state-in 180ms ease-out; }
+  .estate-loader { animation: estate-state-in 220ms ease-out; }
+  @media (hover: hover) {
+    :where(button, [role="button"]):not(:disabled):not([aria-disabled="true"]):hover {
+      filter: brightness(1.035);
+    }
+  }
+}
+@keyframes estate-state-in {
+  from { opacity: .4; }
+  to { opacity: 1; }
+}
+@keyframes estate-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
 }

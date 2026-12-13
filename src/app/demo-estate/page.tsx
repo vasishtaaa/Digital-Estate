@@ -1,0 +1,66 @@
+import { notFound, redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { DigitalEstateLogo } from "@/components/brand/logo";
+import { isSupabaseConfigured } from "@/lib/config";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+async function workspace() {
+  if (!isSupabaseConfigured()) notFound();
+  const client = await createSupabaseServerClient();
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) redirect("/login");
+  const role = user.app_metadata.demo_role;
+  const id = user.app_metadata.demo_estate_id;
+  if ((role !== "owner" && role !== "reviewer") || typeof id !== "string") notFound();
+  return { client, id, role };
+}
+
+async function checkIn() {
+  "use server";
+  const { client, id, role } = await workspace();
+  if (role !== "owner") notFound();
+  const { error } = await client.from("demo_estates")
+    .update({ last_checkin: new Date().toISOString() }).eq("id", id).select("id").single();
+  if (error) throw new Error("Could not save the check-in.");
+  revalidatePath("/demo-estate");
+}
+
+async function signOut() {
+  "use server";
+  const client = await createSupabaseServerClient();
+  const { error } = await client.auth.signOut({ scope: "local" });
+  if (error) throw new Error("Could not sign out.");
+  redirect("/login");
+}
+
+export default async function DemoEstate() {
+  const { client, id, role } = await workspace();
+  const { data: estate, error } = await client.from("demo_estates")
+    .select("name,last_checkin").eq("id", id).single();
+  if (error || !estate) throw new Error("Could not load the demonstration estate.");
+  const owner = role === "owner";
+  const records = owner ? await client.from("demo_records").select("title,category")
+    .eq("estate_id", id).order("title") : null;
+  if (records?.error) throw new Error("Could not load the demonstration records.");
+  return (
+    <main className="mx-auto max-w-4xl space-y-8 px-5 py-8 sm:px-10">
+      <header className="flex items-center justify-between border-b border-[var(--border)] pb-5">
+        <DigitalEstateLogo /><form action={signOut}><button className="min-h-11 underline">Sign out</button></form>
+      </header>
+      <div className="space-y-3">
+        <p className="font-mono text-sm">{owner ? "Demo estate owner" : "Demo administration · Read only"}</p>
+        <h1 className="font-editorial text-4xl sm:text-6xl">{estate.name}</h1>
+        <p className="text-[var(--text-secondary)]">{owner ? "Practice a safety check-in and explore fictional family records." : "Review this fictional estate’s check-in status."}</p>
+      </div>
+      <section className="de-card space-y-3 p-6">
+        <h2 className="text-xl font-semibold">Safety check-in</h2>
+        <p>{estate.last_checkin ? `Last confirmed on ${new Date(estate.last_checkin).toUTCString()}` : "Awaiting the first check-in."}</p>
+        {owner && <form action={checkIn}><button className="rounded bg-[var(--text-primary)] px-4 py-3 text-[var(--bg)]">Confirm check-in</button></form>}
+      </section>
+      {owner && <section className="space-y-3"><h2 className="text-xl font-semibold">Family records</h2>
+        <ul className="de-card divide-y divide-[var(--border)]">{records?.data?.map(record =>
+          <li key={record.title} className="p-5"><p className="text-sm text-[var(--text-secondary)]">{record.category}</p><p>{record.title}</p></li>)}</ul>
+      </section>}
+    </main>
+  );
+}

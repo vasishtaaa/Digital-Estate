@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useSyncExternalStore,
 } from "react";
 
@@ -47,6 +48,7 @@ function getServerSnapshot(): Theme {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const transitionTimer = useRef<number | undefined>(undefined);
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
@@ -56,6 +58,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setTheme = useCallback((t: Theme) => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem("de-theme", t);
+      const root = document.documentElement;
+      root.classList.add("theme-switching");
+      window.clearTimeout(transitionTimer.current);
+      transitionTimer.current = window.setTimeout(() => {
+        root.classList.remove("theme-switching");
+      }, 350);
       listeners.forEach((l) => l());
     }
   }, []);

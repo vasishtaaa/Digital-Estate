@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { WorkspaceLoader } from "@/components/layout/workspace-loader";
 import { Lock } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [mfaStep, setMfaStep] = useState(false);
+  const [opening, startTransition] = useTransition();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +33,12 @@ export default function LoginPage() {
         password,
         totpCode: mfaStep ? totpCode : undefined,
       }),
-    });
+    }).catch(() => null);
+    if (!res) {
+      setLoading(false);
+      setError("Couldn’t reach DigitalEstate. Check your connection and try again.");
+      return;
+    }
     const data = await res.json().catch(() => ({}));
     setLoading(false);
 
@@ -50,18 +57,21 @@ export default function LoginPage() {
       return;
     }
 
-    toast({ kind: "success", title: "Signed in securely" });
-    if (data.user?.platform_role === "admin") {
-      router.push("/admin");
-    } else {
-      router.push("/dashboard");
-    }
-    router.refresh();
+    const destination = data.hostedDemo ? "/demo-estate" : "/dashboard";
+    startTransition(() => {
+      router.push(destination);
+      router.refresh();
+    });
   };
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
+      {(loading || opening) && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-[var(--bg)]">
+          <WorkspaceLoader label={opening ? "Signed in. Opening your workspace..." : mfaStep ? "Verifying your code" : "Signing you in"} />
+        </div>
+      )}
+      <div inert={loading || opening} className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex justify-center">
             <DigitalEstateLogo />
@@ -77,7 +87,7 @@ export default function LoginPage() {
         <Card>
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
+              <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
                 {error}
               </div>
             )}
@@ -147,7 +157,7 @@ export default function LoginPage() {
                 Create an estate account
               </Link>
             </p>
-
+            <Link href="/admin-login" className="text-[var(--text-secondary)] hover:underline">Administrator sign in</Link>
           </div>
         </Card>
       </div>

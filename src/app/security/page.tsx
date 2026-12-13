@@ -4,61 +4,42 @@ import { PublicFooter } from "@/components/layout/public-footer";
 
 export const metadata = { title: "Security & Privacy" };
 
-const CONTROLS = [
-  {
-    title: "Envelope Encryption (DEK + Master KEK)",
-    body: "Each uploaded file and legacy message is encrypted with a unique random 256-bit Data Encryption Key (DEK) and unique 12-byte AES-256-GCM nonce. Each DEK is wrapped by a context-derived Key Encryption Key (KEK) from the server master key kept in environment/KMS-style configuration.",
-  },
-  {
-    title: "Default-Deny Access & Signed URLs",
-    body: "Every API route enforces session authentication, role membership, and active per-asset grants server-side on every request. Short-lived HMAC-SHA256 signed download URLs (5-minute TTL) bind downloads to a specific user, file, and mode.",
-  },
-  {
-    title: "Hash-Chained Append-Only Audit Logs",
-    body: "Security events are recorded in an append-only audit table protected by database triggers that block UPDATE and DELETE operations. Entries are SHA-256 hash-chained so tampering or deletion is detectable.",
-  },
-  {
-    title: "Upload, Header & CSRF Hardening",
-    body: "Uploads are validated by extension allowlist, MIME mapping, 20 MB size limit, and binary magic-byte signatures. Mutating endpoints enforce Zod input validation, sliding-window rate limits, SameSite=Lax cookies, Origin verification, and strict CSP/nosniff headers.",
-  },
-];
-
 const STRIDE_ROWS = [
   {
     category: "Spoofing",
     threat: "Stolen credentials, session hijacking, or forged download links",
     mitigation:
-      "scrypt password hashing, optional TOTP MFA, account lockout, HMAC-signed HTTP-only cookies, and 5-minute user-bound signed download URLs.",
+      "scrypt password hashing, optional TOTP MFA, account lockout, and HMAC-signed HTTP-only session cookies. HMAC-SHA256 download tokens are bound to a user, file, and mode and expire after 5 minutes.",
   },
   {
     category: "Tampering",
     threat: "Modifying encrypted blobs, verification votes, or audit history",
     mitigation:
-      "AES-256-GCM authentication tags on DEKs and files, SHA-256 checksums, transactional vote locks, and trigger-enforced hash-chained audit logs.",
+      "Files and legacy messages use unique 256-bit DEKs with AES-256-GCM; SHA-256 checksums and transactional vote locks help detect or prevent unauthorized changes.",
   },
   {
     category: "Repudiation",
     threat: "Denying an emergency request, vote, cancellation, or file download",
     mitigation:
-      "Append-only, hash-chained audit ledger recording actor, action, resource ID, timestamp, and outcome for all sensitive operations.",
+      "An append-only audit ledger records actor, action, resource, timestamp, and outcome. Database triggers prevent updates and deletion; SHA-256 hash chaining makes tampering detectable.",
   },
   {
     category: "Information Disclosure",
     threat: "Beneficiary reading unassigned assets or verifier browsing vault files",
     mitigation:
-      "Default-deny per-asset authorization re-checked on every download, scoped Trust Graph filtering, and private storage buckets.",
+      "Server-side checks require the active role and per-asset grant for each access; scoped Trust Graph filtering and private storage buckets further limit exposure.",
   },
   {
     category: "Denial of Service",
     threat: "Brute-force login attempts or oversized file upload flooding",
     mitigation:
-      "Sliding-window rate limiting on auth/upload/download endpoints, 20 MB per-file cap, and per-estate encrypted storage quotas.",
+      "Sliding-window rate limits, a 20 MB per-file upload cap, and per-estate encrypted storage quotas constrain resource abuse.",
   },
   {
     category: "Elevation of Privilege",
     threat: "Self-approval by a beneficiary or premature release before waiting period",
     mitigation:
-      "Pure server-side access engine blocking self-approval, duplicate votes, expired requests, and pre-waiting-period releases; admin role cannot decrypt user files.",
+      "The server-side access engine rejects self-approval, duplicate votes, expired requests, and premature releases. Admin roles cannot decrypt user files.",
   },
 ];
 
@@ -80,23 +61,13 @@ export default function SecurityPage() {
             Security &amp; Threat Model
           </p>
           <h1 className="font-editorial text-4xl tracking-tight">
-            Cryptographic controls, STRIDE threat model, and honest boundaries
+            STRIDE threat model and honest boundaries
           </h1>
           <p className="text-[var(--text-secondary)] leading-relaxed max-w-2xl">
-            Every security mechanism and its operational trust boundaries are documented
-            plainly below.
+            Files are checked against extension, MIME, and magic-byte rules before upload.
+            Mutating requests use schema validation and Origin checks; file responses use
+            restrictive CSP and nosniff headers.
           </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8">
-          {CONTROLS.map((c) => (
-            <section key={c.title} className="space-y-2">
-              <h2 className="text-base font-semibold">{c.title}</h2>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                {c.body}
-              </p>
-            </section>
-          ))}
         </div>
 
         <section className="space-y-4 border-t border-[var(--border)] pt-10">

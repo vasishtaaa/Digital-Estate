@@ -19,7 +19,22 @@ export function isDemoModeEnabled(): boolean {
 }
 
 export function getAppUrl(): string {
-  return process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (process.env.VERCEL_ENV === "production") {
+    // A public QR must never point to a development machine.
+    if (configured) {
+      try {
+        const url = new URL(configured);
+        if (url.protocol === "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+          return url.origin;
+        }
+      } catch {
+        // Use the verified production domain if the configuration is invalid.
+      }
+    }
+    return "https://digital-estate-nu.vercel.app";
+  }
+  return configured?.replace(/\/+$/, "") || "http://localhost:3000";
 }
 
 export function getStorageBuckets() {

@@ -11,7 +11,11 @@ function ResetPasswordForm() {
   const params = useSearchParams();
   const router = useRouter();
   const { toast } = useToast();
-  const [token, setToken] = useState(params.get("code") || params.get("token") || "");
+  const recoveryHash = params.get("token_hash");
+  const linkToken = recoveryHash && params.get("type") === "recovery"
+    ? `recovery:${recoveryHash}`
+    : params.get("code") || params.get("token") || "";
+  const [token, setToken] = useState(linkToken);
   const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -43,7 +47,7 @@ function ResetPasswordForm() {
             {error}
           </div>
         )}
-        {!params.get("code") && !params.get("token") && <div>
+        {!linkToken && <div>
           <FieldLabel htmlFor="token">Reset token</FieldLabel>
           <Input
             id="token"
