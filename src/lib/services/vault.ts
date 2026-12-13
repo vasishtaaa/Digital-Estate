@@ -196,7 +196,8 @@ export async function decryptAuthorizedAssetFile(params: {
     ciphertext,
     file.encryption_iv,
     file.encryption_auth_tag,
-    `vault:${file.estate_id}:${file.asset_id}`
+    `vault:${file.estate_id}:${file.asset_id}`,
+    file.encryption_key_id
   );
 
   await recordAuditEvent({

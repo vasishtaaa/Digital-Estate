@@ -1,8 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jsonError, jsonOk } from "@/lib/api/http";
+import { z } from "zod";
+import {
+  enforceRateLimit,
+  jsonError,
+  jsonOk,
+  parseBodyWithSchema,
+} from "@/lib/api/http";
 import { verifyEmailToken } from "@/lib/services/auth";
 
+const verifySchema = z.object({
+  token: z.string().trim().min(10, "Token is required"),
+});
+
 export async function GET(req: NextRequest) {
+  const limited = enforceRateLimit(req, "auth:verify-email", 20, 60_000);
+  if (limited) return limited;
+
   const token = req.nextUrl.searchParams.get("token");
   if (!token) {
     return jsonError("Verification token is missing.", 400);
@@ -15,9 +28,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as { token?: string } | null;
-  if (!body?.token) return jsonError("Token is required.", 400);
-  const ok = await verifyEmailToken(body.token);
+  const limited = enforceRateLimit(req, "auth:verify-email", 20, 60_000);
+  if (limited) return limited;
+
+  const parsed = await parseBodyWithSchema(req, verifySchema);
+  if (!parsed.ok) return parsed.response;
+
+  const ok = await verifyEmailToken(parsed.data.token);
   if (!ok) return jsonError("Invalid or expired verification token.", 400);
   return jsonOk({ verified: true });
 }

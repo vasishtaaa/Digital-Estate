@@ -1,10 +1,13 @@
 import { NextRequest } from "next/server";
 import {
+  enforceRateLimit,
   jsonError,
   jsonOk,
   mapServiceErrorToStatus,
   requireApiAuth,
+  verifyCsrfOrigin,
 } from "@/lib/api/http";
+import { MAX_UPLOAD_SIZE_BYTES } from "@/lib/security/file-validation";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import {
@@ -55,6 +58,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrfBlocked = verifyCsrfOrigin(req);
+  if (csrfBlocked) return csrfBlocked;
+
+  const limited = enforceRateLimit(req, "legacy:create", 20, 60_000);
+  if (limited) return limited;
+
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 
@@ -74,6 +83,9 @@ export async function POST(req: NextRequest) {
     };
     const file = formData.get("attachment");
     if (file instanceof File && file.size > 0) {
+      if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+        return jsonError("Attachment exceeds the 20 MB maximum size limit.", 400);
+      }
       attachment = {
         filename: file.name,
         mimeType: file.type,

@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  enforceRateLimit,
   jsonError,
   jsonOk,
   mapServiceErrorToStatus,
   requireApiAuth,
+  verifyCsrfOrigin,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
+import { verifyDownloadToken } from "@/lib/security/crypto";
 import { requireEstateOwner } from "@/lib/services/access-control";
 import { decryptAuthorizedAssetFile } from "@/lib/services/vault";
 import { deleteEncryptedBlob } from "@/lib/storage/private-storage";
@@ -15,12 +18,28 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ fileId: string }> }
 ) {
+  const limited = enforceRateLimit(req, "vault:file-get", 60, 60_000);
+  if (limited) return limited;
+
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 
   const { fileId } = await context.params;
   const mode =
     req.nextUrl.searchParams.get("mode") === "preview" ? "preview" : "download";
+
+  const signedToken = req.nextUrl.searchParams.get("dl");
+  if (signedToken) {
+    const verified = verifyDownloadToken(signedToken, {
+      rt: "vault_file",
+      rid: fileId,
+      uid: auth.user.id,
+      mode,
+    });
+    if (!verified) {
+      return jsonError("Download link is invalid or has expired.", 403);
+    }
+  }
 
   try {
     const { file, plaintext } = await decryptAuthorizedAssetFile({
@@ -54,9 +73,12 @@ export async function GET(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ fileId: string }> }
 ) {
+  const csrfBlocked = verifyCsrfOrigin(req);
+  if (csrfBlocked) return csrfBlocked;
+
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 

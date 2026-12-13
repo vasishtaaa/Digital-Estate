@@ -366,11 +366,13 @@ export async function loginWithPassword(input: {
     if (!input.totpCode) {
       return { status: "mfa_required" };
     }
+    const mfaParts = profile.mfa_secret_encrypted.split(".");
     const secret = decryptText(
-      profile.mfa_secret_encrypted.split(".")[0],
-      profile.mfa_secret_encrypted.split(".")[1],
-      profile.mfa_secret_encrypted.split(".")[2],
-      `mfa:${profile.id}`
+      mfaParts[0],
+      mfaParts[1],
+      mfaParts[2],
+      `mfa:${profile.id}`,
+      mfaParts[3]
     );
     if (!verifyTotpCode(secret, input.totpCode)) {
       await recordAuditEvent({
@@ -524,7 +526,7 @@ export async function beginTotpEnrollment(user: Profile): Promise<{
 }> {
   const secret = generateTotpSecret();
   const encrypted = encryptText(secret, `mfa:${user.id}`);
-  const packed = `${encrypted.ciphertextBase64}.${encrypted.iv}.${encrypted.authTag}`;
+  const packed = `${encrypted.ciphertextBase64}.${encrypted.iv}.${encrypted.authTag}.${encrypted.keyId}`;
   await getDbRepo().updateProfile(user.id, {
     mfa_secret_encrypted: packed,
     mfa_enabled: false,
@@ -542,8 +544,8 @@ export async function confirmTotpEnrollment(
   const fresh = await getDbRepo().getProfileById(user.id);
   if (!fresh?.mfa_secret_encrypted) return false;
   const parts = fresh.mfa_secret_encrypted.split(".");
-  if (parts.length !== 3) return false;
-  const secret = decryptText(parts[0], parts[1], parts[2], `mfa:${user.id}`);
+  if (parts.length < 3) return false;
+  const secret = decryptText(parts[0], parts[1], parts[2], `mfa:${user.id}`, parts[3]);
   if (!verifyTotpCode(secret, code)) return false;
   await getDbRepo().updateProfile(user.id, { mfa_enabled: true });
   await recordAuditEvent({

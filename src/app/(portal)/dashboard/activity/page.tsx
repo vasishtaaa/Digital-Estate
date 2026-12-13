@@ -8,12 +8,20 @@ import type { AuditLogEntry } from "@/types/database";
 
 export default function ActivityLogsPage() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
+  const [chainValid, setChainValid] = useState<boolean | null>(null);
+  const [chainedCount, setChainedCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch("/api/audit-logs")
       .then((r) => (r.ok ? r.json() : { logs: [] }))
-      .then((d) => setLogs(d.logs || []))
+      .then((d) => {
+        setLogs(d.logs || []);
+        if (d.chainStatus) {
+          setChainValid(Boolean(d.chainStatus.valid));
+          setChainedCount(Number(d.chainStatus.chainedEntries ?? 0));
+        }
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -21,12 +29,21 @@ export default function ActivityLogsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Security &amp; Audit Logs</h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Append-only security ledger enforced by database triggers. Never records
-          decrypted file contents or passwords.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Security &amp; Audit Logs</h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Append-only, SHA-256 hash-chained security ledger enforced by database triggers.
+            Never records decrypted file contents or passwords.
+          </p>
+        </div>
+        {chainValid !== null && (
+          <Badge tone={chainValid ? "emerald" : "rose"}>
+            {chainValid
+              ? `Hash Chain Verified (${chainedCount})`
+              : "Hash Chain Tampering Detected"}
+          </Badge>
+        )}
       </div>
 
       {logs.length === 0 ? (

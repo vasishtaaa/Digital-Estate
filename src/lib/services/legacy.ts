@@ -144,7 +144,8 @@ export async function decryptLegacyMessageForUser(
     msg.encrypted_body,
     msg.body_iv,
     msg.body_auth_tag,
-    `legacy:${msg.estate_id}`
+    `legacy:${msg.estate_id}`,
+    msg.body_key_id
   );
 
   return { message: msg, plaintextBody };
@@ -170,7 +171,8 @@ export async function downloadLegacyAttachment(
     ciphertext,
     message.attachment_iv,
     message.attachment_auth_tag,
-    `legacy-file:${message.estate_id}`
+    `legacy-file:${message.estate_id}`,
+    message.attachment_key_id ?? undefined
   );
   return {
     filename: message.attachment_filename || "attachment.bin",

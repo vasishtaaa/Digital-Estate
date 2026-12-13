@@ -4,13 +4,17 @@ import {
   jsonOk,
   mapServiceErrorToStatus,
   requireApiAuth,
+  verifyCsrfOrigin,
 } from "@/lib/api/http";
 import { revokeActiveAccessGrant } from "@/lib/services/verification";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ grantId: string }> }
 ) {
+  const csrfBlocked = verifyCsrfOrigin(req);
+  if (csrfBlocked) return csrfBlocked;
+
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 

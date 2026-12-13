@@ -1,4 +1,5 @@
 import { getDbRepo } from "@/lib/db/repository";
+import { evaluateAssetFileAuthorization } from "./access-engine";
 import { recordAuditEvent } from "./audit";
 import type {
   AccessGrant,
@@ -86,51 +87,40 @@ export async function authorizeAssetFileAccess(params: {
   const asset = await repo.getAssetById(file.asset_id);
   if (!asset) return { allowed: false, reason: "Parent asset not found." };
 
-  // Estate owner always has authorized access to their own encrypted files
   if (asset.owner_id === params.user.id) {
-    return { allowed: true, asset };
+    const ownerCheck = evaluateAssetFileAuthorization({
+      user: params.user,
+      file,
+      asset,
+      beneficiary: null,
+      permission: null,
+      grant: null,
+      mode: params.mode,
+    });
+    return ownerCheck.allowed
+      ? { allowed: true, asset }
+      : { allowed: false, reason: ownerCheck.reason, asset };
   }
 
   // Administrators and verifiers NEVER bypass asset encryption to view owner vault files
   const ben = await getAcceptedBeneficiaryForEstate(file.estate_id, params.user);
-  if (!ben) {
-    return {
-      allowed: false,
-      reason: "Unauthorized: You are not an accepted beneficiary for this estate.",
-    };
+  const perms = ben ? await repo.listAssetPermissionsByBeneficiary(ben.id) : [];
+  const perm = perms.find((p) => p.asset_id === asset.id && !p.revoked_at) ?? null;
+  const grant = ben ? await repo.getActiveAccessGrantForAsset(ben.id, asset.id) : null;
+
+  const authz = evaluateAssetFileAuthorization({
+    user: params.user,
+    file,
+    asset,
+    beneficiary: ben,
+    permission: perm,
+    grant,
+    mode: params.mode,
+  });
+
+  if (!authz.allowed) {
+    return { allowed: false, reason: authz.reason };
   }
 
-  // Must have non-revoked asset permission AND an active, unexpired access_grant
-  const perms = await repo.listAssetPermissionsByBeneficiary(ben.id);
-  const perm = perms.find((p) => p.asset_id === asset.id && !p.revoked_at);
-  if (!perm) {
-    return {
-      allowed: false,
-      reason: "Unauthorized: This asset was never assigned to you.",
-    };
-  }
-
-  const grant = await repo.getActiveAccessGrantForAsset(ben.id, asset.id);
-  if (!grant) {
-    return {
-      allowed: false,
-      reason:
-        "Locked: Emergency verification and waiting period release have not been granted for this asset.",
-    };
-  }
-
-  if (params.mode === "download" && grant.permission_level === "view") {
-    return {
-      allowed: false,
-      reason: "Your permission level is View-Only; downloading is disabled for this asset.",
-    };
-  }
-  if (params.mode === "preview" && grant.permission_level === "download") {
-    return {
-      allowed: false,
-      reason: "Your permission level is Download-Only; inline preview is disabled.",
-    };
-  }
-
-  return { allowed: true, asset, grant };
+  return { allowed: true, asset, grant: grant ?? undefined };
 }
