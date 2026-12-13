@@ -1,5 +1,5 @@
-const production = process.env.VERCEL_ENV === "production";
+const useVercelCron = process.env.VERCEL_ENV === "production" && process.env.CHECKIN_SCHEDULER === "vercel";
 
 export const config = {
-  crons: production ? [{ path: "/api/cron/checkins", schedule: "0 * * * *" }] : [],
+  crons: useVercelCron ? [{ path: "/api/cron/checkins", schedule: "0 * * * *" }] : [],
 };

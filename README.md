@@ -159,9 +159,9 @@ npm run db:seed-demo # Seed local evaluation demonstration dataset
 
 ## Hourly safety checks
 
-Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Set a unique CRON_SECRET generated with `openssl rand -hex 32` in the server environment before starting production. The Vercel configuration requests GET /api/cron/checkins hourly for production and omits the schedule from previews. Vercel production requires a plan that supports hourly schedules. Monitor non-2xx responses and reconcile missing notifications before retrying. The hourly job retries recorded critical email failures up to five times.
+Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Generate a unique secret with `openssl rand -hex 32` and set it as `CRON_SECRET` in the Production server environment. Production uses an external scheduler by default. The Vercel deployment config leaves its cron registry empty for external scheduling and previews.
 
-Alternatively, enable pg_cron and pg_net, store the HTTPS endpoint as checkin_url and the same secret as checkin_secret in Supabase Vault, and use a single schedule instead of the Vercel cron.
+For Supabase Cron, enable `pg_cron` and `pg_net`, save the canonical production HTTPS endpoint ending in `/api/cron/checkins` as `checkin_url`, and save the same production secret as `checkin_secret` in Supabase Vault. Register the hourly schedule below. Use a single scheduler per production environment. Monitor non-2xx responses and reconcile missing notifications before retrying. The hourly job retries recorded critical email failures up to five times.
 
 ```sql
 select cron.schedule('estate-checkins', '0 * * * *', $job$
@@ -173,6 +173,8 @@ select cron.schedule('estate-checkins', '0 * * * *', $job$
   );
 $job$);
 ```
+
+On a Vercel plan that supports hourly jobs, set `CHECKIN_SCHEDULER=vercel` in Production to use the native hourly schedule. Turn off the external schedule when switching to the native scheduler.
 
 ### Verified estate roles
 Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires SMTP or Resend delivery credentials. Only development registration responses include a verification preview.
