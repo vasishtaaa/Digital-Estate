@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  enforceRateLimit,
   jsonError,
   jsonOk,
   mapServiceErrorToStatus,
   parseBodyWithSchema,
   requireApiAuth,
+  verifyCsrfOrigin,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
+import { verifyDownloadToken } from "@/lib/security/crypto";
+import { sanitizeFilename } from "@/lib/security/file-validation";
 import { requireEstateOwner } from "@/lib/services/access-control";
 import {
   decryptLegacyMessageForUser,
@@ -23,20 +27,38 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ messageId: string }> }
 ) {
+  const limited = enforceRateLimit(req, "legacy:get", 40, 60_000);
+  if (limited) return limited;
+
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 
   const { messageId } = await context.params;
   const download = req.nextUrl.searchParams.get("attachment") === "1";
 
+  const signedToken = req.nextUrl.searchParams.get("dl");
+  if (download && signedToken) {
+    const verified = verifyDownloadToken(signedToken, {
+      rt: "legacy_attachment",
+      rid: messageId,
+      uid: auth.user.id,
+      mode: "download",
+    });
+    if (!verified) {
+      return jsonError("Attachment download link is invalid or has expired.", 403);
+    }
+  }
+
   try {
     if (download) {
       const att = await downloadLegacyAttachment(auth.user, messageId);
+      const safeName = sanitizeFilename(att.filename);
       return new NextResponse(new Uint8Array(att.buffer), {
         status: 200,
         headers: {
           "Content-Type": att.mimeType,
-          "Content-Disposition": `attachment; filename="${att.filename}"`,
+          "Content-Disposition": `attachment; filename="${safeName}"`,
+          "Cache-Control": "no-store, private",
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "sandbox; default-src 'none';",
         },
@@ -88,9 +110,12 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ messageId: string }> }
 ) {
+  const csrfBlocked = verifyCsrfOrigin(req);
+  if (csrfBlocked) return csrfBlocked;
+
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 

@@ -216,8 +216,10 @@ export async function respondToInvitation(params: {
 
   const estate = await repo.getEstateById(inv.estate_id);
   if (estate) {
+    const owner = await repo.getProfileById(estate.owner_id);
     await dispatchNotification({
       userId: estate.owner_id,
+      userEmail: owner?.email,
       estateId: estate.id,
       type:
         inv.role_type === "beneficiary"

@@ -7,7 +7,10 @@ import {
   requireApiAuth,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
-import { submitEmergencyAccessRequest } from "@/lib/services/verification";
+import {
+  checkAndAlertUnresponsiveVerifiers,
+  submitEmergencyAccessRequest,
+} from "@/lib/services/verification";
 import { createAccessRequestSchema } from "@/lib/validation/schemas";
 
 export async function GET(req: NextRequest) {
@@ -26,8 +29,20 @@ export async function GET(req: NextRequest) {
   const seenIds = new Set<string>();
   const collected = [];
 
+  const unresponsiveAlerts: Array<{
+    requestId: string;
+    unresponsiveVerifiers: Array<{
+      id: string;
+      full_name: string;
+      email: string;
+      relationship: string;
+    }>;
+  }> = [];
+
   if (scope === "owner" || scope === "all") {
     for (const est of ownedEstates) {
+      const alerts = await checkAndAlertUnresponsiveVerifiers(est.id);
+      unresponsiveAlerts.push(...alerts);
       for (const r of await repo.listAccessRequestsByEstate(est.id)) {
         if (!seenIds.has(r.id)) {
           seenIds.add(r.id);
@@ -93,6 +108,7 @@ export async function GET(req: NextRequest) {
 
   return jsonOk({
     requests: enriched,
+    unresponsiveAlerts,
     beneficiaryEstatesCount: benRecords.filter((b) => b.status === "accepted").length,
   });
 }

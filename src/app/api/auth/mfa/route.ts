@@ -1,12 +1,14 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import {
+  enforceRateLimit,
   jsonError,
   jsonOk,
   parseBodyWithSchema,
   requireApiAuth,
 } from "@/lib/api/http";
 import { beginTotpEnrollment, confirmTotpEnrollment } from "@/lib/services/auth";
+import { recordAuditEvent } from "@/lib/services/audit";
 import { getDbRepo } from "@/lib/db/repository";
 
 const mfaActionSchema = z.discriminatedUnion("action", [
@@ -16,6 +18,9 @@ const mfaActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: NextRequest) {
+  const limited = enforceRateLimit(req, "auth:mfa", 15, 60_000);
+  if (limited) return limited;
+
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 
@@ -38,6 +43,15 @@ export async function POST(req: NextRequest) {
   await getDbRepo().updateProfile(auth.user.id, {
     mfa_enabled: false,
     mfa_secret_encrypted: null,
+  });
+  await recordAuditEvent({
+    actorId: auth.user.id,
+    actorEmail: auth.user.email,
+    actorRole: auth.user.platform_role,
+    action: "auth.mfa_disabled",
+    resourceType: "profile",
+    resourceId: auth.user.id,
+    status: "success",
   });
   return jsonOk({ mfaEnabled: false });
 }

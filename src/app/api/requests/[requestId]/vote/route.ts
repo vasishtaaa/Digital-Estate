@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import {
+  enforceRateLimit,
   jsonError,
   jsonOk,
   mapServiceErrorToStatus,
@@ -13,6 +14,9 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ requestId: string }> }
 ) {
+  const limited = enforceRateLimit(req, "requests:vote", 30, 60_000);
+  if (limited) return limited;
+
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
 

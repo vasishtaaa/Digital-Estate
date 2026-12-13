@@ -20,6 +20,43 @@ export const DEFAULT_REQUEST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Default duration for released per-asset access grants (30 days). */
 export const DEFAULT_GRANT_DURATION_DAYS = 30;
 
+/** Default threshold (hours) before an unvoted verifier is flagged unresponsive. */
+export const DEFAULT_VERIFIER_UNRESPONSIVE_HOURS = 48;
+
+export type VerifierRelationshipGroup =
+  | "legal"
+  | "medical"
+  | "family"
+  | "financial"
+  | "community";
+
+/**
+ * Classifies a verifier's relationship string into a canonical independence group
+ * so quorum rules can require approvals from different relationship groups.
+ */
+export function classifyVerifierRelationshipGroup(
+  relationship: string
+): VerifierRelationshipGroup {
+  const norm = relationship.trim().toLowerCase();
+  if (/\b(attorney|lawyer|counsel|solicitor|notary|legal|advocate)\b/.test(norm)) {
+    return "legal";
+  }
+  if (/\b(physician|doctor|dr\.?|nurse|medical|clinician|surgeon|therapist)\b/.test(norm)) {
+    return "medical";
+  }
+  if (
+    /\b(spouse|partner|wife|husband|sibling|brother|sister|parent|mother|father|child|son|daughter|relative|family|cousin|aunt|uncle)\b/.test(
+      norm
+    )
+  ) {
+    return "family";
+  }
+  if (/\b(accountant|cpa|advisor|banker|financial|wealth|auditor|tax)\b/.test(norm)) {
+    return "financial";
+  }
+  return "community";
+}
+
 const TERMINAL_REQUEST_STATUSES: ReadonlySet<AccessRequest["status"]> = new Set([
   "cancelled",
   "rejected",
@@ -161,9 +198,12 @@ export function evaluateVerificationVote(params: {
     | "approved_at"
     | "waiting_period_ends_at"
   > | null;
-  verifier: Pick<TrustedVerifier, "id" | "estate_id" | "user_id" | "status"> | null;
+  verifier: Pick<TrustedVerifier, "id" | "estate_id" | "user_id" | "status" | "relationship"> | null;
   verifierUserId: string;
-  existingVotes: ReadonlyArray<Pick<VerificationVote, "verifier_id" | "verifier_user_id" | "decision">>;
+  existingVotes: ReadonlyArray<
+    Pick<VerificationVote, "verifier_id" | "verifier_user_id" | "decision">
+  >;
+  estateVerifiers?: ReadonlyArray<Pick<TrustedVerifier, "id" | "relationship">>;
   decision: VerificationDecision;
   nowMs?: number;
   maxRequestTtlMs?: number;
@@ -171,6 +211,8 @@ export function evaluateVerificationVote(params: {
   nextStatus: AccessRequest["status"];
   approveCount: number;
   rejectCount: number;
+  distinctApprovalGroups: VerifierRelationshipGroup[];
+  quorumDiversityMet: boolean;
   approvedAt: string | null;
   waitingPeriodEndsAt: string | null;
 }> {
@@ -224,6 +266,29 @@ export function evaluateVerificationVote(params: {
   const approveCount = priorApprovals + (params.decision === "approve" ? 1 : 0);
   const rejectCount = priorRejections + (params.decision === "reject" ? 1 : 0);
 
+  // Compute distinct relationship groups among approving verifiers
+  const relationshipByVerifierId = new Map<string, string>();
+  for (const v of params.estateVerifiers ?? []) {
+    relationshipByVerifierId.set(v.id, v.relationship);
+  }
+  relationshipByVerifierId.set(params.verifier.id, params.verifier.relationship);
+
+  const approvalGroups = new Set<VerifierRelationshipGroup>();
+  for (const v of params.existingVotes) {
+    if (v.decision === "approve") {
+      const rel = relationshipByVerifierId.get(v.verifier_id);
+      if (rel) approvalGroups.add(classifyVerifierRelationshipGroup(rel));
+    }
+  }
+  if (params.decision === "approve") {
+    approvalGroups.add(classifyVerifierRelationshipGroup(params.verifier.relationship));
+  }
+
+  const distinctApprovalGroups = Array.from(approvalGroups);
+  const requiredDistinctGroups = params.request.required_approvals_snapshot >= 2 ? 2 : 1;
+  const quorumDiversityMet =
+    distinctApprovalGroups.length >= requiredDistinctGroups;
+
   let nextStatus: AccessRequest["status"] = "under_review";
   let approvedAt = params.request.approved_at;
   let waitingPeriodEndsAt = params.request.waiting_period_ends_at;
@@ -232,7 +297,10 @@ export function evaluateVerificationVote(params: {
     nextStatus = "rejected";
   } else if (params.decision === "request_more_evidence") {
     nextStatus = "additional_evidence_required";
-  } else if (approveCount >= params.request.required_approvals_snapshot) {
+  } else if (
+    approveCount >= params.request.required_approvals_snapshot &&
+    quorumDiversityMet
+  ) {
     nextStatus = "approved";
     approvedAt = nowIso;
     waitingPeriodEndsAt = new Date(
@@ -246,6 +314,8 @@ export function evaluateVerificationVote(params: {
       nextStatus,
       approveCount,
       rejectCount,
+      distinctApprovalGroups,
+      quorumDiversityMet,
       approvedAt,
       waitingPeriodEndsAt,
     },
@@ -565,4 +635,54 @@ export function evaluateAssetFileAuthorization(params: {
   }
 
   return { allowed: true };
+}
+
+/**
+ * Detects accepted verifiers who have not yet voted on an open emergency request
+ * after `unresponsiveHours` have elapsed since submission.
+ */
+export function detectUnresponsiveVerifiers(params: {
+  request: Pick<
+    AccessRequest,
+    "id" | "estate_id" | "requester_user_id" | "status" | "submitted_at"
+  >;
+  verifiers: ReadonlyArray<
+    Pick<TrustedVerifier, "id" | "user_id" | "full_name" | "email" | "relationship" | "status">
+  >;
+  votes: ReadonlyArray<Pick<VerificationVote, "verifier_id">>;
+  unresponsiveHours?: number;
+  nowMs?: number;
+}): Array<Pick<TrustedVerifier, "id" | "user_id" | "full_name" | "email" | "relationship">> {
+  const nowMs = params.nowMs ?? Date.now();
+  const thresholdMs =
+    (params.unresponsiveHours ?? DEFAULT_VERIFIER_UNRESPONSIVE_HOURS) * 3600 * 1000;
+
+  if (
+    !["submitted", "awaiting_verification", "under_review", "additional_evidence_required"].includes(
+      params.request.status
+    )
+  ) {
+    return [];
+  }
+
+  const submittedMs = new Date(params.request.submitted_at).getTime();
+  if (Number.isNaN(submittedMs) || nowMs - submittedMs < thresholdMs) {
+    return [];
+  }
+
+  const votedIds = new Set(params.votes.map((v) => v.verifier_id));
+  return params.verifiers
+    .filter(
+      (v) =>
+        v.status === "accepted" &&
+        v.user_id !== params.request.requester_user_id &&
+        !votedIds.has(v.id)
+    )
+    .map(({ id, user_id, full_name, email, relationship }) => ({
+      id,
+      user_id,
+      full_name,
+      email,
+      relationship,
+    }));
 }

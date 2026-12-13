@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ShieldAlert, XCircle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, ShieldAlert, XCircle } from "lucide-react";
 import {
   Badge,
   Button,
@@ -27,9 +27,20 @@ interface OwnerRequestItem {
   evidence: Array<{ id: string; original_filename: string; document_type: string }>;
 }
 
+interface UnresponsiveAlert {
+  requestId: string;
+  unresponsiveVerifiers: Array<{
+    id: string;
+    full_name: string;
+    email: string;
+    relationship: string;
+  }>;
+}
+
 export default function OwnerEmergencyRequestsPage() {
   const { toast } = useToast();
   const [requests, setRequests] = useState<OwnerRequestItem[]>([]);
+  const [unresponsiveAlerts, setUnresponsiveAlerts] = useState<UnresponsiveAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [cancelReason, setCancelReason] = useState<Record<string, string>>({});
 
@@ -44,6 +55,7 @@ export default function OwnerEmergencyRequestsPage() {
         if (res.ok) {
           const data = await res.json();
           setRequests(data.requests || []);
+          setUnresponsiveAlerts(data.unresponsiveAlerts || []);
         }
         setLoading(false);
       })
@@ -103,6 +115,25 @@ export default function OwnerEmergencyRequestsPage() {
           unauthorized or fraudulent request before the waiting period completes.
         </p>
       </div>
+
+      {unresponsiveAlerts.length > 0 && (
+        <Card className="border-amber-500/40 bg-amber-500/10 flex items-start gap-3 text-xs">
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold text-amber-300">
+              Verifier Unresponsive Alert
+            </p>
+            <p className="text-[var(--text-secondary)]">
+              {unresponsiveAlerts.length} active request(s) have waited over 48 hours without
+              votes from all appointed verifiers:{" "}
+              {unresponsiveAlerts
+                .flatMap((a) => a.unresponsiveVerifiers.map((v) => v.full_name))
+                .join(", ")}
+              .
+            </p>
+          </div>
+        </Card>
+      )}
 
       {requests.length === 0 ? (
         <EmptyState
@@ -174,6 +205,19 @@ export default function OwnerEmergencyRequestsPage() {
                   </div>
                 )}
 
+                {r.status === "approved" && (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-amber-300">
+                      <Clock className="w-4 h-4 shrink-0" />
+                      <span>
+                        <strong>Waiting Period Active:</strong> Assets unlock after{" "}
+                        {formatDateTime(r.waiting_period_ends_at)}. If you are safe, use{" "}
+                        <strong>Cancel request</strong> to veto immediately.
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {cancellable && (
                   <div className="border-t border-[var(--border)] pt-3 flex flex-col sm:flex-row gap-2">
                     <Input
@@ -185,7 +229,7 @@ export default function OwnerEmergencyRequestsPage() {
                     />
                     <Button variant="danger" onClick={() => cancelRequest(r.id)}>
                       <XCircle className="w-4 h-4" />
-                      Block &amp; Cancel
+                      Cancel request
                     </Button>
                     {r.status === "approved" && (
                       <Button onClick={() => releaseRequest(r.id)}>

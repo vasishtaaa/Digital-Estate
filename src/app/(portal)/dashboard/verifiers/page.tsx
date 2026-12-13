@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Copy, ShieldCheck, Trash2, UserCheck } from "lucide-react";
+import { AlertTriangle, Copy, ShieldCheck, Trash2, UserCheck } from "lucide-react";
 import {
   Badge,
   Button,
@@ -12,6 +12,7 @@ import {
   Skeleton,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { classifyVerifierRelationshipGroup } from "@/lib/services/access-engine";
 import type { TrustedVerifier } from "@/types/database";
 
 export default function TrustedVerifiersPage() {
@@ -80,7 +81,13 @@ export default function TrustedVerifiersPage() {
 
   if (loading) return <Skeleton className="h-80 w-full" />;
 
-  const acceptedCount = verifiers.filter((v) => v.status === "accepted").length;
+  const acceptedVerifiers = verifiers.filter((v) => v.status === "accepted");
+  const acceptedCount = acceptedVerifiers.length;
+  const distinctGroups = new Set(
+    acceptedVerifiers.map((v) => classifyVerifierRelationshipGroup(v.relationship))
+  );
+  const diversityMet =
+    requiredApprovals < 2 ? acceptedCount >= 1 : distinctGroups.size >= 2;
 
   return (
     <div className="space-y-6">
@@ -88,14 +95,33 @@ export default function TrustedVerifiersPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Trusted Verifiers</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Independent people responsible for verifying emergency evidence. They never
-            automatically receive access to your vault contents.
+            Independent people responsible for verifying emergency evidence. Quorum requires
+            approvals from verifiers in different relationship groups (e.g., Legal + Medical).
           </p>
         </div>
-        <Badge tone={acceptedCount >= requiredApprovals ? "emerald" : "amber"}>
-          Quorum: {acceptedCount} / {requiredApprovals} accepted
-        </Badge>
+        <div className="flex flex-wrap gap-2">
+          <Badge tone={acceptedCount >= requiredApprovals ? "emerald" : "amber"}>
+            Quorum: {acceptedCount} / {requiredApprovals} accepted
+          </Badge>
+          <Badge tone={diversityMet ? "emerald" : "amber"}>
+            Groups: {distinctGroups.size} / {requiredApprovals >= 2 ? 2 : 1}
+          </Badge>
+        </div>
       </div>
+
+      {!diversityMet && acceptedCount > 0 && (
+        <Card className="border-amber-500/30 bg-amber-500/5 flex items-start gap-3 text-xs">
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <p className="text-[var(--text-secondary)]">
+            <strong className="text-[var(--text-primary)]">
+              Relationship-Group Quorum Rule:
+            </strong>{" "}
+            Emergency release requires approvals from at least 2 distinct relationship groups
+            (such as Legal, Medical, Family, Financial, or Community). Appoint an accepted
+            verifier from another group.
+          </p>
+        </Card>
+      )}
 
       <Card>
         <form onSubmit={handleInvite} className="space-y-4">
@@ -174,6 +200,9 @@ export default function TrustedVerifiersPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium">{v.full_name}</p>
+                    <Badge tone="sky">
+                      {classifyVerifierRelationshipGroup(v.relationship)}
+                    </Badge>
                     <Badge
                       tone={
                         v.status === "accepted"

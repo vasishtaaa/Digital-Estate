@@ -41,9 +41,19 @@ interface VerifierRequestItem {
   }>;
 }
 
+interface PendingVerifierInvite {
+  id: string;
+  estateName: string;
+  ownerName: string;
+  role_type: "beneficiary" | "verifier";
+  status: string;
+  expires_at: string;
+}
+
 export default function VerifierConsolePage() {
   const { toast } = useToast();
   const [requests, setRequests] = useState<VerifierRequestItem[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<PendingVerifierInvite[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
   const [comments, setComments] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -53,8 +63,12 @@ export default function VerifierConsolePage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetch("/api/requests?scope=verifier"), fetch("/api/auth/me")])
-      .then(async ([rRes, meRes]) => {
+    Promise.all([
+      fetch("/api/requests?scope=verifier"),
+      fetch("/api/auth/me"),
+      fetch("/api/invitations/respond"),
+    ])
+      .then(async ([rRes, meRes, invRes]) => {
         if (cancelled) return;
         if (rRes.ok) {
           const data = await rRes.json();
@@ -63,6 +77,15 @@ export default function VerifierConsolePage() {
         if (meRes.ok) {
           const me = await meRes.json();
           setCurrentUserId(me.user?.id || "");
+        }
+        if (invRes.ok) {
+          const invData = await invRes.json();
+          setPendingInvites(
+            (invData.invitations || []).filter(
+              (i: PendingVerifierInvite) =>
+                i.role_type === "verifier" && i.status === "pending"
+            )
+          );
         }
         setLoading(false);
       })
@@ -73,6 +96,27 @@ export default function VerifierConsolePage() {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  const respondToAppointment = async (
+    invitationId: string,
+    decision: "accept" | "decline"
+  ) => {
+    const res = await fetch("/api/invitations/respond", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ invitationId, decision }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast({ kind: "error", title: "Could not update appointment", description: data.error });
+      return;
+    }
+    toast({
+      kind: "success",
+      title: decision === "accept" ? "Verifier role accepted" : "Verifier role declined",
+    });
+    await load();
+  };
 
   const castVote = async (requestId: string, decision: VerificationDecision) => {
     const comment =
@@ -121,6 +165,42 @@ export default function VerifierConsolePage() {
           vault documents.
         </p>
       </div>
+
+      {pendingInvites.length > 0 && (
+        <div className="space-y-3">
+          {pendingInvites.map((inv) => (
+            <Card key={inv.id} className="border-emerald-500/40 bg-emerald-500/5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone="amber">Verifier Onboarding</Badge>
+                    <h2 className="text-base font-semibold">{inv.estateName}</h2>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
+                    {inv.ownerName} appointed you as an independent Trusted Verifier. You will
+                    review emergency evidence without gaining access to private vault files.
+                  </p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    onClick={() => respondToAppointment(inv.id, "accept")}
+                  >
+                    <CheckCircle2 className="w-4 h-4" /> Accept Appointment
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => respondToAppointment(inv.id, "decline")}
+                  >
+                    <XCircle className="w-4 h-4" /> Decline
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {requests.length === 0 ? (
         <EmptyState

@@ -1055,11 +1055,18 @@ export const localRepo = {
           .all(input.requestId) as Row[]
       ).map(mapVerificationVote);
 
+      const estateVerifiers = (
+        db
+          .prepare("SELECT id, relationship FROM trusted_verifiers WHERE estate_id = ?")
+          .all(req.estate_id) as Row[]
+      ).map((r) => ({ id: String(r.id), relationship: String(r.relationship) }));
+
       const evaluation = evaluateVerificationVote({
         request: req,
         verifier,
         verifierUserId: input.verifierUserId,
         existingVotes,
+        estateVerifiers,
         decision: input.decision,
       });
 

@@ -174,8 +174,10 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
       performed_by: params.actor.id,
     });
 
+    const owner = await repo.getProfileById(estate.owner_id);
     await dispatchNotification({
       userId: estate.owner_id,
+      userEmail: owner?.email,
       estateId: estate.id,
       type: "missed_checkin",
       title: "Safety check-in missed — Grace period active",
@@ -212,6 +214,17 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
     action: "verification_triggered",
     notes: `${params.isDemoSimulation ? "[SIMULATED] " : ""}Grace period expired. Estate moved to Verification Required; trusted verifiers notified. Vault remains encrypted.`,
     performed_by: params.actor.id,
+  });
+
+  const owner = await repo.getProfileById(estate.owner_id);
+  await dispatchNotification({
+    userId: estate.owner_id,
+    userEmail: owner?.email,
+    estateId: estate.id,
+    type: "missed_checkin",
+    title: `Grace period expired — Verification Required for "${estate.name}"`,
+    message: `Your check-in grace period expired. Trusted verifiers were alerted; private vault files remain encrypted.`,
+    actionUrl: "/dashboard/checkins",
   });
 
   const verifiers = (await repo.listVerifiersByEstate(estate.id)).filter(
