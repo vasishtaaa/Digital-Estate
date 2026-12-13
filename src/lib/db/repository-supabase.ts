@@ -923,7 +923,7 @@ export const supabaseRepo = {
     return (data ?? []).map(mapAuditLog);
   },
   async appendAuditLog(
-    input: Omit<AuditLogEntry, "id" | "created_at">
+    input: AuditLogEntry
   ): Promise<void> {
     const { error } = await admin().from("audit_logs").insert(input);
     if (error) throw error;

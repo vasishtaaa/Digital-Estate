@@ -1,3 +1,4 @@
+import { DEFAULT_REQUEST_TTL_MS, detectUnresponsiveVerifiers, isAccessRequestExpired } from "@/lib/services/access-engine";
 import { enforceIdentityLimit } from "@/lib/api/http";
 import { summarizeEvidence } from "@/lib/api/request-summary";
 import { NextRequest } from "next/server";
@@ -24,6 +25,7 @@ export async function GET(req: NextRequest) {
     auth.user.email_verified ? repo.listVerifiersByUser(auth.user.id) : [],
   ]);
 
+  const ownerVerifiers = new Map<string, Awaited<ReturnType<typeof repo.listVerifiersByEstate>>>();
   const seenIds = new Set<string>();
   const collected = [];
   const activeGrants = new Map<string, { id: string; assetId: string; expiresAt: string }[]>();
@@ -31,6 +33,7 @@ export async function GET(req: NextRequest) {
   if (scope === "owner" || scope === "all") {
     for (const est of ownedEstates) {
       const estateRequests = await repo.listAccessRequestsByEstate(est.id);
+      if (estateRequests.length) ownerVerifiers.set(est.id, await repo.listVerifiersByEstate(est.id));
       for (const r of estateRequests) {
         if (!seenIds.has(r.id)) {
           seenIds.add(r.id);
@@ -88,6 +91,13 @@ export async function GET(req: NextRequest) {
         : [];
       return {
         ...item,
+        ...(item.perspective === "owner" ? {
+          pastDeadline: isAccessRequestExpired(item, Date.now(),
+            DEFAULT_REQUEST_TTL_MS + (item.status === "approved" ? item.waiting_period_hours_snapshot * 3600000 : 0)),
+          pendingVerifiers: detectUnresponsiveVerifiers({
+            request: item, votes, verifiers: ownerVerifiers.get(item.estate_id) ?? [],
+          }).map(v => v.full_name),
+        } : {}),
         estateName: estate?.name ?? "Estate",
         estateStatus: estate?.status ?? "active",
         beneficiaryName: ben?.full_name ?? "Beneficiary",

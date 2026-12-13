@@ -1,3 +1,4 @@
+import { auditIntegrity } from "@/lib/services/audit";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -560,6 +561,9 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
 
     const logs = await repo.listAuditLogs({ estateId: estate.id });
     expect(logs.length).toBeGreaterThan(5);
+    expect(logs.every(entry => auditIntegrity(entry) === "verified")).toBe(true);
+    expect(auditIntegrity({ ...logs[0], action: "changed" })).toBe("invalid");
+    expect(auditIntegrity({ ...logs[0], metadata_json: {} })).toBe("unsigned");
     expect(() =>
       getLocalDb().prepare("DELETE FROM audit_logs").run()
     ).toThrow(/append-only/);

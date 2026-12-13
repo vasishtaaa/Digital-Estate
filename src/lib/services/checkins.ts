@@ -1,3 +1,4 @@
+import { evaluateMissedCheckinTransition } from "./access-engine";
 import { NotFound, Validation } from "@/lib/errors";
 import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "./audit";
@@ -154,11 +155,16 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
   const now = params.now ?? new Date();
   const missed = params.stage === "missed";
   if (current.status !== (missed ? "active" : "overdue")) return current;
-  const graceExpiresAt = new Date(now.getTime() + current.grace_period_days * 86400000).toISOString();
+  const transition = evaluateMissedCheckinTransition({
+    estate, settings: current, stage: params.stage, nowMs: now.getTime(),
+  });
+  if (!transition.allowed) throw new Validation(transition.reason);
+  const { graceExpiresAt, nextCheckinStatus, nextReminderCount } = transition.data;
   const updated: CheckinSettings = {
     ...current,
     grace_expires_at: missed ? graceExpiresAt : current.grace_expires_at,
-    status: missed ? "overdue" : "verification_triggered",
+    status: nextCheckinStatus,
+    reminder_sent_count: nextReminderCount,
     last_reminder_at: missed ? now.toISOString() : current.last_reminder_at,
   };
   if (!await repo.claimCheckin(current, updated)) {
@@ -176,7 +182,7 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
     await safeDispatch({
       userId: estate.owner_id,
       estateId: estate.id,
-      userEmail: (await repo.getProfileById(estate.owner_id))?.email,
+      emailProfile: true,
       type: "missed_checkin",
       title: "Safety check-in missed — Grace period active",
       message: `Please confirm your safety check-in for "${estate.name}" before grace period expires.`,
@@ -197,7 +203,16 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
     return updated;
   }
 
-  // Grace period expired -> Verification Required (NEVER auto-release!)
+  await safeDispatch({
+    userId: estate.owner_id,
+    emailProfile: true,
+    estateId: estate.id,
+    type: "missed_checkin",
+    title: "Your check-in grace period has ended",
+    message: "Your vault is still locked. Confirm your safety and review pending requests.",
+    actionUrl: "/dashboard/checkins",
+  });
+
   await repo.createCheckinHistory({
     estate_id: estate.id,
     owner_id: estate.owner_id,

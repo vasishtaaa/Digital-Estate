@@ -10,7 +10,10 @@ it("strips nested credentials in arrays and keeps non-sensitive context", async 
       action: "test", resourceType: "profile", resourceId: "fixture", status: "success",
       metadata: { meta: { newPassword: "x", rows: [{ Authorization: "raw", OTP: "123", count: 2 }] } },
     });
-    expect(insert.mock.calls[0][0].metadata_json).toEqual({ meta: { rows: [{ count: 2 }] } });
+    expect(insert.mock.calls[0][0].metadata_json).toEqual({
+      meta: { rows: [{ count: 2 }] },
+      _signature: { keyId: expect.any(String), digest: expect.stringMatching(/^[a-f0-9]{64}$/) },
+    });
   } finally {
     insert.mockRestore();
     vi.unstubAllEnvs();

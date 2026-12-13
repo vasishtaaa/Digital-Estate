@@ -20,6 +20,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 type OwnerRequest = AccessRequest & {
   beneficiaryName: string;
+  pastDeadline?: boolean;
+  pendingVerifiers?: string[];
   requestedAssets: { id: string; name: string }[];
   votes: RequestVoteSummary[];
   evidence: RequestEvidenceSummary[];
@@ -99,7 +101,7 @@ export default function OwnerRequestsPage() {
             approvals={request.votes.filter((vote) => vote.decision === "approve").length} required={request.required_approvals_snapshot}
             waitingEndsAt={request.waiting_period_ends_at} waitingHours={request.waiting_period_hours_snapshot} now={data!.now}
             actions={canCancel && <div className="flex flex-wrap gap-2">
-              {(["cancel", ...(status === "approved" ? ["release"] : [])] as const).map((item) => {
+              {(["cancel", ...(status === "approved" && !request.pastDeadline ? ["release"] : [])] as const).map((item) => {
                 const action = item === "cancel" ? "cancel" : "release";
                 const release = action === "release";
                 const label = release ? "Release access" : "Cancel request";
@@ -117,6 +119,16 @@ export default function OwnerRequestsPage() {
               })}
             </div>}
           >
+            {canCancel && request.pastDeadline && (
+              <Callout heading="Request expired" tone="warning">
+                Cancel this request so the beneficiary can submit a new one.
+              </Callout>
+            )}
+            {!request.pastDeadline && !!request.pendingVerifiers?.length && (
+              <Callout heading="Still awaiting votes after 48 hours">
+                {request.pendingVerifiers.join(", ")}
+              </Callout>
+            )}
             <p className="text-sm text-ink-muted">Reason · {request.reason.replaceAll("_", " ")}</p>
             <p className="whitespace-pre-line break-words text-sm">{request.explanation}</p>
             <div className="flex flex-wrap gap-2">{request.requestedAssets.map((asset) => <Badge key={asset.id}>{asset.name}</Badge>)}</div>

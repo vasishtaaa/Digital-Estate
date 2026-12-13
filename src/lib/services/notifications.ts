@@ -42,6 +42,7 @@ async function sendViaConfiguredProvider(to: string, subject: string, text: stri
 interface NotificationInput {
   userId: string;
   userEmail?: string;
+  emailProfile?: boolean;
   estateId?: string | null;
   type: NotificationType;
   title: string;
@@ -73,6 +74,10 @@ export async function dispatchNotification(params: NotificationInput): Promise<N
 
 export async function safeDispatch(params: NotificationInput) {
   try {
+    if (params.emailProfile) {
+      const profile = await getDbRepo().getProfileById(params.userId).catch(() => null);
+      return await dispatchNotification({ ...params, userEmail: profile?.email });
+    }
     return await dispatchNotification(params);
   } catch {
     console.error("Notification persistence failed", params.type);

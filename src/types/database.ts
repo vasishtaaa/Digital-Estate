@@ -348,6 +348,7 @@ export interface NotificationItem {
 }
 
 export interface AuditLogEntry {
+  integrity?: "verified" | "invalid" | "unsigned" | "unavailable";
   id: string;
   estate_id: string | null;
   actor_id: string | null;

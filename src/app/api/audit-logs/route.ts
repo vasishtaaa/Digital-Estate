@@ -1,3 +1,4 @@
+import { auditIntegrity } from "@/lib/services/audit";
 import { auditCursor, auditPageParams } from "@/lib/api/audit-page";
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk, requireApiAuth } from "@/lib/api/http";
@@ -20,6 +21,10 @@ export async function GET(req: NextRequest) {
   if (!global && !estate) return estateId ? jsonError("Forbidden.", 403) : jsonOk({ estate: null, logs: [], nextCursor: null });
 
   const rows = await repo.listAuditLogs({ estateId: estate?.id, cursor: page.cursor, limit: page.limit + 1 });
-  const logs = rows.slice(0, page.limit);
+  const logs = rows.slice(0, page.limit).map(entry => {
+    const metadata_json = { ...entry.metadata_json };
+    delete metadata_json._signature;
+    return { ...entry, metadata_json, integrity: auditIntegrity(entry) };
+  });
   return jsonOk({ estate, logs, nextCursor: rows.length > page.limit ? auditCursor(logs[logs.length - 1]) : null });
 }

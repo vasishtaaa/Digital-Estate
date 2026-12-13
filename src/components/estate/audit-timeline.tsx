@@ -94,6 +94,9 @@ export function AuditTimeline({ logs, now, sticky = "top-0" }: { logs: readonly 
                 <TimelineItem key={log.id} marker={<Icon className="size-3" />} className="space-y-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="font-medium">{actionLabel(log.action)}</p>
+                    {log.integrity === "invalid" && <p role="alert">Integrity check failed</p>}
+                    {log.integrity === "unavailable" && <p>Signature check unavailable</p>}
+                    {log.integrity === "unsigned" && <p>Unsigned entry</p>}
                     <StatusPill tone={log.status === "success" ? "emerald" : "rose"}>{log.status}</StatusPill>
                   </div>
                   <p className="text-sm text-ink-muted">{log.actor_role.replaceAll("_", " ")} · <RelativeTime date={log.created_at} now={now} /></p>

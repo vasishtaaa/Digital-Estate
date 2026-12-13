@@ -32,6 +32,11 @@ function deriveContextKey(context: string, keyId: string): Buffer {
   return Buffer.from(crypto.hkdfSync("sha256", master, salt, info, 32));
 }
 
+export function auditSignature(payload: string, keyId: string): string {
+  return crypto.createHmac("sha256", deriveContextKey("audit-entry-v1", keyId))
+    .update(payload).digest("hex");
+}
+
 export interface EncryptedPayload {
   ciphertext: Buffer;
   iv: string;

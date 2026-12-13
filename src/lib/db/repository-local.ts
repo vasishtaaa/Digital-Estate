@@ -1509,7 +1509,7 @@ export const localRepo = {
     return queryAll("SELECT * FROM audit_logs" + where + " ORDER BY created_at DESC,id DESC LIMIT ?", [...values,limit]).map(mapAuditLog);
   },
   async appendAuditLog(
-    input: Omit<AuditLogEntry, "id" | "created_at">
+    input: AuditLogEntry
   ): Promise<void> {
     getLocalDb()
       .prepare(
@@ -1519,7 +1519,7 @@ export const localRepo = {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
-        crypto.randomUUID(),
+        input.id,
         input.estate_id,
         input.actor_id,
         input.actor_email,
@@ -1530,7 +1530,7 @@ export const localRepo = {
         input.status,
         JSON.stringify(input.metadata_json ?? {}),
         input.ip_address,
-        nowIso()
+        input.created_at
       );
   },
 

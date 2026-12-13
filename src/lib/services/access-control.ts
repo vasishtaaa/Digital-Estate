@@ -1,3 +1,4 @@
+import { evaluateAssetFileAuthorization } from "./access-engine";
 import { Forbidden } from "@/lib/errors";
 import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "./audit";
@@ -88,52 +89,17 @@ export async function authorizeAssetFileAccess(params: {
   const asset = await repo.getAssetById(file.asset_id);
   if (!asset) return { allowed: false, reason: "Parent asset not found." };
 
-  // Estate owner always has authorized access to their own encrypted files
-  if (asset.owner_id === params.user.id) {
-    return { allowed: true, asset };
-  }
-
-  requireVerifiedEmail(params.user);
-  // Administrators and verifiers NEVER bypass asset encryption to view owner vault files
-  const ben = await getAcceptedBeneficiaryForEstate(file.estate_id, params.user);
-  if (!ben) {
-    return {
-      allowed: false,
-      reason: "Unauthorized: You are not an accepted beneficiary for this estate.",
-    };
-  }
-
-  // Must have non-revoked asset permission AND an active, unexpired access_grant
-  const perms = await repo.listAssetPermissionsByBeneficiary(ben.id);
-  const perm = perms.find((p) => p.asset_id === asset.id && !p.revoked_at);
-  if (!perm) {
-    return {
-      allowed: false,
-      reason: "Unauthorized: This asset was never assigned to you.",
-    };
-  }
-
-  const grant = await repo.getActiveAccessGrantForAsset(ben.id, asset.id);
-  if (!grant) {
-    return {
-      allowed: false,
-      reason:
-        "Locked: Emergency verification and waiting period release have not been granted for this asset.",
-    };
-  }
-
-  if (params.mode === "download" && grant.permission_level === "view") {
-    return {
-      allowed: false,
-      reason: "Your permission level is View-Only; downloading is disabled for this asset.",
-    };
-  }
-  if (params.mode === "preview" && grant.permission_level === "download") {
-    return {
-      allowed: false,
-      reason: "Your permission level is Download-Only; inline preview is disabled.",
-    };
-  }
-
-  return { allowed: true, asset, grant };
+  const owner = asset.owner_id === params.user.id;
+  if (!owner) requireVerifiedEmail(params.user);
+  const beneficiary = owner ? null : await getAcceptedBeneficiaryForEstate(file.estate_id, params.user);
+  const [permissions, grant] = beneficiary ? await Promise.all([
+    repo.listAssetPermissionsByBeneficiary(beneficiary.id),
+    repo.getActiveAccessGrantForAsset(beneficiary.id, asset.id),
+  ]) : [[], null] as const;
+  const permission = permissions.find((p) => p.asset_id === asset.id && !p.revoked_at) ?? null;
+  const decision = evaluateAssetFileAuthorization({
+    user: params.user, mode: params.mode, file, asset, beneficiary, permission, grant,
+  });
+  if (!decision.allowed) return decision;
+  return { allowed: true, asset, grant: grant ?? undefined };
 }
