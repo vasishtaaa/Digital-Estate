@@ -2,9 +2,16 @@ import type { NextConfig } from "next";
 
 function connectionPolicy() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  if (!url || !url.startsWith("https://")) return "connect-src 'self'";
-  const { host } = new URL(url);
-  return `connect-src 'self' https://${host} wss://${host}`;
+
+  if (!url) return "connect-src 'self'";
+
+  try {
+    const { host, protocol } = new URL(url);
+    if (protocol !== "https:") return "connect-src 'self'";
+    return `connect-src 'self' https://${host} wss://${host}`;
+  } catch {
+    return "connect-src 'self'";
+  }
 }
 
 const nextConfig: NextConfig = {
@@ -18,11 +25,12 @@ const nextConfig: NextConfig = {
   async headers() {
     const baseCsp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+      `${connectionPolicy()} https://va.vercel-scripts.com`,
+      "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
     ];
@@ -33,17 +41,22 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
           { key: "X-DNS-Prefetch-Control", value: "off" },
-          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          {
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin",
+          },
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
           {
             key: "Content-Security-Policy",
-<<<<<<< HEAD
-            value: [...baseCsp, "frame-ancestors 'none'"].join("; "),
+            value: baseCsp.join("; "),
           },
         ],
       },
@@ -52,23 +65,13 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
           {
             key: "Content-Security-Policy",
             value: "sandbox; default-src 'none'; frame-ancestors 'self';",
-=======
-            value: [
-              "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com",
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob:",
-              "font-src 'self' data:",
-              connectionPolicy() + " https://va.vercel-scripts.com",
-              "frame-ancestors 'none'",
-              "base-uri 'self'",
-              "form-action 'self'",
-            ].join("; "),
->>>>>>> origin/main
           },
         ],
       },

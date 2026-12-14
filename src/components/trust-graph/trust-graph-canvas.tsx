@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   ReactFlow,
   Controls,
@@ -58,6 +59,18 @@ const NODE_STYLES: Record<
 
 function TrustNodeCard({ data, selected }: NodeProps<Node<CustomNodeData>>) {
   const style = NODE_STYLES[data.type] || NODE_STYLES.asset;
+  const problemStyle =
+    data.problem?.severity === "critical"
+      ? "border-rose-500/80 bg-rose-500/5"
+      : data.problem
+        ? "border-amber-500/80 bg-amber-500/5"
+        : "";
+  const statusColor =
+    data.problem?.severity === "critical"
+      ? "text-rose-400"
+      : data.problem
+        ? "text-amber-400"
+        : "text-emerald-400";
   const Icon =
     data.type === "owner"
       ? Shield
@@ -71,9 +84,7 @@ function TrustNodeCard({ data, selected }: NodeProps<Node<CustomNodeData>>) {
 
   return (
     <div
-      className={`w-56 rounded-xl border bg-[var(--surface)] p-3 shadow-lg transition-all ${style.border} ${
-        selected ? "ring-2 ring-emerald-500" : ""
-      }`}
+      className={`w-56 rounded-xl border bg-[var(--surface)] p-3 shadow-lg transition-all ${style.border} ${problemStyle} ${selected && !data.problem ? "ring-2 ring-emerald-500" : ""}`}
     >
       <Handle type="target" position={Position.Left} className="!bg-emerald-500 !w-2 !h-2" />
       <div className="flex items-start gap-2.5">
@@ -87,7 +98,7 @@ function TrustNodeCard({ data, selected }: NodeProps<Node<CustomNodeData>>) {
             <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
               {style.label}
             </span>
-            <span className="text-[10px] text-emerald-400 truncate max-w-[85px]">
+            <span className={`text-[10px] truncate max-w-[85px] ${statusColor}`}>
               {String(data.status).replaceAll("_", " ")}
             </span>
           </div>
@@ -239,6 +250,23 @@ export function TrustGraphCanvas({
                   </div>
                 ))}
               </dl>
+              {selectedNode.problem && (
+                <div className="space-y-2 rounded-lg border border-rose-500/30 bg-rose-500/5 p-3">
+                  <p className="text-xs font-semibold text-rose-400">
+                    {selectedNode.problem.title}
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {selectedNode.problem.description}
+                  </p>
+                  <Link
+                    href={selectedNode.problem.href}
+                    className="inline-flex min-h-11 items-center text-xs font-semibold text-[var(--accent-hover)] hover:underline"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    Fix this issue →
+                  </Link>
+                </div>
+              )}
             </div>
           ) : (
             <p className="text-xs text-[var(--text-secondary)]">
