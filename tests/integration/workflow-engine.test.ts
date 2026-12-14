@@ -501,7 +501,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     expect(publicCard?.preferredName).toBe("Eleanor");
     expect(Object.keys(publicCard || {})).not.toContain("assets");
     const views = (await repo.listAuditLogs({ estateId: estate.id }))
-      .filter(entry => entry.action === "emergency_card.view");
+      .filter(entry => entry.action === "emergency_card.viewed");
     expect(views).toMatchObject([{
       actor_id: null, actor_email: "anonymous", ip_address: null,
       resource_id: cardRes.card.id, metadata_json: {},

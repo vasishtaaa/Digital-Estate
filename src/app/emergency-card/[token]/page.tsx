@@ -6,7 +6,7 @@ import { checkPublicEmergencyCardLimit, getSanitizedPublicEmergencyCard } from "
 import { getAppUrl } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Emergency Information Card", robots: { index: false, follow: false } };
+export const metadata = { title: "Emergency Information Card", referrer: "no-referrer", robots: { index: false, follow: false } };
 
 export default async function PublicEmergencyCardPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
