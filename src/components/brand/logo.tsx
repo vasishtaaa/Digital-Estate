@@ -23,27 +23,12 @@ export function DigitalEstateLogo({
         aria-hidden="true"
         className="shrink-0"
       >
-        <path
-          d="M21 5H43L59 21V43L43 59H21L5 43V21L21 5Z"
-          className="fill-zinc-950 dark:fill-zinc-900 stroke-zinc-700 dark:stroke-zinc-700"
-          strokeWidth="2"
-        />
-        <path
-          d="M23.5 11H40.5L53 23.5V40.5L40.5 53H23.5L11 40.5V23.5L23.5 11Z"
-          stroke="var(--logo-accent, #10B981)"
-          strokeWidth="1.75"
-          strokeOpacity="0.75"
-        />
-        <path
-          d="M32 19L43 37H21L32 19Z"
-          stroke="var(--logo-accent, #10B981)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <circle cx="32" cy="19" r="3.2" fill="var(--logo-accent, #10B981)" />
-        <circle cx="21" cy="37" r="3" fill="#FAFAFA" stroke="var(--logo-accent, #10B981)" strokeWidth="1.5" />
-        <circle cx="43" cy="37" r="3" fill="#FAFAFA" stroke="var(--logo-accent, #10B981)" strokeWidth="1.5" />
-        <rect x="29.5" y="39.5" width="5" height="7.5" rx="2.5" fill="var(--logo-accent, #10B981)" />
+        <rect x="3" y="3" width="58" height="58" rx="17" className="fill-accent" />
+        <g className="stroke-on-accent" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M25 15h19a4 4 0 0 1 4 4v24" opacity=".65" />
+          <path d="M34 22H21a4 4 0 0 0-4 4v19a4 4 0 0 0 4 4h16a4 4 0 0 0 4-4V29l-7-7Z" pathLength="1" className="estate-brand-page" />
+          <path d="M34 22v7h7M24 36h10m-10 6h7" />
+        </g>
       </svg>
       {showWordmark && (
         <span className="flex flex-col leading-none">

@@ -32,7 +32,7 @@ export function QuorumMeter({ approvals, required, waitingEndsAt, waitingHours, 
       <p className="text-sm font-semibold tabular-nums">{approvals} of {required} approvals</p>
       <div className="flex flex-wrap gap-1" aria-hidden>
         {Array.from({ length: Math.min(25, Math.max(0, required)) }, (_, index) => (
-          <Seal key={index} state={index < approvals ? "sealed" : "pending"} className="size-7 text-[11px] [&>svg]:size-2" decorative />
+          <Seal key={index} state={index < approvals ? "sealed" : "pending"} className="size-7" decorative />
         ))}
       </div>
       {waitingEndsAt && Number.isFinite(ends) && (

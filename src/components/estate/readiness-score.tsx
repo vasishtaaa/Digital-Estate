@@ -9,7 +9,7 @@ export function ReadinessScore({ report }: { report: ReadinessReport }) {
   return (
     <section aria-label="Estate readiness" className="space-y-4 rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="font-serif text-2xl font-semibold">Estate Readiness Score</h2>
+        <h2 className="font-sans text-2xl font-semibold">Estate Readiness Score</h2>
         <StatusPill tone={report.score >= 70 ? "emerald" : "amber"}>{report.tier}</StatusPill>
       </div>
       <div className="flex flex-wrap items-center gap-4">
@@ -19,7 +19,7 @@ export function ReadinessScore({ report }: { report: ReadinessReport }) {
             <circle cx="60" cy="60" r="53" fill="none" stroke="var(--accent)" strokeWidth="6"
               pathLength="1" strokeDasharray="1" strokeDashoffset={1 - report.score / report.maxScore} />
           </svg>
-          <p className="relative font-serif text-4xl font-semibold tabular-nums">{report.score}<span className="block text-center font-sans text-xs font-normal text-ink-muted">out of {report.maxScore}</span></p>
+          <p className="relative font-sans text-4xl font-semibold tabular-nums">{report.score}<span className="block text-center font-sans text-xs font-normal text-ink-muted">out of {report.maxScore}</span></p>
         </div>
         {next && <div className="max-w-64"><p className="text-sm font-semibold">Suggested next step</p><Link href={next.href} className="text-sm text-accent underline underline-offset-4">{next.suggestion}</Link></div>}
       </div>

@@ -147,7 +147,7 @@ export default function LegacyMessagesPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(13rem,1fr)_minmax(0,2.5fr)]">
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-serif text-xl font-semibold">Your letters</h2>
+          <h2 className="font-sans text-xl font-semibold">Your letters</h2>
           <Button variant="secondary" type="button" size="sm" onClick={() => setView("compose")}>New letter</Button>
         </div>
         <ul className="divide-y divide-line">

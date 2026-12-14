@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { PageMotion } from "@/components/layout/page-motion";
@@ -8,12 +8,6 @@ import { ToastProvider } from "@/components/providers/toast-provider";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 
 const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
-const newsreader = Newsreader({
-  subsets: ["latin", "latin-ext"],
-  style: ["normal", "italic"],
-  variable: "--font-newsreader",
-  display: "swap",
-});
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
 
 // Each document must use the nonce generated for its own request.
@@ -47,9 +41,17 @@ export default async function RootLayout({
     <html
       lang="en"
       data-theme={theme === "system" ? undefined : theme}
-      className={`${inter.variable} ${newsreader.variable} ${mono.variable}`}
+      className={`${inter.variable} ${mono.variable}`}
     >
       <body className="antialiased selection:bg-accent-soft selection:text-ink">
+        <svg aria-hidden="true" width="0" height="0" className="pointer-events-none absolute">
+          <defs>
+            <filter id="estate-glass-refraction" x="-10%" y="-25%" width="120%" height="150%" colorInterpolationFilters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.012 0.035" numOctaves="1" seed="5" result="surface" />
+              <feDisplacementMap in="SourceGraphic" in2="surface" scale="11" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+          </defs>
+        </svg>
         <ThemeProvider initialTheme={theme}>
           <PageMotion />
           <ToastProvider>

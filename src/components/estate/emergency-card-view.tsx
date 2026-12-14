@@ -26,7 +26,7 @@ export function EmergencyCardView({ card, qrSrc, preview = false, printable }: {
     <article data-emergency-print={printable || undefined} className={cn(styles.card, "mx-auto max-w-xl space-y-5 rounded-xl border border-line bg-surface p-5 text-xl text-ink sm:p-7")}>
       <header>
         <p className="text-sm font-medium text-ink-muted">Emergency information</p>
-        <Heading className="mt-1 break-words font-serif text-4xl font-semibold leading-tight">{card.preferredName || "Emergency card"}</Heading>
+        <Heading className="mt-1 break-words font-sans text-4xl font-semibold leading-tight">{card.preferredName || "Emergency card"}</Heading>
       </header>
       {(card.bloodGroup || card.medicalNotes) && (
         <section className={cn(styles.medical, "space-y-2 rounded-lg border-2 border-danger bg-danger-soft p-4")} aria-label="Medical information">

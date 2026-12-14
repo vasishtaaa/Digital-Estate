@@ -401,7 +401,7 @@ export default function BeneficiaryPortalPage() {
           {tab === "request" && activeEstate && activeEstate.assignedAssets.length > 0 && (
             <Card>
               <form onSubmit={handleSubmitRequest} className="space-y-4">
-                <h2 className="font-serif text-2xl font-semibold">Submit Emergency Access Request</h2>
+                <h2 className="font-sans text-2xl font-semibold">Submit Emergency Access Request</h2>
                 <Stepper aria-label="Access request steps" steps={requestSteps} current={requestStep} />
                 <fieldset hidden={requestStep !== 0} disabled={requestStep !== 0} className="space-y-3">
                   <legend className="font-medium">Choose assets</legend>

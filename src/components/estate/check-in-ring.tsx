@@ -29,7 +29,7 @@ export function CheckInRing({ dueAt, intervalDays, graceEndsAt, status, now, act
   return (
     <section aria-label="Safety check-in" className="space-y-4 rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="font-serif text-2xl font-semibold">Safety check-in</h2>
+        <h2 className="font-sans text-2xl font-semibold">Safety check-in</h2>
         <StatusPill tone={tone}>{label}</StatusPill>
       </div>
       <div className="flex flex-wrap items-center gap-4">
@@ -43,7 +43,7 @@ export function CheckInRing({ dueAt, intervalDays, graceEndsAt, status, now, act
             />
           </svg>
           <div className="relative text-center">
-            <span className="block font-serif text-4xl font-semibold leading-none tabular-nums">{scheduled ? Math.abs(daysRemaining) : "–"}</span>
+            <span className="block font-sans text-4xl font-semibold leading-none tabular-nums">{scheduled ? Math.abs(daysRemaining) : "–"}</span>
             <span className="text-xs text-ink-muted">{scheduled ? daysRemaining < 0 ? "days since due" : "days until due" : "No deadline"}</span>
           </div>
         </div>

@@ -105,7 +105,7 @@ export default function VerifierConsolePage() {
         </RequestCard>
       ))}
       {history.length > 0 && <section className="space-y-3" aria-label="Verification history">
-        <h2 className="font-serif text-2xl font-semibold">Verification history</h2>
+        <h2 className="font-sans text-2xl font-semibold">Verification history</h2>
         <ul className="divide-y divide-line">{history.map((request) => <li key={request.id} className="flex items-center justify-between gap-2 py-2">
           <span>{request.estateName}</span><StatusPill tone={request.status === "approved" || request.status === "access_granted" ? "emerald" : "rose"}>{request.status.replaceAll("_", " ")}</StatusPill>
         </li>)}</ul>

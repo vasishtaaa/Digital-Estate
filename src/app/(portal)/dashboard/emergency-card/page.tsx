@@ -323,7 +323,7 @@ export default function EmergencyCardPage() {
         </Card>
       </div>
       <section aria-label="Live preview" className="space-y-3 print:hidden">
-        <h2 className="font-serif text-2xl font-semibold">Live preview</h2>
+        <h2 className="font-sans text-2xl font-semibold">Live preview</h2>
         <EmergencyCardView preview card={{ preferredName, emergencyContactName: contactName, emergencyContactPhone: contactPhone,
           bloodGroup, medicalNotes, generalInstructions: instructions, updatedAt: savedCard?.updatedAt }} />
       </section>

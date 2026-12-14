@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Clock, UserCheck, Users, Vault } from "lucide-react";
+import { Bell, Clock, Plus, UserCheck, Users, Vault } from "lucide-react";
 import { CheckInRing } from "@/components/estate/check-in-ring";
 import { EstateStatusRail } from "@/components/estate/estate-status-rail";
 import { ReadinessScore } from "@/components/estate/readiness-score";
 import { useToast } from "@/components/providers/toast-provider";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -120,7 +120,7 @@ export default function OwnerDashboardPage() {
       </div>
 
       <Section aria-labelledby="attention">
-        <h2 className="font-serif text-2xl font-semibold" id="attention">Needs your attention</h2>
+        <h2 className="font-sans text-2xl font-semibold" id="attention">Needs your attention</h2>
         {pending.length ? (
           <ul className="divide-y divide-line">
             {pending.map((item) => (
@@ -139,9 +139,9 @@ export default function OwnerDashboardPage() {
       </Section>
 
       <Section aria-labelledby="vault-summary">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-serif text-2xl font-semibold" id="vault-summary">Vault summary</h2>
-          <Link href="/dashboard/vault/new" className="text-sm font-medium text-accent hover:underline">Add asset</Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-sans text-2xl font-semibold" id="vault-summary">Vault summary</h2>
+          <Link href="/dashboard/vault/new" className={buttonVariants()}><Plus aria-hidden className="size-4" /> Add asset</Link>
         </div>
         <div className="space-y-2 text-sm text-ink-muted">
           <p className="tabular-nums">{metrics.totalEncryptedFiles} encrypted files · {formatBytes(estate.storage_used_bytes)} of {formatBytes(estate.storage_quota_bytes)} used</p>
@@ -151,7 +151,7 @@ export default function OwnerDashboardPage() {
           {shortcuts.map(({ label, icon: Icon, href, value, detail }) => (
             <Link key={href} href={href} className="space-y-2 rounded-lg border border-line bg-surface p-3 hover:border-accent">
               <span className="flex items-center gap-2 text-sm font-medium"><Icon aria-hidden className="size-4 shrink-0 text-accent" />{label}</span>
-              <span className="block font-serif text-xl font-semibold tabular-nums">{value}</span>
+              <span className="block font-sans text-xl font-semibold tabular-nums">{value}</span>
               <span className="block text-xs text-ink-muted">{detail}</span>
             </Link>
           ))}
@@ -160,7 +160,7 @@ export default function OwnerDashboardPage() {
 
       <Section aria-labelledby="recent-activity">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-serif text-2xl font-semibold" id="recent-activity">Recent activity</h2>
+          <h2 className="font-sans text-2xl font-semibold" id="recent-activity">Recent activity</h2>
           <Link href="/dashboard/activity" className="text-sm font-medium text-accent hover:underline">View all activity</Link>
         </div>
         {overview.recentActivity.length ? (

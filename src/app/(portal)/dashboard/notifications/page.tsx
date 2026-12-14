@@ -72,7 +72,7 @@ export default function NotificationsPage() {
       {items?.length === 0 && <EmptyState title="No notifications" description="Updates will appear here when there’s something to review." />}
       {[...groups.entries()].map(([date, entries]) => (
         <section key={date} className="space-y-2">
-          <h2 className="border-b border-line pb-2 font-serif text-xl font-semibold">{date}</h2>
+          <h2 className="border-b border-line pb-2 font-sans text-xl font-semibold">{date}</h2>
           <ul className="divide-y divide-line">
             {entries.map((item) => {
               const link = safeRelativePath(item.action_url);

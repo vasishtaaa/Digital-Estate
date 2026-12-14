@@ -27,6 +27,9 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await page.getByRole("button", { name: "I’m OK, check in", exact: true }).press("Enter");
   await expect(page.getByText("Safety check-in confirmed", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Quick access" }).getByRole("link")).toHaveCount(4);
+  await expect(page.getByRole("link", { name: "Add asset", exact: true })).toHaveAttribute("href", "/dashboard/vault/new");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveCSS("text-transform", "uppercase");
+  await expect(page.getByRole("banner")).toHaveCSS("backdrop-filter", /estate-glass-refraction/);
   await page.getByRole("button", { name: "Close sidebar" }).click();
   await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);
   await page.getByRole("button", { name: "Open sidebar" }).click();

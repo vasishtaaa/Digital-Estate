@@ -28,7 +28,7 @@ export function DialogContent({ heading, description, showClose = true, classNam
         className={cn("fixed left-1/2 top-1/2 z-[71] grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-auto rounded-2xl border border-line bg-surface-raised p-6 text-ink shadow-(--shadow-2)", className)}
       >
         <div className={cn("space-y-1", showClose && "pr-8")}>
-          <Radix.Title className="font-serif text-2xl font-semibold">{heading}</Radix.Title>
+          <Radix.Title className="font-sans text-2xl font-semibold">{heading}</Radix.Title>
           {description != null && <Radix.Description className="text-sm text-ink-muted">{description}</Radix.Description>}
         </div>
         {showClose && (

@@ -315,7 +315,7 @@ export default function AssetDetailsPage() {
           )}
         </Card>
         <Card className="space-y-3">
-          <h2 className="font-serif text-xl font-semibold">Who can open this</h2>
+          <h2 className="font-sans text-xl font-semibold">Who can open this</h2>
           <p className="text-sm text-ink-muted">Assigned access starts once a valid grant is issued.</p>
           {permissions.length ? <ul className="divide-y divide-line">
             {permissions.map((permission) => <li key={permission.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">

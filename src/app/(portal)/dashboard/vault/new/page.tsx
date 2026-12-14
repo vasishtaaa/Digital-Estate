@@ -158,7 +158,7 @@ export default function AddNewAssetPage() {
             </Callout>
           )}
 
-          <h2 ref={heading} tabIndex={-1} className="font-serif text-2xl">{steps[step].label}</h2>
+          <h2 ref={heading} tabIndex={-1} className="font-sans text-2xl">{steps[step].label}</h2>
           <fieldset hidden={step !== 0} className="space-y-4" disabled={step !== 0}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

@@ -40,7 +40,7 @@ export function EstateStatusRail({ status, graceEndsAt, waitingEndsAt, dueAt, no
     <section className={cn("space-y-4 rounded-xl border border-line bg-surface px-4 py-5 sm:px-5", className)} aria-label="Estate status">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-serif text-2xl font-semibold">{currentLabel}</h2>
+          <h2 className="font-sans text-2xl font-semibold">{currentLabel}</h2>
           <p className="max-w-[68ch] text-ink-muted">{status === "locked" ? "The estate is locked. Access stays restricted." : stage.description}</p>
         </div>
         <StatusPill tone={status === "locked" ? "rose" : index === 0 ? "emerald" : index === 5 ? "sky" : "amber"}>{stateLabel}</StatusPill>
@@ -51,7 +51,7 @@ export function EstateStatusRail({ status, graceEndsAt, waitingEndsAt, dueAt, no
           const completed = position < index;
           return (
             <li key={key} aria-current={current ? "step" : undefined} className="flex min-w-0 items-center gap-2 border-t border-line py-2 text-sm md:flex-col md:items-start">
-              {current ? <Seal state={index === 0 ? "sealed" : index === 5 ? "unsealed" : "pending"} className="size-8 text-xs [&>svg]:size-2.5" decorative />
+              {current ? <Seal state={index === 0 ? "sealed" : index === 5 ? "unsealed" : "pending"} className="size-8" decorative />
                 : <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-full", completed ? "bg-accent-soft text-accent" : "bg-surface-muted text-ink-muted")}>
                     {completed ? <Check className="size-4" /> : <Circle className="size-3" />}
                   </span>}

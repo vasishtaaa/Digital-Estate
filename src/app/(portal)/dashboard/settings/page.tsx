@@ -311,7 +311,7 @@ export default function AccountSettingsPage() {
         )}
       </Card>
       <Card className="space-y-3">
-        <h2 className="font-serif text-2xl font-semibold">Password and session access</h2>
+        <h2 className="font-sans text-2xl font-semibold">Password and session access</h2>
         <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-accent underline">Request a password reset</Link>
         {data.sessions.length > 0 && <div><ConfirmedAction trigger={<Button type="button" variant="danger">Sign out everywhere</Button>}
           heading="Sign out on all devices?" consequence="Every active session, including this one, will end."

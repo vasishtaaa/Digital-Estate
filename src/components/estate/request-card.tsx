@@ -26,7 +26,7 @@ export function RequestCard({ heading, status, submitted, approvals, required, w
     <article className="space-y-4 rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-serif text-xl font-semibold">{heading}</h2>
+          <h2 className="font-sans text-xl font-semibold">{heading}</h2>
           <p className="text-sm text-ink-muted">Submitted <RelativeTime date={submitted} now={now} /></p>
         </div>
         <StatusPill tone={tone}>{status.replaceAll("_", " ")}</StatusPill>

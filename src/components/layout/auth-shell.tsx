@@ -8,8 +8,8 @@ export function AuthShell({ heading, description, children }: { heading: string;
     <main id="main" className="grid min-h-dvh place-items-center px-4 py-8">
       <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-line bg-surface shadow-(--shadow-2) md:min-h-[34rem] md:grid-cols-[0.85fr_1fr]">
         <div className="hidden content-center gap-6 border-r border-line bg-surface-muted px-10 py-12 md:grid">
-          <Seal state="sealed" className="size-20 text-2xl [&>svg]:size-5" decorative />
-          <p className="max-w-[19ch] font-serif text-4xl font-semibold leading-tight">A private archive for the people you trust.</p>
+          <Seal state="sealed" className="size-20" decorative />
+          <p className="max-w-[19ch] font-sans text-4xl font-semibold leading-tight">A private archive for the people you trust.</p>
         </div>
         <div className="min-w-0">
           <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-6">

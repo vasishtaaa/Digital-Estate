@@ -32,7 +32,7 @@ export function AssetCard({ name, category, institution, sensitivity, fileCount,
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
         <StatusPill tone={sensitivity === "critical" ? "rose" : sensitivity === "high" ? "amber" : "zinc"}>{sensitivity}</StatusPill>
-        <span className="flex items-center gap-1"><Seal state={released ? "unsealed" : "sealed"} className="size-7 text-[10px] [&>svg]:size-2" decorative />{released ? "Unlocked" : "Sealed"}</span>
+        <span className="flex items-center gap-1"><Seal state={released ? "unsealed" : "sealed"} className="size-7" decorative />{released ? "Unlocked" : "Sealed"}</span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs text-ink-muted sm:border-t-0 sm:pt-0">
         <span className="flex items-center gap-1 tabular-nums"><Files aria-hidden className="size-4" />{fileCount} {fileCount === 1 ? "file" : "files"}</span>

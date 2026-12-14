@@ -26,7 +26,7 @@
 }
 
 .hero h1, .chapters h2, .intro h2, .questions h2, .start h2 {
-  font-family: var(--de-serif);
+  font-family: var(--de-sans);
   font-weight: 550;
   letter-spacing: -.055em;
   line-height: 1.02;
@@ -131,7 +131,7 @@
 
 .letter svg { color: var(--accent); }
 .letter small, .pocket small { display: block; color: var(--ink-muted); font-size: clamp(.7rem, 2.85cqw, .85rem); }
-.letter strong { display: block; margin-top: .24rem; font: 550 clamp(1.45rem, 8cqw, 2.65rem)/1 var(--de-serif); }
+.letter strong { display: block; margin-top: .24rem; font: 550 clamp(1.45rem, 8cqw, 2.65rem)/1 var(--de-sans); }
 .letter strong, .pocket strong { overflow-wrap: anywhere; }
 
 .pocket {
@@ -160,7 +160,7 @@
 }
 
 .pocket > span { position: relative; }
-.pocket strong { font: 550 clamp(.84rem, 4.7cqw, 1.4rem)/1.1 var(--de-serif); }
+.pocket strong { font: 550 clamp(.84rem, 4.7cqw, 1.4rem)/1.1 var(--de-sans); }
 .sealed {
   display: inline-flex;
   align-items: center;
@@ -202,7 +202,7 @@
 }
 
 .steps svg { width: 1.4rem; height: 1.4rem; color: var(--accent); }
-.steps h3 { margin-top: 1.05rem; font: 550 clamp(1.45rem, 2.4vw, 2.1rem)/1.1 var(--de-serif); }
+.steps h3 { margin-top: 1.05rem; font: 550 clamp(1.45rem, 2.4vw, 2.1rem)/1.1 var(--de-sans); }
 .steps p, .questionList p { margin-top: .6rem; color: var(--ink-muted); line-height: 1.55; }
 
 .example {

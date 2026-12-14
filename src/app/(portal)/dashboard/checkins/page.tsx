@@ -96,7 +96,7 @@ export default function CheckinsPage() {
         />
         <form onSubmit={submit} className="space-y-4">
           <Section aria-labelledby="schedule-rules">
-            <h2 id="schedule-rules" className="font-serif text-2xl font-semibold">Check-in and verification rules</h2>
+            <h2 id="schedule-rules" className="font-sans text-2xl font-semibold">Check-in and verification rules</h2>
             <RadioGroup legend="How often should we check in?" value={draft.preset} options={options}
               onValueChange={(value) => setDraft((current) => ({ ...current, preset: value as Draft["preset"] }))}
               className="[&>label]:inline-flex [&>label]:mr-3" />
@@ -120,7 +120,7 @@ export default function CheckinsPage() {
           </div>}
         </form>
         <Section aria-labelledby="checkin-history">
-          <h2 id="checkin-history" className="font-serif text-2xl font-semibold">Check-in history</h2>
+          <h2 id="checkin-history" className="font-sans text-2xl font-semibold">Check-in history</h2>
           {workspace.history.length > 0 ? <Timeline>
             {workspace.history.map((event) => <TimelineItem key={event.id}>
               <p className="text-sm font-medium capitalize">{event.action.replaceAll("_", " ")}</p>

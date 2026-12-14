@@ -133,7 +133,7 @@ export function TrustGraphCanvas({ graph, heightClass = "h-[540px]", showMiniMap
         )}
 
         <aside ref={inspector} tabIndex={-1} aria-label="Relationship details" className="min-w-0 self-start rounded-xl border border-line bg-surface p-4">
-          <h2 className="font-serif text-xl font-semibold">Relationship details</h2>
+          <h2 className="font-sans text-xl font-semibold">Relationship details</h2>
           {selected ? (
             <div className="mt-3 space-y-2">
               <StatusPill tone={nodeStyles[selected.type].tone}>{nodeStyles[selected.type].label}</StatusPill>

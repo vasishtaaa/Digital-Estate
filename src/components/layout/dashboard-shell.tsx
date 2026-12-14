@@ -21,7 +21,6 @@ import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { Kbd } from "@/components/ui/kbd";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { THEMES } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -112,9 +111,6 @@ export function DashboardShell({
   const contextLabel = scope === "owner" ? roleLabel
     : activeContext ? scope === "beneficiary" ? `Beneficiary of ${activeContext.ownerName}` : `Verifier for ${activeContext.ownerName}`
     : `${roleLabel} workspace`;
-  const scopeClass = scope === "owner" ? "border-accent bg-accent-soft text-accent"
-    : scope === "beneficiary" ? "border-brass bg-brass-soft text-brass"
-    : "border-info bg-info-soft text-info";
 
   const groups = scope === "owner" ? [...ownerGroups] : [
     { label: roleLabel, links: [roleLinks[scope], invitations] },
@@ -263,12 +259,16 @@ export function DashboardShell({
           <header className="de-glass sticky top-0 z-30 border-b">
             <div className="mx-auto flex max-w-(--content-width) flex-wrap items-center justify-between gap-x-3 gap-y-1 px-(--gutter) py-2">
               <Link href="/dashboard" aria-label="DigitalEstate home" className="lg:hidden"><DigitalEstateLogo size={26} showWordmark={false} /></Link>
-              <div className="hidden min-w-0 flex-1 lg:block"><Breadcrumbs items={crumbs} /></div>
+              <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
+                <Breadcrumbs items={crumbs} className="text-xs uppercase tracking-[.12em]" />
+                {user.is_demo_account && <Badge tone="amber">Demo</Badge>}
+              </div>
               <div className="ml-auto flex items-center gap-1">
                 {scope === "owner" && <Link href="/dashboard#check-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "whitespace-nowrap")}>Check in now</Link>}
-                <Button type="button" ref={paletteTrigger} variant="ghost" aria-label="Open command palette" className="h-11 px-2 sm:min-h-11"
+                <Button type="button" ref={paletteTrigger} variant="ghost" aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K" className="h-11 px-2 sm:min-h-11"
                   onClick={() => { paletteFocus.current = paletteTrigger.current; setPaletteOpen(true); }}>
-                  <Search aria-hidden className="size-4" /><Kbd className="hidden lg:inline-flex">Ctrl K</Kbd>
+                  <Search aria-hidden className="size-4" />
+                  <kbd aria-hidden="true" className="hidden font-sans text-xs tracking-wide text-ink-muted lg:inline">Ctrl + K</kbd>
                 </Button>
                 <PortalNotices notices={notices} unread={unreadCount} />
                 <div className="hidden md:block"><ThemeControl /></div>
@@ -284,13 +284,6 @@ export function DashboardShell({
               </div>
             </div>
           </header>
-
-          <div className={cn("border-b text-sm font-medium", scopeClass)}>
-            <div className="mx-auto flex max-w-(--content-width) flex-wrap items-center gap-2 px-(--gutter) py-2">
-              <FolderIcon scope={scope} /><span>{contextLabel}</span>
-              {user.is_demo_account && <Badge tone="amber">Demo</Badge>}
-            </div>
-          </div>
 
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-(--content-width) flex-1 px-(--gutter) pb-24 pt-5 lg:pb-8" key={selection?.estateId ?? "workspace"}>
             <OfflineNotice />
@@ -315,6 +308,7 @@ export function DashboardShell({
               </SheetTrigger>
             </nav>
             <SheetContent side="bottom" heading="Navigation" className="max-h-[85dvh] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden">
+              {user.is_demo_account && <Badge tone="amber">Demo</Badge>}
               {contextMenu()}
               <ThemeControl className="md:hidden" />
               <div className="grid gap-4 sm:grid-cols-2">{groupLinks(false, true)}</div>
