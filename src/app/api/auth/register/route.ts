@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
     }
     return jsonOk(
       {
+        confirmation: res.confirmation,
         user: {
           id: res.profile.id,
           email: res.profile.email,

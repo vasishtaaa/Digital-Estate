@@ -10,6 +10,7 @@ import { DigitalEstateLogo } from "@/components/brand/logo";
 import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { OtpInput } from "@/components/ui/otp-input";
+import { ResendConfirmation } from "@/components/resend-confirmation";
 import styles from "./login.module.css";
 
 export default function LoginPage() {
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const [mfaStep, setMfaStep] = useState(false);
   const [opening, startTransition] = useTransition();
   const [loading, setLoading] = useState(false);
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const adminIntent = useRef(false);
 
@@ -32,6 +34,7 @@ export default function LoginPage() {
       adminIntent.current = submitter?.getAttribute("value") === "admin";
     }
     setLoading(true);
+    setConfirmationRequired(false);
     setError(null);
 
     const res = await fetch("/api/auth/login", {
@@ -52,6 +55,7 @@ export default function LoginPage() {
     setLoading(false);
 
     if (!res.ok) {
+      setConfirmationRequired(data.confirmationRequired === true);
       setError(data.error || "Sign in failed.");
       return;
     }
@@ -110,6 +114,8 @@ export default function LoginPage() {
                 </div>
               )}
 
+              {confirmationRequired && <ResendConfirmation email={email} />}
+
               <div>
                 <FieldLabel htmlFor="email">Email address</FieldLabel>
                 <Input
@@ -118,7 +124,11 @@ export default function LoginPage() {
                   autoComplete="username"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setConfirmationRequired(false);
+                    setError(null);
+                  }}
                   placeholder="name@example.com"
                   className={styles.field}
                   disabled={mfaStep}

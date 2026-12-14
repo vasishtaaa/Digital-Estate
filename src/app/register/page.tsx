@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldPlus } from "lucide-react";
 import { AuthShell } from "@/components/layout/auth-shell";
+import { ResendConfirmation, type Confirmation } from "@/components/resend-confirmation";
 import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { Callout } from "@/components/ui/callout";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -18,6 +19,7 @@ export default function RegisterPage() {
   const [estateName, setEstateName] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation>();
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -34,12 +36,23 @@ export default function RegisterPage() {
         password,
         estateName: estateName || undefined,
       }),
-    });
-    const data = await res.json().catch(() => ({}));
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
     setLoading(false);
 
+    if (!res || !data) {
+      setError("Couldn’t confirm registration. Check your connection and try signing in.");
+      return;
+    }
     if (!res.ok) {
       setError(data.error || "Registration failed.");
+      return;
+    }
+
+    if (data.confirmation) {
+      setPassword("");
+      setEmail(data.user.email);
+      setConfirmation(data.confirmation);
       return;
     }
 
@@ -53,6 +66,18 @@ export default function RegisterPage() {
     router.push("/dashboard");
     router.refresh();
   };
+
+  if (confirmation) {
+    return (
+      <AuthShell heading="Verify your email" description="Your account is ready for verification.">
+        <div className="space-y-5">
+          <p className="break-all font-semibold">{email}</p>
+          <ResendConfirmation email={email} initial={confirmation} />
+          <Link href="/login" className="inline-block font-semibold text-accent hover:underline">Sign in</Link>
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell heading="Create your DigitalEstate" description="Set up an encrypted vault and choose a safety check-in schedule.">
