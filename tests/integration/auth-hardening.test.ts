@@ -136,6 +136,71 @@ it("removes only the new hosted identity when database registration conflicts", 
   expect(deleteUser).toHaveBeenCalledExactlyOnceWith(id);
 });
 
+it.each([null, { code: "over_email_send_rate_limit", status: 429 }])(
+  "requests confirmation after hosted provisioning and keeps the account on delivery failure (%j)",
+  async error => {
+    const id = crypto.randomUUID();
+    const resend = vi.fn().mockResolvedValue({ error });
+    const deleteUser = vi.fn();
+    vi.spyOn(config, "isSupabaseConfigured").mockReturnValue(true);
+    vi.spyOn(config, "getAppUrl").mockReturnValue("https://estate.test");
+    vi.spyOn(db, "getDbRepo").mockReturnValue(localRepo);
+    vi.spyOn(localRepo, "getProfileById").mockResolvedValue({ id, email: account.email } as NonNullable<Awaited<ReturnType<typeof localRepo.getProfileById>>>);
+    vi.spyOn(localRepo, "appendAuditLog").mockResolvedValue(undefined);
+    vi.spyOn(supa, "createSupabaseAdminClient").mockReturnValue({
+      auth: { admin: { createUser: async () => ({ data: { user: { id } }, error: null }), deleteUser } },
+      rpc: async () => ({ data: crypto.randomUUID(), error: null }),
+    } as unknown as ReturnType<typeof supa.createSupabaseAdminClient>);
+    vi.spyOn(supa, "createSupabaseServerClient").mockResolvedValue({
+      auth: { resend },
+    } as unknown as Awaited<ReturnType<typeof supa.createSupabaseServerClient>>);
+    const result = await auth.registerUser(account);
+    expect(resend).toHaveBeenCalledWith({
+      type: "signup", email: account.email, options: { emailRedirectTo: "https://estate.test/login" },
+    });
+    expect(result.confirmation).toBe(error ? "limited" : "requested");
+    expect(deleteUser).not.toHaveBeenCalled();
+  }
+);
+
+it("offers confirmation recovery only for an unconfirmed login", async () => {
+  const { POST } = await import("@/app/api/auth/login/route");
+  vi.spyOn(config, "isSupabaseConfigured").mockReturnValue(true);
+  vi.spyOn(db, "getDbRepo").mockReturnValue(localRepo);
+  vi.spyOn(localRepo, "appendAuditLog").mockResolvedValue(undefined);
+  const signInWithPassword = vi.fn()
+    .mockResolvedValueOnce({ error: { code: "email_not_confirmed" } })
+    .mockResolvedValueOnce({ error: { code: "invalid_credentials" } });
+  vi.spyOn(supa, "createSupabaseServerClient").mockResolvedValue({
+    auth: { signInWithPassword },
+  } as unknown as Awaited<ReturnType<typeof supa.createSupabaseServerClient>>);
+  const login = () => POST(new NextRequest("https://estate.test/api/auth/login", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: account.email, password: account.password }),
+  }));
+  const first = await login();
+  expect(first.status).toBe(403);
+  expect(await first.json()).toMatchObject({ confirmationRequired: true });
+  const second = await login();
+  expect(second.status).toBe(401);
+  expect(await second.json()).not.toHaveProperty("confirmationRequired");
+});
+
+it("limits confirmation retries per normalized email", async () => {
+  const { POST } = await import("@/app/api/auth/resend-confirmation/route");
+  vi.spyOn(config, "isSupabaseConfigured").mockReturnValue(true);
+  const resend = vi.fn().mockResolvedValue({ error: null });
+  vi.spyOn(supa, "createSupabaseServerClient").mockResolvedValue({
+    auth: { resend },
+  } as unknown as Awaited<ReturnType<typeof supa.createSupabaseServerClient>>);
+  const retry = (email: string) => POST(new NextRequest("https://estate.test/api/auth/resend-confirmation", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }),
+  }));
+  for (let i = 0; i < 3; i++) expect((await retry(account.email)).status).toBe(202);
+  expect((await retry(account.email.toUpperCase())).status).toBe(429);
+  expect(resend).toHaveBeenCalledTimes(3);
+});
+
 it("opens the email confirmation page without consuming the token and permits one POST", async () => {
   const { profile, verificationUrlPreview } = await auth.registerUser(account);
   const url = new URL(verificationUrlPreview!, "https://estate.test");

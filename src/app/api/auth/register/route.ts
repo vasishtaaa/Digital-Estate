@@ -17,6 +17,7 @@ export const POST = withRateLimit("auth.register", async (_session, req: NextReq
     }
     return jsonOk(
       {
+        confirmation: res.confirmation,
         user: {
           id: res.profile.id,
           email: res.profile.email,

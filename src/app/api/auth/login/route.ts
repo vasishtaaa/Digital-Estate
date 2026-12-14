@@ -2,6 +2,7 @@ import { jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/l
 import { NextRequest } from "next/server";
 import { loginSchema } from "@/lib/validation/schemas";
 import { loginWithPassword } from "@/lib/services/auth";
+import { AppError } from "@/lib/errors";
 
 export const POST = withRateLimit("auth.login", async (_session, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, loginSchema);
@@ -23,6 +24,9 @@ export const POST = withRateLimit("auth.login", async (_session, req: NextReques
       },
     });
   } catch (err) {
+    if (err instanceof AppError && err.code === "email_not_confirmed") {
+      return jsonOk({ error: err.message, confirmationRequired: true }, err.status);
+    }
     return toErrorResponse(err);
   }
 });

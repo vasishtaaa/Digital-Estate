@@ -109,6 +109,7 @@ const policies = {
   "auth.login": [10, 15 * minute],
   "auth.forgot": [10, 15 * minute],
   "auth.register": [10, minute],
+  "auth.confirm": [10, 15 * minute],
   "auth.reset": [10, minute],
   "emergency-card:public": [30, minute],
   cron: [120, minute],

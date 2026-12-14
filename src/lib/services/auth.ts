@@ -1,4 +1,4 @@
-import { Conflict, RateLimited, Unauthorized } from "@/lib/errors";
+import { AppError, Conflict, RateLimited, Unauthorized } from "@/lib/errors";
 import { isEmailDeliveryConfigured } from "@/lib/email-config";
 import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
@@ -158,6 +158,22 @@ export async function getCurrentSession(): Promise<{
   }
 }
 
+// Admin provisioning doesn't send mail. Request it only once the estate exists.
+export async function requestSignupConfirmation(email: string) {
+  try {
+    const client = await createSupabaseServerClient();
+    const { error } = await client.auth.resend({
+      type: "signup", email, options: { emailRedirectTo: new URL("/login", getAppUrl()).href },
+    });
+    if (!error) return "requested" as const;
+    if (error.status === 429) return "limited" as const;
+    console.error("Signup confirmation unavailable", { code: error.code, status: error.status });
+  } catch {
+    console.error("Signup confirmation request failed");
+  }
+  return "unavailable" as const;
+}
+
 export async function registerUser(input: {
   fullName: string;
   email: string;
@@ -165,6 +181,7 @@ export async function registerUser(input: {
   estateName?: string;
 }): Promise<{
   profile: Profile;
+  confirmation?: Awaited<ReturnType<typeof requestSignupConfirmation>>;
   verificationUrlPreview?: string;
 }> {
   const email = input.email.toLowerCase();
@@ -190,7 +207,7 @@ export async function registerUser(input: {
       // A database rejection confirms rollback. Transport errors have an unknown commit outcome.
       if (!/^[A-Z0-9]{5}$/.test(provisioned.error.code ?? "") && !provisioned.error.code?.startsWith("PGRST")) {
         const saved = await repo.getProfileById(id);
-        if (saved) return { profile: saved };
+        if (saved) return { profile: saved, confirmation: await requestSignupConfirmation(email) };
         console.error("Hosted registration needs reconciliation", { userId: id });
         throw new Error("Hosted registration could not be confirmed.");
       }
@@ -203,7 +220,7 @@ export async function registerUser(input: {
     if (!profile) throw new Error("Registered profile unavailable.");
     await recordAuditEvent({ actorId: id, actorEmail: email, actorRole: "owner", estateId: provisioned.data,
       action: "auth.register", resourceType: "profile", resourceId: id, status: "success", ipAddress: await getRequestClientIp() });
-    return { profile };
+    return { profile, confirmation: await requestSignupConfirmation(email) };
   }
 
   if (await repo.getProfileByEmail(email)) throw new Conflict("An account with this email address already exists.");
@@ -318,6 +335,9 @@ export async function loginWithPassword(input: {
         status: "denied",
         ipAddress: ip,
       });
+      if (error?.code === "email_not_confirmed") {
+        throw new AppError(403, "Verify your email before signing in.", "email_not_confirmed");
+      }
       throw new Unauthorized("Invalid email or password.");
     }
     if (["owner", "reviewer"].includes(data.user.app_metadata.demo_role)) {
