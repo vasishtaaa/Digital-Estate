@@ -1,21 +1,13 @@
-import { parseUuidParam } from "@/lib/api/http";
+import { jsonOk, parseBodyWithSchema, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { submitVerifierDecision } from "@/lib/services/verification";
 import { castVoteSchema } from "@/lib/validation/schemas";
 
-export async function POST(
+export const POST = withRateLimit("vote", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ requestId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { requestId } = await context.params;
   const invalidId = parseUuidParam(requestId);
   if (invalidId) return invalidId;
@@ -33,4 +25,4 @@ export async function POST(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

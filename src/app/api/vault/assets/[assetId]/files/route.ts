@@ -1,24 +1,16 @@
-import { parseUuidParam } from "@/lib/api/http";
+import { enforceRateLimit, jsonError, jsonOk, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { readUploadForm } from "@/lib/api/upload";
 import { NextRequest } from "next/server";
-import {
-  enforceRateLimit,
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { uploadEncryptedAssetFile } from "@/lib/services/vault";
 
-export async function POST(
+export const POST = withRateLimit("upload", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ assetId: string }> }
-) {
+) => {
   const limited = await enforceRateLimit(req, "vault:upload", 20, 60_000);
   if (limited) return limited;
 
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
 
   const { assetId } = await context.params;
   const invalidId = parseUuidParam(assetId);
@@ -44,4 +36,4 @@ export async function POST(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

@@ -1,21 +1,11 @@
+import { jsonError, jsonOk, parseBodyWithSchema, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  parseUuidParam,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { assignAssetPermission } from "@/lib/services/people";
 import { assignPermissionSchema } from "@/lib/validation/schemas";
 import { recordAuditEvent } from "@/lib/services/audit";
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const POST = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, assignPermissionSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -25,12 +15,9 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});
 
-export async function DELETE(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const DELETE = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const permissionId = req.nextUrl.searchParams.get("permissionId");
   if (!permissionId) return jsonError("permissionId is required.", 400);
   const invalidId = parseUuidParam(permissionId);
@@ -58,4 +45,4 @@ export async function DELETE(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

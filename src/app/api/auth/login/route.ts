@@ -1,17 +1,9 @@
+import { jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  enforceRateLimit,
-  toErrorResponse,
-  jsonOk,
-  parseBodyWithSchema,
-} from "@/lib/api/http";
 import { loginSchema } from "@/lib/validation/schemas";
 import { loginWithPassword } from "@/lib/services/auth";
 
-export async function POST(req: NextRequest) {
-  const limited = await enforceRateLimit(req, "auth:login", 15, 60_000);
-  if (limited) return limited;
-
+export const POST = withRateLimit("auth.login", async (_session, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, loginSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -33,4 +25,4 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

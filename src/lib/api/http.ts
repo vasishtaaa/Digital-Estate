@@ -91,3 +91,58 @@ const routeId = z.uuid();
 export function parseUuidParam(value: string) {
   return routeId.safeParse(value).success ? null : jsonError("Invalid identifier.", 400);
 }
+
+const minute = 60_000;
+const hour = 60 * minute;
+const policies = {
+  "default.read": [600, minute],
+  "default.write": [120, minute],
+  "request.submit": [5, hour],
+  report: [5, hour],
+  vote: [30, hour],
+  invite: [20, hour],
+  upload: [20, minute],
+  download: [30, minute],
+  mfa: [5, 5 * minute],
+  "public.read": [600, minute],
+  "public.write": [120, minute],
+  "auth.login": [10, 15 * minute],
+  "auth.forgot": [10, 15 * minute],
+  "auth.register": [10, minute],
+  "auth.reset": [10, minute],
+  "emergency-card:public": [30, minute],
+  cron: [120, minute],
+} as const;
+
+type Policy = keyof typeof policies;
+type PublicPolicy = Extract<Policy, `public.${string}` | `auth.${string}` | "emergency-card:public" | "cron">;
+type Session = NonNullable<Awaited<ReturnType<typeof getCurrentSession>>>;
+
+function byIp(name: Policy): name is PublicPolicy {
+  return name.startsWith("public.") || name.startsWith("auth.") || name === "cron" || name === "emergency-card:public";
+}
+
+export function withRateLimit<P extends Policy, Args extends unknown[]>(
+  name: P,
+  handler: (session: P extends PublicPolicy ? null : Session, ...args: Args) => Response | Promise<Response>
+) {
+  return async (...args: Args): Promise<Response> => {
+    const [max, windowMs] = policies[name];
+    let session: Session | null = null;
+    let identity: string;
+    if (byIp(name)) {
+      const request = args[0];
+      if (!(request instanceof Request)) return jsonError("Request required.", 400);
+      identity = getClientIp(request.headers);
+    } else {
+      const auth = await requireApiAuth();
+      if (auth instanceof Response) return auth;
+      session = auth;
+      identity = auth.user.id;
+    }
+    const bucket = name === "mfa" ? "api:mfa" : name;
+    const limited = await enforceIdentityLimit(bucket, identity, max, windowMs);
+    if (limited) return limited;
+    return handler(session as P extends PublicPolicy ? null : Session, ...args);
+  };
+}

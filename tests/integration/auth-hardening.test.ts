@@ -8,7 +8,6 @@ import { getLocalDb, resetLocalDbConnectionForTests } from "@/lib/db/local-db";
 import { localRepo } from "@/lib/db/repository";
 import { computeTotpCode, buildTotpUri } from "@/lib/security/totp";
 import * as auth from "@/lib/services/auth";
-import * as http from "@/lib/api/http";
 import * as config from "@/lib/config";
 import * as supa from "@/lib/supabase/server";
 import * as db from "@/lib/db/repository";
@@ -45,7 +44,7 @@ it("does not replace active enrollment or accept a replay", async () => {
 });
 it("denies disable without fresh factors", async () => {
   const { user } = await enroll();
-  vi.spyOn(http, "requireApiAuth").mockResolvedValue({ user, sessionId: "test" });
+  vi.spyOn(auth, "getCurrentSession").mockResolvedValue({ user, sessionId: "test" });
   const res = await POST(new NextRequest("https://estate.test/api/auth/mfa", {
     method: "POST", body: JSON.stringify({ action: "disable" }),
   }));

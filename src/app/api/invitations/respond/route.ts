@@ -1,12 +1,6 @@
+import { jsonError, jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { respondToInvitation } from "@/lib/services/people";
 
@@ -16,10 +10,7 @@ const respondSchema = z.object({
   decision: z.enum(["accept", "decline"]),
 });
 
-export async function GET() {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth) => {
   if (!auth.user.email_verified) return jsonError("Verify your email address first.", 403);
   const repo = getDbRepo();
   const invitations = await repo.listInvitationsByEmail(auth.user.email);
@@ -36,12 +27,9 @@ export async function GET() {
   );
 
   return jsonOk({ invitations: enriched });
-}
+});
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const POST = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, respondSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -56,4 +44,4 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

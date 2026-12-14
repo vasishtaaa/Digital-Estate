@@ -1,12 +1,5 @@
-import { parseUuidParam } from "@/lib/api/http";
+import { jsonError, jsonOk, parseBodyWithSchema, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import {
   authorizeAssetFileAccess,
@@ -20,13 +13,11 @@ import {
 } from "@/lib/validation/schemas";
 import { recordAuditEvent } from "@/lib/services/audit";
 
-export async function GET(
+export const GET = withRateLimit("default.read", async (
+  auth,
   _req: NextRequest,
   context: { params: Promise<{ assetId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { assetId } = await context.params;
   const invalidId = parseUuidParam(assetId);
   if (invalidId) return invalidId;
@@ -87,15 +78,13 @@ export async function GET(
     files: authorizedFiles,
     permissions: permissions.filter((p) => p.asset_id === asset.id),
   });
-}
+});
 
-export async function PATCH(
+export const PATCH = withRateLimit("default.write", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ assetId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { assetId } = await context.params;
   const invalidId = parseUuidParam(assetId);
   if (invalidId) return invalidId;
@@ -144,15 +133,13 @@ export async function PATCH(
   });
 
   return jsonOk({ asset: updated });
-}
+});
 
-export async function DELETE(
+export const DELETE = withRateLimit("default.write", async (
+  auth,
   _req: NextRequest,
   context: { params: Promise<{ assetId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { assetId } = await context.params;
   const invalidId = parseUuidParam(assetId);
   if (invalidId) return invalidId;
@@ -162,4 +149,4 @@ export async function DELETE(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

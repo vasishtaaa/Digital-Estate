@@ -1,17 +1,11 @@
+import { jsonError, jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import { enforceIdentityLimit, jsonError, jsonOk, parseBodyWithSchema, requireApiAuth, toErrorResponse } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getAcceptedBeneficiaryForEstate, getAcceptedVerifierForEstate } from "@/lib/services/access-control";
 import { recordAuditEvent } from "@/lib/services/audit";
 import { misuseReportSchema } from "@/lib/validation/schemas";
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
-  const limited = await enforceIdentityLimit("report", auth.user.id, 5, 3600000);
-  if (limited) return limited;
-
+export const POST = withRateLimit("report", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, misuseReportSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -56,4 +50,4 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return toErrorResponse(error);
   }
-}
+});

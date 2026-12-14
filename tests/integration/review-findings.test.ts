@@ -33,10 +33,7 @@ const { auth, repo } = vi.hoisted(() => ({
   },
 }));
 vi.mock("@/lib/db/repository", () => ({ getDbRepo: () => repo }));
-vi.mock("@/lib/api/http", async original => ({
-  ...await original<typeof import("@/lib/api/http")>(),
-  requireApiAuth: async () => auth,
-}));
+vi.mock("@/lib/services/auth", () => ({ getCurrentSession: async () => auth }));
 
 const estateId = "73fa2dc1-353d-4db1-87ad-943b700d3781";
 const record = { id: estateId, owner_id: "owner", name: "Test estate" };

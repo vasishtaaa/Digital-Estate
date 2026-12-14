@@ -1,3 +1,4 @@
+import { jsonOk, withRateLimit } from "@/lib/api/http";
 import { retryCriticalNotifications } from "@/lib/services/notifications";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { runCheckinSweep } from "@/lib/services/checkin-scheduler";
@@ -7,7 +8,7 @@ function digest(value: string) {
   return createHash("sha256").update(value).digest();
 }
 
-export async function GET(request: Request) {
+async function sweep(request: Request) {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return new Response(null, { status: 503 });
   if (!timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest("Bearer " + secret))) {
@@ -16,10 +17,11 @@ export async function GET(request: Request) {
   try {
     await rateLimiter().cleanup();
     await retryCriticalNotifications();
-    return Response.json(await runCheckinSweep());
+    return jsonOk(await runCheckinSweep());
   } catch {
     return Response.json({ error: "Check-in sweep incomplete" }, { status: 500 });
   }
 }
 
-export const POST = GET;
+export const GET = withRateLimit("cron", (_session, request: Request) => sweep(request));
+export const POST = withRateLimit("cron", (_session, request: Request) => sweep(request));

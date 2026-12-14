@@ -1,14 +1,11 @@
+import { jsonError, jsonOk, withRateLimit } from "@/lib/api/http";
 import { auditIntegrity } from "@/lib/services/audit";
 import { auditCursor, auditPageParams } from "@/lib/api/audit-page";
 import { NextRequest } from "next/server";
-import { jsonError, jsonOk, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const estateId = req.nextUrl.searchParams.get("estateId");
   const repo = getDbRepo();
 
@@ -27,4 +24,4 @@ export async function GET(req: NextRequest) {
     return { ...entry, metadata_json, integrity: auditIntegrity(entry) };
   });
   return jsonOk({ estate, logs, nextCursor: rows.length > page.limit ? auditCursor(logs[logs.length - 1]) : null });
-}
+});

@@ -1,12 +1,6 @@
+import { jsonError, jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getAdminOverviewData, requireAdmin } from "@/lib/services/admin";
 import { recordAuditEvent } from "@/lib/services/audit";
@@ -25,22 +19,16 @@ const adminActionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-export async function GET() {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth) => {
   try {
     const data = await getAdminOverviewData(auth.user);
     return jsonOk(data);
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});
 
-export async function PATCH(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const PATCH = withRateLimit("default.write", async (auth, req: NextRequest) => {
   try {
     await requireAdmin(auth.user);
     if (auth.user.is_demo_account) return jsonError("Demo administration is read-only.", 403);
@@ -88,4 +76,4 @@ export async function PATCH(req: NextRequest) {
     metadata: { status: parsed.data.status },
   });
   return jsonOk({ report: updatedReport });
-}
+});

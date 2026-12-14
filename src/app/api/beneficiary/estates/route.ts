@@ -1,10 +1,8 @@
-import { jsonOk, requireApiAuth, toErrorResponse } from "@/lib/api/http";
+import { jsonOk, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { decryptMetadata } from "@/lib/security/asset-metadata";
 
-export async function GET() {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const GET = withRateLimit("default.read", async (auth) => {
   if (!auth.user.email_verified) return jsonOk({ estates: [] });
   const repo = getDbRepo();
   const [members, assets, files, messages] = await Promise.allSettled([
@@ -41,4 +39,4 @@ export async function GET() {
     }),
   }));
   return jsonOk({ estates, partial });
-}
+});

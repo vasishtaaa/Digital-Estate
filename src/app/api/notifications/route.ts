@@ -1,7 +1,7 @@
+import { jsonError, jsonOk, parseBodyWithSchema, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { auditCursor, auditPageParams } from "@/lib/api/audit-page";
-import { jsonError, jsonOk, parseBodyWithSchema, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { safeRelativePath } from "@/lib/safe-relative-path";
 
@@ -10,10 +10,7 @@ const markReadSchema = z.object({
   markAll: z.boolean().optional(),
 });
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const page = auditPageParams(req.nextUrl.searchParams);
   if (!page) return jsonError("Invalid notification cursor or limit.", 400);
   const repo = getDbRepo();
@@ -37,12 +34,9 @@ export async function GET(req: NextRequest) {
     unreadCount,
     nextCursor: rows.length > page.limit ? auditCursor(notifications[page.limit - 1]) : null,
   });
-}
+});
 
-export async function PATCH(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const PATCH = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, markReadSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -53,4 +47,4 @@ export async function PATCH(req: NextRequest) {
     await repo.markNotificationRead(parsed.data.notificationId, auth.user.id);
   }
   return jsonOk({ ok: true });
-}
+});

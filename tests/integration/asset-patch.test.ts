@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { updateAssetSchema } from "@/lib/validation/schemas";
 import { PATCH } from "@/app/api/vault/assets/[assetId]/route";
-import * as http from "@/lib/api/http";
+import * as sessionService from "@/lib/services/auth";
 import { registerUser } from "@/lib/services/auth";
 import { getPrimaryEstateForOwner } from "@/lib/services/access-control";
 import { createVaultAsset } from "@/lib/services/vault";
@@ -26,7 +26,7 @@ it("persists only the renamed field and modification timestamp", async () => {
   vi.stubEnv("DIGITALESTATE_DB_PATH", ":memory:");
   vi.stubEnv("EMAIL_PROVIDER", "");
   const { profile } = await registerUser({ fullName: "Test Owner", email: "patch@test.local", password: "Password1234" });
-  vi.spyOn(http, "requireApiAuth").mockResolvedValue({ user: profile, sessionId: "test" });
+  vi.spyOn(sessionService, "getCurrentSession").mockResolvedValue({ user: profile, sessionId: "test" });
   const estate = (await getPrimaryEstateForOwner(profile.id))!;
   const before = await createVaultAsset(profile, {
     estateId: estate.id, name: "Original", category: "insurance_policy",

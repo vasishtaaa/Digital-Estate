@@ -1,11 +1,6 @@
+import { jsonError, jsonOk, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { readUploadForm } from "@/lib/api/upload";
 import { NextRequest } from "next/server";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import {
@@ -13,10 +8,7 @@ import {
 } from "@/lib/services/legacy";
 import { createLegacyMessageSchema } from "@/lib/validation/schemas";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const estateId = req.nextUrl.searchParams.get("estateId");
   const estate = estateId
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
@@ -45,12 +37,9 @@ export async function GET(req: NextRequest) {
     })),
     beneficiaries: beneficiaries.map(({ id, full_name, relationship, status }) => ({ id, full_name, relationship, status })),
   });
-}
+});
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const POST = withRateLimit("upload", async (auth, req: NextRequest) => {
   const contentType = req.headers.get("content-type") || "";
   let bodyInput: Record<string, unknown> = {};
   let attachment: { filename: string; mimeType: string; buffer: Buffer } | null = null;
@@ -92,4 +81,4 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

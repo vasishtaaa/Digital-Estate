@@ -1,21 +1,12 @@
+import { jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { DEFAULT_REQUEST_TTL_MS, detectUnresponsiveVerifiers, isAccessRequestExpired } from "@/lib/services/access-engine";
-import { enforceIdentityLimit } from "@/lib/api/http";
 import { requestFields, requestReview } from "@/lib/services/dto";
 import { NextRequest } from "next/server";
-import {
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { submitEmergencyAccessRequest } from "@/lib/services/verification";
 import { createAccessRequestSchema } from "@/lib/validation/schemas";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const scope = req.nextUrl.searchParams.get("scope") || "all";
   const repo = getDbRepo();
 
@@ -118,14 +109,9 @@ export async function GET(req: NextRequest) {
     requests: enriched,
     beneficiaryEstatesCount: benRecords.filter((b) => b.status === "accepted").length,
   });
-}
+});
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-  const throttled = await enforceIdentityLimit("submit", auth.user.id, 5, 3600000);
-  if (throttled) return throttled;
-
+export const POST = withRateLimit("request.submit", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, createAccessRequestSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -135,4 +121,4 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});
