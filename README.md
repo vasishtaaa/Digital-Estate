@@ -101,6 +101,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
    4. `supabase/migrations/004_secure_workflow.sql` — Restricts workflow RPCs to `service_role` and locks down direct table writes
    5. `supabase/migrations/005_scoped_demo.sql` — Scoped hosted demo
    6. `supabase/migrations/006_security_hardening.sql` — Server-only writes and workflow safeguards
+   7. `supabase/migrations/007_reuse_deleted_email.sql` — Allow fresh signup after Auth deletion while preserving the old vault
 
    On staging, follow `supabase/tests/rls-hardening.md` to check historical data and validate constraints. Run `supabase/verify_hardening.sql` and require every row to pass before deploying. Never skip 004, which restricts voting and release to the service role.
 
