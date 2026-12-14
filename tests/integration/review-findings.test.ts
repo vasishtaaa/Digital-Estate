@@ -1,3 +1,4 @@
+import { DELETE as revoke } from "@/app/api/permissions/route";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET as listRequests } from "@/app/api/requests/route";
@@ -7,6 +8,8 @@ import { GET as listNotifications } from "@/app/api/notifications/route";
 const { auth, repo } = vi.hoisted(() => ({
   auth: { user: { id: "reporter", email: "reviewer@example.test", email_verified: true }, sessionId: "test" },
   repo: {
+    getAssetPermissionById: vi.fn(),
+    revokeAssetPermission: vi.fn(),
     getEstateById: vi.fn(),
     listBeneficiariesByEstate: vi.fn(),
     listVerifiersByEstate: vi.fn(),
@@ -89,4 +92,16 @@ it("omits unsafe links from existing notification rows", async () => {
   const { notifications } = await (await listNotifications()).json();
   expect(notifications.map((item: { action_url: string | null }) => item.action_url))
     .toEqual([null, "/dashboard/checkins"]);
+});
+
+it("derives permission ownership from the stored permission even without an estate parameter", async () => {
+  const permissionId = "73fa2dc1-353d-4db1-87ad-943b700d3782";
+  repo.getAssetPermissionById.mockResolvedValue({ estate_id: estateId });
+  repo.revokeAssetPermission.mockResolvedValue(true);
+  const request = () => new NextRequest("https://estate.test/api/permissions?permissionId=" + permissionId, { method: "DELETE" });
+  expect((await revoke(request())).status).toBe(404);
+  expect(repo.revokeAssetPermission).not.toHaveBeenCalled();
+  repo.getEstateById.mockResolvedValue({ ...record, owner_id: auth.user.id });
+  expect((await revoke(request())).status).toBe(200);
+  expect(repo.revokeAssetPermission).toHaveBeenCalledWith(permissionId, estateId);
 });

@@ -518,6 +518,12 @@ export const supabaseRepo = {
     return data ? mapInvitation(data) : null;
   },
 
+  async getAssetPermissionById(id: string) {
+    const { data, error } = await admin().from("asset_permissions").select("*")
+      .eq("id", id).is("revoked_at", null).maybeSingle();
+    if (error) throw error;
+    return data ? mapAssetPermission(data) : null;
+  },
   async listAssetPermissionsByEstate(estateId: string): Promise<AssetPermission[]> {
     const { data } = await admin()
       .from("asset_permissions")

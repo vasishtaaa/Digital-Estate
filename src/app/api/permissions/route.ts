@@ -8,7 +8,6 @@ import {
   requireApiAuth,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
-import { requireEstateOwner } from "@/lib/services/access-control";
 import { assignAssetPermission } from "@/lib/services/people";
 import { assignPermissionSchema } from "@/lib/validation/schemas";
 import { recordAuditEvent } from "@/lib/services/audit";
@@ -33,17 +32,18 @@ export async function DELETE(req: NextRequest) {
   if (auth instanceof Response) return auth;
 
   const permissionId = req.nextUrl.searchParams.get("permissionId");
-  const estateId = req.nextUrl.searchParams.get("estateId");
-  if (!permissionId || !estateId) {
-    return jsonError("permissionId and estateId are required.", 400);
-  }
-
-  const invalidId = parseUuidParam(permissionId) ?? parseUuidParam(estateId);
+  if (!permissionId) return jsonError("permissionId is required.", 400);
+  const invalidId = parseUuidParam(permissionId);
   if (invalidId) return invalidId;
 
   try {
-    await requireEstateOwner(estateId, auth.user);
-    if (!await getDbRepo().revokeAssetPermission(permissionId, estateId)) return jsonError("Permission not found.", 404);
+    const repo = getDbRepo();
+    const permission = await repo.getAssetPermissionById(permissionId);
+    const estate = permission && await repo.getEstateById(permission.estate_id);
+    if (!estate || estate.owner_id !== auth.user.id || !await repo.revokeAssetPermission(permissionId, estate.id)) {
+      return jsonError("Permission not found.", 404);
+    }
+    const estateId = estate.id;
     await recordAuditEvent({
       estateId,
       actorId: auth.user.id,

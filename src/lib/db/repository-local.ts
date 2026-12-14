@@ -777,6 +777,10 @@ export const localRepo = {
     });
   },
 
+  async getAssetPermissionById(id: string) {
+    const row = queryOne("SELECT * FROM asset_permissions WHERE id = ? AND revoked_at IS NULL", [id]);
+    return row ? mapAssetPermission(row) : null;
+  },
   async listAssetPermissionsByEstate(estateId: string): Promise<AssetPermission[]> {
     return queryAll(
       "SELECT * FROM asset_permissions WHERE estate_id = ? AND revoked_at IS NULL ORDER BY created_at DESC",
