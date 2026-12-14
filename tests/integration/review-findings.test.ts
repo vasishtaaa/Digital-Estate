@@ -28,6 +28,7 @@ const { auth, repo } = vi.hoisted(() => ({
     listVerificationVotesByRequest: vi.fn(),
     listVerificationEvidenceByRequest: vi.fn(),
     getBeneficiaryById: vi.fn(),
+    countUnreadNotifications: vi.fn().mockResolvedValue(1),
     listNotificationsByUser: vi.fn(),
   },
 }));
@@ -95,7 +96,7 @@ it("omits unsafe links from existing notification rows", async () => {
     { action_url: "https://outside.example/path", is_read: false },
     { action_url: "/dashboard/checkins", is_read: true },
   ]);
-  const { notifications } = await (await listNotifications()).json();
+  const { notifications } = await (await listNotifications(new NextRequest("https://estate.test/api/notifications"))).json();
   expect(notifications.map((item: { action_url: string | null }) => item.action_url))
     .toEqual([null, "/dashboard/checkins"]);
 });
@@ -142,4 +143,18 @@ it("lists legacy metadata without per-letter reads or decryption", async () => {
   expect(data.messages).toHaveLength(2);
   expect(data.messages[0]).not.toHaveProperty("body");
   expect(repo.getLegacyMessageById).not.toHaveBeenCalled();
+});
+
+it("bounds notification pages and rejects invalid cursors", async () => {
+  repo.listNotificationsByUser.mockResolvedValue([
+    { id: estateId, created_at: "2026-12-14T12:00:00Z", action_url: "//outside.test" },
+    { id: "older" },
+  ]);
+  const page = (query: string) => listNotifications(new NextRequest("https://estate.test/api/notifications?" + query));
+  const result = await (await page("limit=1")).json();
+  expect(result.notifications).toHaveLength(1);
+  expect(result.notifications[0].action_url).toBeNull();
+  expect(result.nextCursor).toBeTruthy();
+  expect((await page("cursor=invalid")).status).toBe(400);
+  expect((await page("limit=101")).status).toBe(400);
 });

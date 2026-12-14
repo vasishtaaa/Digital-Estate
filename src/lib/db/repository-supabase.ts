@@ -886,13 +886,21 @@ export const supabaseRepo = {
     await admin().from("access_grants").update(patch).eq("id", id);
   },
 
-  async listNotificationsByUser(userId: string): Promise<NotificationItem[]> {
-    const { data } = await admin()
-      .from("notifications")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(60);
+  async countUnreadNotifications(userId: string) {
+    const { count, error } = await admin().from("notifications")
+      .select("id", { count: "exact", head: true }).eq("user_id", userId).eq("is_read", false);
+    if (error) throw error;
+    return count ?? 0;
+  },
+  async listNotificationsByUser(userId: string, limit = 50, cursor?: AuditPosition): Promise<NotificationItem[]> {
+    let query = admin().from("notifications").select("*").eq("user_id", userId)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
+    if (cursor) {
+      const { created_at, id } = cursor;
+      query = query.or(`created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
     return (data ?? []).map(mapNotification);
   },
   async createNotification(

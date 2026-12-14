@@ -23,6 +23,8 @@ export default function NotificationsPage() {
   const [now, setNow] = useState(0);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState("");
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [marking, setMarking] = useState(false);
 
   useEffect(() => {
@@ -30,10 +32,27 @@ export default function NotificationsPage() {
     fetch("/api/notifications", { signal: controller.signal }).then(async (response) => {
       if (!response.ok) throw new Error();
       const data = await response.json();
-      if (!controller.signal.aborted) { setItems(data.notifications); setNow(Date.now()); setError(""); }
+      if (!controller.signal.aborted) { setCursor(data.nextCursor); setItems(data.notifications); setNow(Date.now()); setError(""); }
     }).catch(() => { if (!controller.signal.aborted) setError("Could not load notifications."); });
     return () => controller.abort();
   }, [reload]);
+
+  async function loadOlder() {
+    if (!cursor || loadingOlder) return;
+    setLoadingOlder(true);
+    setError("");
+    try {
+      const response = await fetch("/api/notifications?cursor=" + encodeURIComponent(cursor));
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      setItems(current => [...(current ?? []), ...data.notifications]);
+      setCursor(data.nextCursor);
+    } catch {
+      setError("Could not load older notifications. Try again.");
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   async function mark(notificationId?: string) {
     setMarking(true);
@@ -66,7 +85,7 @@ export default function NotificationsPage() {
   return (
     <div className="space-y-5">
       <PageHeader heading="Notifications" description="Check-in reminders, invitations, and updates on access requests."
-        action={items?.some((item) => !item.is_read) && <Button type="button" variant="secondary" loading={marking} onClick={() => { void mark(); }}>Mark all read</Button>} />
+        action={items?.some((item) => !item.is_read) && <Button type="button" variant="secondary" loading={marking} disabled={loadingOlder} onClick={() => { void mark(); }}>Mark all read</Button>} />
       {error && <Callout tone="danger" role="alert">{error}{!items && <Button type="button" variant="secondary" onClick={() => { setError(""); setReload((value) => value + 1); }}>Try again</Button>}</Callout>}
       {!items && !error && <Skeleton className="h-60" />}
       {items?.length === 0 && <EmptyState title="No notifications" description="Updates will appear here when there’s something to review." />}
@@ -94,6 +113,9 @@ export default function NotificationsPage() {
           </ul>
         </section>
       ))}
+      {cursor && <Button type="button" variant="secondary" loading={loadingOlder} disabled={marking} onClick={loadOlder}>
+        Load older
+      </Button>}
     </div>
   );
 }

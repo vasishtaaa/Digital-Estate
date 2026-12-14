@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     checkinSettings,
     requests,
     emergencyCard,
-    notifications,
+    unreadCount,
     auditLogs,
     trustGraph,
   ] = await Promise.all([
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     repo.getCheckinSettingsByEstate(estate.id),
     repo.listAccessRequestsByEstate(estate.id),
     repo.getEmergencyCardByEstate(estate.id),
-    repo.listNotificationsByUser(auth.user.id),
+    repo.countUnreadNotifications(auth.user.id),
     repo.listAuditLogs({ estateId: estate.id, limit: 12 }),
     buildScopedTrustGraph(estate.id, auth.user),
   ]);
@@ -120,7 +120,7 @@ export async function GET(req: NextRequest) {
       acceptedBeneficiaries: beneficiaries.filter((b) => b.status === "accepted").length,
       totalVerifiers: verifiers.filter((v) => v.status !== "revoked").length,
       acceptedVerifiers: verifiers.filter((v) => v.status === "accepted").length,
-      unreadNotifications: notifications.filter((n) => !n.is_read).length,
+      unreadNotifications: unreadCount,
     },
     readiness,
     checkinSettings,

@@ -1392,10 +1392,14 @@ export const localRepo = {
   },
 
   // ---- Notifications ----
-  async listNotificationsByUser(userId: string): Promise<NotificationItem[]> {
+  async countUnreadNotifications(userId: string) {
+    return Number(queryOne("SELECT count(*) AS total FROM notifications WHERE user_id = ? AND is_read = 0", [userId])?.total);
+  },
+  async listNotificationsByUser(userId: string, limit = 50, cursor?: AuditPosition): Promise<NotificationItem[]> {
+    const before = cursor ? " AND (created_at, id) < (?, ?)" : "";
     return queryAll(
-      "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 60",
-      [userId]
+      "SELECT * FROM notifications WHERE user_id = ?" + before + " ORDER BY created_at DESC, id DESC LIMIT ?",
+      cursor ? [userId, cursor.created_at, cursor.id, limit] : [userId, limit]
     ).map(mapNotification);
   },
   async createNotification(
