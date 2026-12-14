@@ -26,7 +26,4 @@ export async function readUploadForm(req: Request) {
   } catch { return Response.json({ error: "Invalid upload." }, { status: 400 }); }
 }
 
-export function downloadDisposition(name: string, inline = false) {
-  const encoded = encodeURIComponent(name.toWellFormed()).replace(/['()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
-  return `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encoded}`;
-}
+export { downloadDisposition } from "./content-disposition";
