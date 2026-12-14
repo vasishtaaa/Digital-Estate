@@ -57,7 +57,7 @@
 
 ## 2. Original Non-Copyright Brand Logo
 
-DigitalEstate uses a stacked-document mark for its wordmark, favicon, and loading view. Shield icons distinguish sealed, pending, and released states in the estate interface.
+DigitalEstate uses the Crownstone arch and keyhole for its wordmark, favicon, and loading view. Shield icons distinguish sealed, pending, and released states in the estate interface.
 
 ### Automated safety checks
 Hourly sweeps remind owners three days and one day before a deadline and daily during grace, capped at 32 reminders per cycle. An overdue check-in starts grace. Expiry alerts accepted verifiers without releasing documents. Production requires CRON_SECRET. See README for setup.

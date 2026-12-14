@@ -151,10 +151,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .estate-loader svg { animation: estate-breathe 1.6s ease-in-out infinite alternate; }
-  .estate-loader .estate-brand-page {
-    stroke-dasharray: 1;
-    animation: estate-draw 620ms ease-out;
-  }
+  .estate-loader .estate-keystone { animation: estate-settle 420ms ease-out; }
   .estate-arrival { animation: estate-reveal 320ms ease-out; }
   .estate-track::after, .estate-route-progress::after {
     animation: estate-sweep 1.15s ease-in-out infinite;
@@ -167,5 +164,5 @@
 @keyframes estate-breathe {
   to { filter: drop-shadow(0 0 12px var(--accent-soft)); }
 }
-@keyframes estate-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes estate-settle { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes estate-sweep { from { transform: translateX(-105%); } to { transform: translateX(255%); } }

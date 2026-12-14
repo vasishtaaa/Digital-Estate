@@ -23,11 +23,10 @@ export function DigitalEstateLogo({
         aria-hidden="true"
         className="shrink-0"
       >
-        <rect x="3" y="3" width="58" height="58" rx="17" className="fill-accent" />
-        <g className="stroke-on-accent" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M25 15h19a4 4 0 0 1 4 4v24" opacity=".65" />
-          <path d="M34 22H21a4 4 0 0 0-4 4v19a4 4 0 0 0 4 4h16a4 4 0 0 0 4-4V29l-7-7Z" pathLength="1" className="estate-brand-page" />
-          <path d="M34 22v7h7M24 36h10m-10 6h7" />
+        <g className="fill-accent">
+          <path d="M5 62V31A27 27 0 0 1 22.5 5.73L25 15.5A17 17 0 0 0 15 31V62ZM59 62V31A27 27 0 0 0 41.5 5.73L39 15.5A17 17 0 0 1 49 31V62Z" />
+          <path d="M25 2H39L35.8 13.5H28.2Z" className="estate-keystone" />
+          <path d="M30 39.03a4.5 4.5 0 1 1 4 0V46H30Z" />
         </g>
       </svg>
       {showWordmark && (
