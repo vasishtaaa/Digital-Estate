@@ -24,13 +24,37 @@ function NavigationMotion() {
       timeout.current = window.setTimeout(stop, 5000);
     };
     const click = (event: MouseEvent) => {
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (!(anchor instanceof HTMLAnchorElement) || anchor.hasAttribute("download") ||
-          (anchor.target && anchor.target !== "_self") || anchor.getAttribute("aria-disabled") === "true") return;
+      if (
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const anchor =
+        event.target instanceof Element
+          ? event.target.closest("a[href]")
+          : null;
+      if (
+        !(anchor instanceof HTMLAnchorElement) ||
+        anchor.hasAttribute("download") ||
+        (anchor.target && anchor.target !== "_self") ||
+        anchor.getAttribute("aria-disabled") === "true"
+      ) {
+        return;
+      }
       const target = new URL(anchor.href, window.location.href);
-      if (target.origin !== window.location.origin || !/^https?:$/.test(target.protocol)) return;
-      if (target.pathname !== window.location.pathname || target.search !== window.location.search) start();
+      if (target.origin !== window.location.origin || !/^https?:$/.test(target.protocol)) {
+        return;
+      }
+      if (
+        target.pathname !== window.location.pathname ||
+        target.search !== window.location.search
+      ) {
+        start();
+      }
     };
     document.addEventListener("click", click, true);
     window.addEventListener("popstate", start);
@@ -49,8 +73,8 @@ function NavigationMotion() {
     if (previous.current === route) return;
     previous.current = route;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const content = document.querySelector("main") ?? document.getElementById("estate-content");
-    // Avoid translating the entire page: transformed parents break fixed dialogs and headers.
+    const content =
+      document.querySelector("main") ?? document.getElementById("estate-content");
     const animation = content?.animate([{ opacity: 0.74 }, { opacity: 1 }], {
       duration: 220,
       easing: "cubic-bezier(.2,.75,.25,1)",
@@ -64,7 +88,9 @@ function NavigationMotion() {
 export function PageMotion() {
   return (
     <>
-      <Suspense fallback={null}><NavigationMotion /></Suspense>
+      <Suspense fallback={null}>
+        <NavigationMotion />
+      </Suspense>
       <div className="estate-intro" aria-hidden>
         <DigitalEstateLogo size={48} />
       </div>
@@ -72,3 +98,6 @@ export function PageMotion() {
     </>
   );
 }
+
+
+
