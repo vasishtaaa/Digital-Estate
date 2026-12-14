@@ -27,7 +27,7 @@ export default function LandingPage() {
       <main id="main" className={s.main}>
         <section className={s.hero}>
           <div className={s.heroCopy}>
-            <h1>Protect what matters. <em>Pass it on.</em></h1>
+            <h1>Protect what matters. <span className={s.heroAccent}>Pass it on.</span></h1>
             <p>Keep policies, property records, and personal instructions in a private vault. Choose who can open each file and when.</p>
             <div className={s.actions}>
               <Link className={s.primary} href="/register">Create your vault <ArrowUpRight size={18} aria-hidden /></Link>

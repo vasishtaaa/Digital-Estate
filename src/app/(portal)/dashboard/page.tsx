@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Clock, Plus, UserCheck, Users, Vault } from "lucide-react";
+import { ArrowRight, Bell, Clock, Plus, UserCheck, Users, Vault } from "lucide-react";
 import { CheckInRing } from "@/components/estate/check-in-ring";
 import { EstateStatusRail } from "@/components/estate/estate-status-rail";
 import { ReadinessScore } from "@/components/estate/readiness-score";
@@ -159,9 +159,11 @@ export default function OwnerDashboardPage() {
       </Section>
 
       <Section aria-labelledby="recent-activity">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-sans text-2xl font-semibold" id="recent-activity">Recent activity</h2>
-          <Link href="/dashboard/activity" className="text-sm font-medium text-accent hover:underline">View all activity</Link>
+          <Link href="/dashboard/activity" className={buttonVariants({ variant: "outline" })}>
+            View all activity <ArrowRight aria-hidden className="size-4" />
+          </Link>
         </div>
         {overview.recentActivity.length ? (
           <ul className="divide-y divide-line">

@@ -33,8 +33,12 @@
   text-wrap: balance;
 }
 
-.hero h1 { font-size: clamp(3.05rem, 6.3vw, 6.25rem); }
-.hero h1 em { display: block; color: var(--accent); }
+.hero h1 {
+  font-size: clamp(3.05rem, 6.3vw, 6.25rem);
+  font-weight: 800;
+}
+
+.heroAccent { display: block; color: var(--accent); }
 
 .heroCopy > p, .intro p {
   max-width: 34ch;
@@ -237,7 +241,7 @@
 @media (max-width: 850px) {
   .hero { grid-template-columns: 1fr; }
   .hero h1 { max-width: 15ch; }
-  .hero h1 em { display: inline; }
+  .heroAccent { display: inline; }
   .trust { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
