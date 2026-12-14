@@ -1,3 +1,4 @@
+import { GET as listLetters } from "@/app/api/legacy-messages/route";
 import { DELETE as revoke } from "@/app/api/permissions/route";
 import { resetRateLimitForTests } from "@/lib/security/rate-limit";
 import { NextRequest } from "next/server";
@@ -11,6 +12,8 @@ const { auth, repo } = vi.hoisted(() => ({
   repo: {
     getAssetPermissionById: vi.fn(),
     revokeAssetPermission: vi.fn(),
+    listLegacyMessagesByEstate: vi.fn(),
+    getLegacyMessageById: vi.fn(),
     getEstateById: vi.fn(),
     listBeneficiariesByEstate: vi.fn(),
     listVerifiersByEstate: vi.fn(),
@@ -129,4 +132,14 @@ it("returns only aggregate decisions and public evidence fields to the requester
   expect(item.evidence).toEqual([{ id: "ev", label: "other", size: 23, uploaded_at: "today" }]);
   expect(item).not.toHaveProperty("votes");
   expect(item).not.toHaveProperty("token_hash");
+});
+
+it("lists legacy metadata without per-letter reads or decryption", async () => {
+  repo.getEstateById.mockResolvedValue({ ...record, owner_id: auth.user.id });
+  repo.listLegacyMessagesByEstate.mockResolvedValue([{ id: "a", encrypted_body: "secret" }, { id: "b" }]);
+  const response = await listLetters(new NextRequest("https://estate.test/api/legacy-messages?estateId=" + estateId));
+  const data = await response.json();
+  expect(data.messages).toHaveLength(2);
+  expect(data.messages[0]).not.toHaveProperty("body");
+  expect(repo.getLegacyMessageById).not.toHaveBeenCalled();
 });

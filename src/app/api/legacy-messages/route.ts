@@ -1,5 +1,4 @@
 import { readUploadForm } from "@/lib/api/upload";
-import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import {
   jsonError,
@@ -11,15 +10,12 @@ import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import {
   createEncryptedLegacyMessage,
-  decryptLegacyMessageForUser,
 } from "@/lib/services/legacy";
 import { createLegacyMessageSchema } from "@/lib/validation/schemas";
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth();
   if (auth instanceof Response) return auth;
-  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
-  if (throttled) return throttled;
 
   const estateId = req.nextUrl.searchParams.get("estateId");
   const estate = estateId
@@ -36,27 +32,19 @@ export async function GET(req: NextRequest) {
   ]);
 
   const benMap = new Map(beneficiaries.map((b) => [b.id, b]));
-  const decrypted = await Promise.all(
-    messages.map(async (m) => {
-      const { plaintextBody } = await decryptLegacyMessageForUser(auth.user, m.id);
-      return {
-        id: m.id,
-        estate_id: m.estate_id,
-        beneficiary_id: m.beneficiary_id,
-        beneficiary_name: benMap.get(m.beneficiary_id)?.full_name ?? "Beneficiary",
-        title: m.title,
-        body: plaintextBody,
-        release_condition: m.release_condition,
-        status: m.status,
-        attachment_filename: m.attachment_filename,
-        attachment_size_bytes: m.attachment_size_bytes,
-        created_at: m.created_at,
-        updated_at: m.updated_at,
-      };
-    })
-  );
-
-  return jsonOk({ estate, messages: decrypted, beneficiaries });
+  return jsonOk({
+    estate: { id: estate.id },
+    messages: messages.map(m => ({
+      id: m.id,
+      beneficiary_name: benMap.get(m.beneficiary_id)?.full_name ?? "Beneficiary",
+      title: m.title,
+      status: m.status,
+      attachment_filename: m.attachment_filename,
+      created_at: m.created_at,
+      updated_at: m.updated_at,
+    })),
+    beneficiaries: beneficiaries.map(({ id, full_name, relationship, status }) => ({ id, full_name, relationship, status })),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -100,7 +88,7 @@ export async function POST(req: NextRequest) {
       ...parsed.data,
       attachment,
     });
-    return jsonOk({ message }, 201);
+    return jsonOk({ message: { id: message.id, status: message.status } }, 201);
   } catch (err) {
     return toErrorResponse(err);
   }

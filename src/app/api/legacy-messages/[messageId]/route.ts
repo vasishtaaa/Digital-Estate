@@ -87,7 +87,8 @@ export async function PATCH(
     messageId,
     parsed.data.status
   );
-  return jsonOk({ message: updated });
+  if (!updated) return jsonError("Legacy message not found.", 404);
+  return jsonOk({ message: { id: updated.id, status: updated.status } });
 }
 
 export async function DELETE(

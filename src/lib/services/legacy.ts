@@ -190,7 +190,7 @@ export async function downloadLegacyAttachment(
   await recordAuditEventStrict({
     estateId: message.estate_id, actorId: user.id, actorEmail: user.email,
     actorRole: message.owner_id === user.id ? "owner" : "beneficiary",
-    action: "legacy_message.attachment", resourceType: "legacy_message", resourceId: messageId, status: "success",
+    action: "legacy_message.attachment_download", resourceType: "legacy_message", resourceId: messageId, status: "success",
   });
   return {
     filename: message.attachment_filename || "attachment.bin",

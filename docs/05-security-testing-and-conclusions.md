@@ -119,3 +119,7 @@ The beneficiary overview lists released letter titles. Opening a letter checks a
 Local email verification links expire 24 hours after issue. Opening the link shows a confirmation button. Submitting it verifies the email address once.
 
 Public emergency card reads share a per-IP rate limit across the QR page and API. Revoked and unknown links return the same missing-card result. Successful scans record the internal card ID and timestamp in the owner’s audit history.
+
+## Legacy letter metadata
+
+The database stores letter titles and sanitized attachment filenames as plaintext metadata for the owner’s list. The body and attachment contents are encrypted. Opening a letter or downloading its attachment requires authorization and an audit entry.
