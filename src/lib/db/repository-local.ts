@@ -62,6 +62,39 @@ function queryOne(sql: string, params: SqlParam[] = []): Row | null {
   return row ?? null;
 }
 
+const writableColumns = {
+  profiles: ["full_name", "preferred_name", "phone", "account_status", "email_verified", "failed_login_attempts", "locked_until"],
+  estates: ["name", "description", "status", "storage_used_bytes"],
+  beneficiaries: ["user_id", "status", "accepted_at", "revoked_at"],
+  trusted_verifiers: ["user_id", "status", "accepted_at", "revoked_at"],
+  access_requests: ["status", "approved_at", "waiting_period_ends_at", "access_granted_at", "cancelled_by_owner_at", "cancellation_reason"],
+  access_grants: ["status", "revoked_at", "revoked_by"],
+  misuse_reports: ["status", "admin_notes", "resolved_by"],
+} as const;
+
+function updateWhere(
+  table: keyof typeof writableColumns,
+  id: string,
+  patch: Record<string, SqlParam | boolean | undefined>,
+  expectedStatus?: string
+) {
+  const assignments = ["updated_at = ?"];
+  const values: SqlParam[] = [nowIso()];
+  for (const column of writableColumns[table]) {
+    const value = patch[column];
+    if (value === undefined) continue;
+    assignments.push(column + " = ?");
+    values.push(typeof value === "boolean" ? Number(value) : value);
+  }
+  values.push(id);
+  if (expectedStatus !== undefined) values.push(expectedStatus);
+  const guard = expectedStatus === undefined ? "" : " AND status = ?";
+  return queryOne(
+    "UPDATE " + table + " SET " + assignments.join(", ") + " WHERE id = ?" + guard + " RETURNING *",
+    values
+  );
+}
+
 export interface LocalAuthCredentials {
   user_id: string;
   password_hash: string;
@@ -157,29 +190,8 @@ export const localRepo = {
       locked_until: string | null;
     }>
   ): Promise<Profile | null> {
-    const existing = await this.getProfileById(id);
-    if (!existing) return null;
-    const now = nowIso();
-    getLocalDb()
-      .prepare(
-        `UPDATE profiles SET
-          full_name = ?, preferred_name = ?, phone = ?, account_status = ?,
-          email_verified = ?,
-          failed_login_attempts = ?, locked_until = ?, updated_at = ?
-        WHERE id = ?`
-      )
-      .run(
-        patch.full_name ?? existing.full_name,
-        patch.preferred_name !== undefined ? patch.preferred_name : existing.preferred_name,
-        patch.phone !== undefined ? patch.phone : existing.phone,
-        patch.account_status ?? existing.account_status,
-        (patch.email_verified ?? existing.email_verified) ? 1 : 0,
-        patch.failed_login_attempts ?? existing.failed_login_attempts,
-        patch.locked_until !== undefined ? patch.locked_until : existing.locked_until,
-        now,
-        id
-      );
-    return this.getProfileById(id);
+    const row = updateWhere("profiles", id, patch);
+    return row ? mapProfile(row) : null;
   },
 
   async createLocalCredentials(input: {
@@ -404,21 +416,8 @@ export const localRepo = {
       storage_used_bytes: number;
     }>
   ): Promise<Estate | null> {
-    const existing = await this.getEstateById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE estates SET name = ?, description = ?, status = ?, storage_used_bytes = COALESCE(?,storage_used_bytes), updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.name ?? existing.name,
-        patch.description ?? existing.description,
-        patch.status ?? existing.status,
-        patch.storage_used_bytes ?? null,
-        nowIso(),
-        id
-      );
-    return this.getEstateById(id);
+    const row = updateWhere("estates", id, patch);
+    return row ? mapEstate(row) : null;
   },
 
   // ---- Assets & Asset Files ----
@@ -598,6 +597,14 @@ export const localRepo = {
       );
     return (await this.getBeneficiaryById(id))!;
   },
+  async updateBeneficiaryIfStatus(id: string, expectedStatus: Beneficiary["status"], patch: Partial<{
+      user_id: string | null;
+      status: Beneficiary["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>) {
+    return this.updateBeneficiary(id, patch, expectedStatus);
+  },
   async updateBeneficiary(
     id: string,
     patch: Partial<{
@@ -605,23 +612,11 @@ export const localRepo = {
       status: Beneficiary["status"];
       accepted_at: string | null;
       revoked_at: string | null;
-    }>
+    }>,
+    expectedStatus?: Beneficiary["status"]
   ): Promise<Beneficiary | null> {
-    const existing = await this.getBeneficiaryById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE beneficiaries SET user_id = ?, status = ?, accepted_at = ?, revoked_at = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.user_id !== undefined ? patch.user_id : existing.user_id,
-        patch.status ?? existing.status,
-        patch.accepted_at !== undefined ? patch.accepted_at : existing.accepted_at,
-        patch.revoked_at !== undefined ? patch.revoked_at : existing.revoked_at,
-        nowIso(),
-        id
-      );
-    return this.getBeneficiaryById(id);
+    const row = updateWhere("beneficiaries", id, patch, expectedStatus);
+    return row ? mapBeneficiary(row) : null;
   },
 
   async listVerifiersByEstate(estateId: string): Promise<TrustedVerifier[]> {
@@ -671,6 +666,14 @@ export const localRepo = {
       );
     return (await this.getVerifierById(id))!;
   },
+  async updateVerifierIfStatus(id: string, expectedStatus: TrustedVerifier["status"], patch: Partial<{
+      user_id: string | null;
+      status: TrustedVerifier["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>) {
+    return this.updateVerifier(id, patch, expectedStatus);
+  },
   async updateVerifier(
     id: string,
     patch: Partial<{
@@ -678,23 +681,11 @@ export const localRepo = {
       status: TrustedVerifier["status"];
       accepted_at: string | null;
       revoked_at: string | null;
-    }>
+    }>,
+    expectedStatus?: TrustedVerifier["status"]
   ): Promise<TrustedVerifier | null> {
-    const existing = await this.getVerifierById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE trusted_verifiers SET user_id = ?, status = ?, accepted_at = ?, revoked_at = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.user_id !== undefined ? patch.user_id : existing.user_id,
-        patch.status ?? existing.status,
-        patch.accepted_at !== undefined ? patch.accepted_at : existing.accepted_at,
-        patch.revoked_at !== undefined ? patch.revoked_at : existing.revoked_at,
-        nowIso(),
-        id
-      );
-    return this.getVerifierById(id);
+    const row = updateWhere("trusted_verifiers", id, patch, expectedStatus);
+    return row ? mapVerifier(row) : null;
   },
 
   async listInvitationsByEmail(email: string): Promise<Invitation[]> {
@@ -1047,6 +1038,16 @@ export const localRepo = {
     });
     return (await this.getAccessRequestById(id))!;
   },
+  async updateAccessRequestIfStatus(id: string, expectedStatus: AccessRequest["status"], patch: Partial<{
+      status: AccessRequest["status"];
+      approved_at: string | null;
+      waiting_period_ends_at: string | null;
+      access_granted_at: string | null;
+      cancelled_by_owner_at: string | null;
+      cancellation_reason: string | null;
+    }>) {
+    return this.updateAccessRequest(id, patch, expectedStatus);
+  },
   async updateAccessRequest(
     id: string,
     patch: Partial<{
@@ -1056,36 +1057,11 @@ export const localRepo = {
       access_granted_at: string | null;
       cancelled_by_owner_at: string | null;
       cancellation_reason: string | null;
-    }>
+    }>,
+    expectedStatus?: AccessRequest["status"]
   ): Promise<AccessRequest | null> {
-    const existing = await this.getAccessRequestById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE access_requests SET
-          status = ?, approved_at = ?, waiting_period_ends_at = ?, access_granted_at = ?,
-          cancelled_by_owner_at = ?, cancellation_reason = ?, updated_at = ?
-        WHERE id = ?`
-      )
-      .run(
-        patch.status ?? existing.status,
-        patch.approved_at !== undefined ? patch.approved_at : existing.approved_at,
-        patch.waiting_period_ends_at !== undefined
-          ? patch.waiting_period_ends_at
-          : existing.waiting_period_ends_at,
-        patch.access_granted_at !== undefined
-          ? patch.access_granted_at
-          : existing.access_granted_at,
-        patch.cancelled_by_owner_at !== undefined
-          ? patch.cancelled_by_owner_at
-          : existing.cancelled_by_owner_at,
-        patch.cancellation_reason !== undefined
-          ? patch.cancellation_reason
-          : existing.cancellation_reason,
-        nowIso(),
-        id
-      );
-    return this.getAccessRequestById(id);
+    const row = updateWhere("access_requests", id, patch, expectedStatus);
+    return row ? mapAccessRequest(row) : null;
   },
   async listRequestAssetIds(requestId: string): Promise<string[]> {
     return queryAll("SELECT asset_id FROM request_assets WHERE access_request_id = ?", [
@@ -1412,23 +1388,7 @@ export const localRepo = {
       revoked_by: string | null;
     }>
   ): Promise<void> {
-    const existing = queryOne("SELECT * FROM access_grants WHERE id = ?", [id]);
-    if (!existing) return;
-    getLocalDb()
-      .prepare(
-        `UPDATE access_grants SET status = ?, revoked_at = ?, revoked_by = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.status ?? String(existing.status),
-        patch.revoked_at !== undefined
-          ? patch.revoked_at
-          : (existing.revoked_at as string | null),
-        patch.revoked_by !== undefined
-          ? patch.revoked_by
-          : (existing.revoked_by as string | null),
-        nowIso(),
-        id
-      );
+    updateWhere("access_grants", id, patch);
   },
 
   // ---- Notifications ----
@@ -1717,24 +1677,8 @@ export const localRepo = {
       resolved_by: string | null;
     }>
   ): Promise<MisuseReport | null> {
-    const existing = queryOne("SELECT * FROM misuse_reports WHERE id = ?", [id]);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE misuse_reports SET status = ?, admin_notes = ?, resolved_by = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.status ?? String(existing.status),
-        patch.admin_notes ?? String(existing.admin_notes),
-        patch.resolved_by !== undefined
-          ? patch.resolved_by
-          : (existing.resolved_by as string | null),
-        nowIso(),
-        id
-      );
-    return mapMisuseReport(
-      queryOne("SELECT * FROM misuse_reports WHERE id = ?", [id])!
-    );
+    const row = updateWhere("misuse_reports", id, patch);
+    return row ? mapMisuseReport(row) : null;
   },
 
   // ---- Demo Reset ----

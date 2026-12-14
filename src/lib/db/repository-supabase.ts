@@ -373,6 +373,14 @@ export const supabaseRepo = {
       .single();
     return mapBeneficiary(unwrap(data, error, "Failed to create beneficiary"));
   },
+  async updateBeneficiaryIfStatus(id: string, expectedStatus: Beneficiary["status"], patch: Partial<{
+      user_id: string | null;
+      status: Beneficiary["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>) {
+    return this.updateBeneficiary(id, patch, expectedStatus);
+  },
   async updateBeneficiary(
     id: string,
     patch: Partial<{
@@ -380,14 +388,13 @@ export const supabaseRepo = {
       status: Beneficiary["status"];
       accepted_at: string | null;
       revoked_at: string | null;
-    }>
+    }>,
+    expectedStatus?: Beneficiary["status"]
   ): Promise<Beneficiary | null> {
-    const { data } = await admin()
-      .from("beneficiaries")
-      .update(patch)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+    let query = admin().from("beneficiaries").update(patch).eq("id", id);
+    if (expectedStatus !== undefined) query = query.eq("status", expectedStatus);
+    const { data, error } = await query.select("*").maybeSingle();
+    if (error) throw error;
     return data ? mapBeneficiary(data) : null;
   },
 
@@ -431,6 +438,14 @@ export const supabaseRepo = {
       .single();
     return mapVerifier(unwrap(data, error, "Failed to appoint verifier"));
   },
+  async updateVerifierIfStatus(id: string, expectedStatus: TrustedVerifier["status"], patch: Partial<{
+      user_id: string | null;
+      status: TrustedVerifier["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>) {
+    return this.updateVerifier(id, patch, expectedStatus);
+  },
   async updateVerifier(
     id: string,
     patch: Partial<{
@@ -438,14 +453,13 @@ export const supabaseRepo = {
       status: TrustedVerifier["status"];
       accepted_at: string | null;
       revoked_at: string | null;
-    }>
+    }>,
+    expectedStatus?: TrustedVerifier["status"]
   ): Promise<TrustedVerifier | null> {
-    const { data } = await admin()
-      .from("trusted_verifiers")
-      .update(patch)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+    let query = admin().from("trusted_verifiers").update(patch).eq("id", id);
+    if (expectedStatus !== undefined) query = query.eq("status", expectedStatus);
+    const { data, error } = await query.select("*").maybeSingle();
+    if (error) throw error;
     return data ? mapVerifier(data) : null;
   },
 
@@ -680,6 +694,16 @@ export const supabaseRepo = {
     if (error?.code === "23505") throw new Conflict("An access request is already open for this asset.");
     return mapAccessRequest(unwrap(data, error, "Failed to submit access request"));
   },
+  async updateAccessRequestIfStatus(id: string, expectedStatus: AccessRequest["status"], patch: Partial<{
+      status: AccessRequest["status"];
+      approved_at: string | null;
+      waiting_period_ends_at: string | null;
+      access_granted_at: string | null;
+      cancelled_by_owner_at: string | null;
+      cancellation_reason: string | null;
+    }>) {
+    return this.updateAccessRequest(id, patch, expectedStatus);
+  },
   async updateAccessRequest(
     id: string,
     patch: Partial<{
@@ -689,14 +713,13 @@ export const supabaseRepo = {
       access_granted_at: string | null;
       cancelled_by_owner_at: string | null;
       cancellation_reason: string | null;
-    }>
+    }>,
+    expectedStatus?: AccessRequest["status"]
   ): Promise<AccessRequest | null> {
-    const { data } = await admin()
-      .from("access_requests")
-      .update(patch)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+    let query = admin().from("access_requests").update(patch).eq("id", id);
+    if (expectedStatus !== undefined) query = query.eq("status", expectedStatus);
+    const { data, error } = await query.select("*").maybeSingle();
+    if (error) throw error;
     return data ? mapAccessRequest(data) : null;
   },
   async listRequestAssetIds(requestId: string): Promise<string[]> {

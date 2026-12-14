@@ -17,6 +17,9 @@ export async function demoSimulateWaitingPeriodRelease(actor: Profile, requestId
        !await getAcceptedVerifierForEstate(estate.id, actor))) {
     throw new ForbiddenError("Forbidden: authorized demo request required.");
   }
-  await repo.updateAccessRequest(requestId, { waiting_period_ends_at: new Date(Date.now() - 1000).toISOString() });
+  const updated = await repo.updateAccessRequestIfStatus(requestId, "approved", {
+    waiting_period_ends_at: new Date(Date.now() - 1000).toISOString(),
+  });
+  if (!updated) throw new ForbiddenError("This request is no longer approved.");
   return releaseApprovedAccessRequest({ actor, requestId });
 }

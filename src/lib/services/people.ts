@@ -320,7 +320,7 @@ export async function revokeBeneficiaryRole(owner: Profile, beneficiaryId: strin
   await requireEstateOwner(ben.estate_id, owner);
 
   const now = new Date().toISOString();
-  if (!await repo.updateBeneficiary(ben.id, { status: "revoked", revoked_at: now })) {
+  if (!await repo.updateBeneficiaryIfStatus(ben.id, ben.status, { status: "revoked", revoked_at: now })) {
     throw new Error("Unable to revoke beneficiary.");
   }
   await repo.cancelPendingInvitationsForTarget(ben.id);
@@ -359,7 +359,7 @@ export async function revokeVerifierRole(owner: Profile, verifierId: string) {
   if (!verifier) throw new NotFound("Trusted verifier not found.");
   await requireEstateOwner(verifier.estate_id, owner);
 
-  if (!await repo.updateVerifier(verifier.id, {
+  if (!await repo.updateVerifierIfStatus(verifier.id, verifier.status, {
     status: "revoked",
     revoked_at: new Date().toISOString(),
   })) throw new Error("Unable to revoke verifier.");
