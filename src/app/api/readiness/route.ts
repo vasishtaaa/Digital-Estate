@@ -3,6 +3,10 @@ import { jsonError, jsonOk, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { calculateEstateReadiness } from "@/lib/services/readiness";
+import {
+  buildPlanSimulationData,
+  calculatePlanHealth,
+} from "@/lib/services/plan-intelligence";
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth();
@@ -36,5 +40,18 @@ export async function GET(req: NextRequest) {
     emergencyCard,
   });
 
-  return jsonOk({ estate, report });
+  const planInput = {
+    assets,
+    beneficiaries,
+    permissions,
+    verifiers,
+    checkinSettings,
+  };
+  const planHealth = calculatePlanHealth({
+    estateId: estate.id,
+    ...planInput,
+  });
+  const simulation = buildPlanSimulationData(planInput);
+
+  return jsonOk({ estate, report, planHealth, simulation });
 }

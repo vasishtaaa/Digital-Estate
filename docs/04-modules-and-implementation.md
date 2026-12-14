@@ -31,9 +31,10 @@
 - Estate owners receive immediate notifications and can cancel fraudulent requests prior to final release.
 - Atomic server-side transactions (`castVerificationVoteAtomic` / PostgreSQL `cast_verification_vote` and `finalizeWaitingPeriodReleaseAtomic` / `finalize_waiting_period_release`) verify quorum satisfaction, non-cancellation, active permissions, and waiting-period expiration before creating 30-day time-limited `access_grants`.
 
-### Module 8: DigitalEstate Trust Graph (`/dashboard/trust-graph`)
-- Built with `@xyflow/react` v13 custom styled nodes, animated verification edges, minimap, zoom controls, and interactive node inspector panel.
-- Server-side graph builder (`buildScopedTrustGraph`) scopes visible nodes and metadata to the viewer's exact role (`owner`, `beneficiary`, or `verifier`).
+### Module 8: Plan Intelligence & DigitalEstate Trust Graph (`/dashboard/trust-graph`)
+- The owner view flags unassigned assets, beneficiaries without linked accounts, verifier threshold shortfalls, a single accepted verifier, and vault records not updated in over 365 days. Its 0–100 Plan Health Score links each finding to a relevant fix page.
+- `@xyflow/react` v13 displays scoped relationships with color-coded conflict nodes and direct fix links. The server-side graph builder (`buildScopedTrustGraph`) continues to scope node data to the viewer's exact role (`owner`, `beneficiary`, or `verifier`).
+- A read-only emergency simulator shows check-in, grace, request, independent verifier quorum, waiting-period, and release stages. It previews only each accepted beneficiary's explicitly assigned assets and permission levels; it never creates requests, grants, or file changes. Missed check-ins alone never release private documents.
 
 ### Module 9: Estate Readiness Score (`/dashboard`)
 - Rule-based 0–100 score: Essential assets (`25`), Beneficiaries (`25`), Trusted verifiers (`20`), Safety check-ins (`15`), Security settings & emergency card (`15`). Clearly labeled as an organizational indicator rather than a legal evaluation.

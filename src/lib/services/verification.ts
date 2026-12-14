@@ -66,11 +66,15 @@ export async function submitEmergencyAccessRequest(
     throw new Error(check.reason);
   }
 
+  if (!ben) {
+    throw new Error("An accepted beneficiary is required for this request.");
+  }
+
   const checkin = await repo.getCheckinSettingsByEstate(estate.id);
   const req = await repo.createAccessRequestWithAssets(
     {
       estate_id: estate.id,
-      beneficiary_id: ben!.id,
+      beneficiary_id: ben.id,
       requester_user_id: user.id,
       reason: input.reason,
       explanation: input.explanation,
@@ -89,11 +93,11 @@ export async function submitEmergencyAccessRequest(
     userEmail: owner?.email,
     estateId: estate.id,
     type: "emergency_access_request",
-    title: `Emergency access request submitted by ${ben!.full_name}`,
+    title: `Emergency access request submitted by ${ben.full_name}`,
     message: `Reason: ${input.reason.replaceAll("_", " ")}. Use "Cancel request" in Emergency Requests to veto if unauthorized.`,
     actionUrl: "/dashboard/requests",
     emailSubject: `[Action Required] Emergency access request on "${estate.name}"`,
-    emailBody: `${ben!.full_name} submitted an emergency access request (${input.reason.replaceAll("_", " ")}). If you are safe, open /dashboard/requests and click "Cancel request" to veto immediately.`,
+    emailBody: `${ben.full_name} submitted an emergency access request (${input.reason.replaceAll("_", " ")}). If you are safe, open /dashboard/requests and click "Cancel request" to veto immediately.`,
   });
 
   // Notify accepted trusted verifiers
