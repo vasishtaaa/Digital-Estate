@@ -12,3 +12,10 @@ it("returns typed denials and hides unexpected error details behind a request ID
     expect(parseUuidParam("invalid")?.status).toBe(400);
   } finally { log.mockRestore(); }
 });
+
+it("removes private fields from nested API output", async () => {
+  const { jsonOk } = await import("@/lib/api/http");
+  const keys = ["storage_path", "iv", "auth_tag", "token_hash", "mfa_secret_encrypted", "password_hash", "salt"];
+  const response = jsonOk({ items: [{ id: "safe", ...Object.fromEntries(keys.map(key => [key, "private"])) }] });
+  expect(await response.json()).toEqual({ items: [{ id: "safe" }] });
+});

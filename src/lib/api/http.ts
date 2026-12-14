@@ -7,8 +7,16 @@ import { getClientIp } from "./client-ip";
 import { limitKey, rateLimiter } from "@/lib/security/rate-limit";
 import type { Profile } from "@/types/database";
 
+const privateFields = new Set([
+  "storage_path", "storage_bucket", "iv", "auth_tag", "token_hash", "mfa_secret_encrypted",
+  "password_hash", "password_salt", "salt", "encryption_iv", "encryption_auth_tag", "encryption_key_id",
+  "body_iv", "body_auth_tag", "body_key_id", "encrypted_body", "attachment_storage_path",
+  "attachment_iv", "attachment_key_id", "attachment_auth_tag",
+]);
+
 export function jsonOk<T>(data: T, status = 200) {
-  return NextResponse.json(data, { status });
+  const body = JSON.stringify(data, (key, value) => privateFields.has(key) ? undefined : value);
+  return new NextResponse(body, { status, headers: { "Content-Type": "application/json" } });
 }
 
 export function jsonError(message: string, status = 400, details?: unknown) {

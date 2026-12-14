@@ -1,6 +1,6 @@
 "use client";
 
-import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
+import type { RequestEvidenceSummary } from "@/lib/api/request-summary";
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -84,7 +84,7 @@ interface BeneficiaryRequestView {
   waiting_period_ends_at: string | null;
   submitted_at: string;
   requestedAssets: Array<{ id: string; name: string }>;
-  votes: RequestVoteSummary[];
+  approvalCount: number;
   evidence: RequestEvidenceSummary[];
 }
 
@@ -475,7 +475,7 @@ export default function BeneficiaryPortalPage() {
               <h2 className="text-base font-semibold">My Emergency Requests</h2>
               <div className="space-y-3">
                 {requests.map((r) => {
-                  const approvals = r.votes.filter((v) => v.decision === "approve").length;
+                  const approvals = r.approvalCount;
                   return (
                     <div
                       key={r.id}

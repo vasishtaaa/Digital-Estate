@@ -19,6 +19,7 @@ const { auth, repo } = vi.hoisted(() => ({
     listEstatesByOwner: vi.fn(),
     listBeneficiariesByUser: vi.fn(),
     listVerifiersByUser: vi.fn(),
+    listAccessRequestsByRequester: vi.fn(),
     listAccessRequestsByEstate: vi.fn(),
     listRequestAssetIds: vi.fn(),
     listVerificationVotesByRequest: vi.fn(),
@@ -112,4 +113,20 @@ it("limits each reporter to five reports per hour", async () => {
   for (let i = 0; i < 5; i++) expect((await report()).status).toBe(201);
   expect((await report()).status).toBe(429);
   expect(repo.createMisuseReport).toHaveBeenCalledTimes(5);
+});
+
+it("returns only aggregate decisions and public evidence fields to the requester", async () => {
+  repo.listEstatesByOwner.mockResolvedValue([]);
+  repo.listBeneficiariesByUser.mockResolvedValue([]);
+  repo.listVerifiersByUser.mockResolvedValue([]);
+  repo.listAccessRequestsByRequester.mockResolvedValue([{ id: "request", estate_id: estateId, token_hash: "private" }]);
+  repo.listRequestAssetIds.mockResolvedValue([]);
+  repo.listVerificationVotesByRequest.mockResolvedValue([{ id: "vote", decision: "approve", comment: "secret" }]);
+  repo.listVerificationEvidenceByRequest.mockResolvedValue([{ id: "ev", document_type: "other", file_size_bytes: 23, created_at: "today", storage_path: "private" }]);
+  const response = await listRequests(new NextRequest("https://estate.test/api/requests?scope=beneficiary"));
+  const { requests: [item] } = await response.json();
+  expect(item.approvalCount).toBe(1);
+  expect(item.evidence).toEqual([{ id: "ev", label: "other", size: 23, uploaded_at: "today" }]);
+  expect(item).not.toHaveProperty("votes");
+  expect(item).not.toHaveProperty("token_hash");
 });

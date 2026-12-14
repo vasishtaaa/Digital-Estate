@@ -1,6 +1,6 @@
 import { DEFAULT_REQUEST_TTL_MS, detectUnresponsiveVerifiers, isAccessRequestExpired } from "@/lib/services/access-engine";
 import { enforceIdentityLimit } from "@/lib/api/http";
-import { summarizeEvidence } from "@/lib/api/request-summary";
+import { requestFields, requestReview } from "@/lib/services/dto";
 import { NextRequest } from "next/server";
 import {
   jsonOk,
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (scope === "verifier" || scope === "all") {
-    for (const v of verRecords.filter((vr) => vr.status === "accepted")) {
+    for (const v of verRecords.filter((vr) => vr.status === "accepted" && !vr.revoked_at)) {
       for (const r of await repo.listAccessRequestsByEstate(v.estate_id)) {
         if (!seenIds.has(r.id)) {
           seenIds.add(r.id);
@@ -90,7 +90,8 @@ export async function GET(req: NextRequest) {
           ).filter(Boolean)
         : [];
       return {
-        ...item,
+        ...requestFields(item),
+        perspective: item.perspective,
         ...(item.perspective === "owner" ? {
           pastDeadline: isAccessRequestExpired(item, Date.now(),
             DEFAULT_REQUEST_TTL_MS + (item.status === "approved" ? item.waiting_period_hours_snapshot * 3600000 : 0)),
@@ -108,9 +109,7 @@ export async function GET(req: NextRequest) {
           category: a!.category,
         })),
         ...(item.perspective === "owner" ? { activeGrants: activeGrants.get(item.id) ?? [] } : {}),
-        viewerHasVoted: votes.some(vote => vote.verifier_user_id === auth.user.id),
-        votes: votes.map(({ id, decision }) => ({ id, decision })),
-        evidence: evidence.map(summarizeEvidence),
+        ...requestReview(item.perspective, votes, evidence, ownerVerifiers.get(item.estate_id) ?? [], auth.user.id),
       };
     })
   );
@@ -132,7 +131,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const request = await submitEmergencyAccessRequest(auth.user, parsed.data);
-    return jsonOk({ request }, 201);
+    return jsonOk({ request: requestFields(request) }, 201);
   } catch (err) {
     return toErrorResponse(err);
   }
