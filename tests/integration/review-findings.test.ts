@@ -1,4 +1,5 @@
 import { DELETE as revoke } from "@/app/api/permissions/route";
+import { resetRateLimitForTests } from "@/lib/security/rate-limit";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET as listRequests } from "@/app/api/requests/route";
@@ -40,6 +41,7 @@ const report = (estate?: string) => submitReport(new NextRequest("https://estate
 }));
 
 beforeEach(() => {
+  resetRateLimitForTests();
   repo.createMisuseReport.mockResolvedValue({ id: "test-report" });
   repo.getEstateById.mockResolvedValue(record);
   repo.listBeneficiariesByEstate.mockResolvedValue([]);
@@ -104,4 +106,10 @@ it("derives permission ownership from the stored permission even without an esta
   repo.getEstateById.mockResolvedValue({ ...record, owner_id: auth.user.id });
   expect((await revoke(request())).status).toBe(200);
   expect(repo.revokeAssetPermission).toHaveBeenCalledWith(permissionId, estateId);
+});
+
+it("limits each reporter to five reports per hour", async () => {
+  for (let i = 0; i < 5; i++) expect((await report()).status).toBe(201);
+  expect((await report()).status).toBe(429);
+  expect(repo.createMisuseReport).toHaveBeenCalledTimes(5);
 });
