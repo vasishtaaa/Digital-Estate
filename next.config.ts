@@ -1,6 +1,15 @@
 
 import type { NextConfig } from "next";
 
+const allowedDevOrigins =
+  process.env.NEXT_ALLOWED_DEV_ORIGINS?.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean) ?? [];
+const openerPolicyHeaders =
+  process.env.NODE_ENV === "production"
+    ? [{ key: "Cross-Origin-Opener-Policy", value: "same-origin" }]
+    : [];
+
 function connectionPolicy() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   if (!url || !url.startsWith("https://")) return "connect-src 'self'";
@@ -10,6 +19,7 @@ function connectionPolicy() {
 
 const nextConfig: NextConfig = {
   distDir: process.env.DIGITALESTATE_NEXT_DIST || ".next",
+  allowedDevOrigins,
 
   turbopack: {
     root: process.cwd(),
@@ -39,14 +49,13 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-DNS-Prefetch-Control", value: "off" },
-          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          ...openerPolicyHeaders,
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
           {
             key: "Content-Security-Policy",
-<<<<<<< HEAD
             value: [...baseCsp, "frame-ancestors 'none'"].join("; "),
           },
         ],

@@ -8,22 +8,30 @@ import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [resetUrlPreview, setResetUrlPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const res = await fetch("/api/auth/forgot-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setLoading(false);
-    setMessage(
-      data.message ||
-        "If an account exists for that email, a password reset link has been issued."
-    );
+    setResetUrlPreview(null);
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setMessage(
+        data.message ||
+          "If an account exists for that email, a password reset link has been issued."
+      );
+      setResetUrlPreview(data.resetUrlPreview || null);
+    } catch {
+      setMessage("Couldn’t reach DigitalEstate. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -55,7 +63,14 @@ export default function ForgotPasswordPage() {
           {message && (
             <div className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs space-y-2">
               <p role="status">{message}</p>
-
+              {resetUrlPreview && (
+                <Link
+                  href={resetUrlPreview}
+                  className="font-medium text-emerald-500 hover:underline"
+                >
+                  Open the local password reset link
+                </Link>
+              )}
             </div>
           )}
           <div className="mt-4 text-center text-xs">

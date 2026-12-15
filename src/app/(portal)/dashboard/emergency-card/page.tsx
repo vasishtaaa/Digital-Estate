@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, QrCode, RefreshCw, Shield } from "lucide-react";
+import { ExternalLink, Plus, QrCode, RefreshCw, Shield, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -27,11 +27,16 @@ export default function EmergencyCardPage() {
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   const [preferredName, setPreferredName] = useState("");
-  const [contactName, setContactName] = useState("");
-  const [contactPhone, setContactPhone] = useState("");
+  const [emergencyContacts, setEmergencyContacts] = useState([{ name: "", phone: "" }]);
   const [bloodGroup, setBloodGroup] = useState("");
-  const [medicalNotes, setMedicalNotes] = useState("");
+  const [allergies, setAllergies] = useState("");
   const [instructions, setInstructions] = useState("");
+  const [showBloodGroup, setShowBloodGroup] = useState(false);
+  const [showAllergies, setShowAllergies] = useState(false);
+  const [showEmergencyContacts, setShowEmergencyContacts] = useState(false);
+  const [publicAccessLog, setPublicAccessLog] = useState<
+    Array<{ created_at: string; fields_shown: string[] }>
+  >([]);
   const [isActive, setIsActive] = useState(true);
 
   function reloadCard() {
@@ -53,13 +58,23 @@ export default function EmergencyCardPage() {
           setEstateId(data.estate.id);
           setQrDataUrl(data.qrDataUrl);
           setPublicUrl(data.publicUrl);
+          setPublicAccessLog(data.publicAccessLog ?? []);
           if (data.card) {
             setPreferredName(data.card.preferred_name);
-            setContactName(data.card.emergency_contact_name);
-            setContactPhone(data.card.emergency_contact_phone);
+            setEmergencyContacts(
+              data.card.emergency_contacts?.length
+                ? data.card.emergency_contacts
+                : [{
+                    name: data.card.emergency_contact_name,
+                    phone: data.card.emergency_contact_phone,
+                  }]
+            );
             setBloodGroup(data.card.blood_group);
-            setMedicalNotes(data.card.medical_notes);
+            setAllergies(data.card.medical_notes);
             setInstructions(data.card.general_instructions);
+            setShowBloodGroup(data.card.show_blood_group);
+            setShowAllergies(data.card.show_allergies);
+            setShowEmergencyContacts(data.card.show_emergency_contacts);
             setIsActive(data.card.is_active);
           }
         } else {
@@ -89,11 +104,13 @@ export default function EmergencyCardPage() {
       body: JSON.stringify({
         estateId,
         preferredName,
-        emergencyContactName: contactName,
-        emergencyContactPhone: contactPhone,
+        emergencyContacts,
         bloodGroup,
-        medicalNotes,
+        allergies,
         generalInstructions: instructions,
+        showBloodGroup,
+        showAllergies,
+        showEmergencyContacts,
         isActive,
         rotateToken,
       }),
@@ -141,8 +158,8 @@ export default function EmergencyCardPage() {
           QR Emergency Information Card
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Generate a revocable random QR URL displaying only explicit public emergency
-          contacts—never private vault data or beneficiary names.
+          Generate a revocable public QR page. Only blood group, allergies, and
+          emergency contacts you explicitly select are visible.
         </p>
       </div>
 
@@ -156,63 +173,136 @@ export default function EmergencyCardPage() {
             className="space-y-4"
           >
             <fieldset disabled={saving} className="space-y-4 min-w-0">
+            <div>
+              <FieldLabel htmlFor="prefName">Owner-only card label (not public)</FieldLabel>
+              <Input
+                id="prefName"
+                required
+                value={preferredName}
+                onChange={(e) => setPreferredName(e.target.value)}
+                placeholder="Emergency card"
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <FieldLabel htmlFor="prefName">Preferred Name</FieldLabel>
-                <Input
-                  id="prefName"
-                  required
-                  value={preferredName}
-                  onChange={(e) => setPreferredName(e.target.value)}
-                  placeholder="Eleanor Vance"
-                />
-              </div>
-              <div>
-                <FieldLabel htmlFor="blood">Blood Group (Optional)</FieldLabel>
+                <FieldLabel htmlFor="blood">Blood Group</FieldLabel>
                 <Input
                   id="blood"
                   value={bloodGroup}
                   onChange={(e) => setBloodGroup(e.target.value)}
                   placeholder="O+"
                 />
+                <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={showBloodGroup}
+                    onChange={(event) => setShowBloodGroup(event.target.checked)}
+                    className="accent-emerald-500"
+                  />
+                  Show blood group publicly
+                </label>
+              </div>
+              <div>
+                <FieldLabel htmlFor="allergies">Allergies</FieldLabel>
+                <Input
+                  id="allergies"
+                  value={allergies}
+                  onChange={(e) => setAllergies(e.target.value)}
+                  placeholder="e.g., Penicillin"
+                />
+                <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={showAllergies}
+                    onChange={(event) => setShowAllergies(event.target.checked)}
+                    className="accent-emerald-500"
+                  />
+                  Show allergies publicly
+                </label>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <FieldLabel htmlFor="cName">Emergency Contact Name</FieldLabel>
-                <Input
-                  id="cName"
-                  required
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
-                  placeholder="Marcus Vance (Spouse)"
-                />
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <FieldLabel>Emergency contacts</FieldLabel>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={emergencyContacts.length >= 4}
+                  onClick={() =>
+                    setEmergencyContacts((contacts) => [
+                      ...contacts,
+                      { name: "", phone: "" },
+                    ])
+                  }
+                >
+                  <Plus className="size-4" /> Add contact
+                </Button>
               </div>
-              <div>
-                <FieldLabel htmlFor="cPhone">Emergency Contact Phone</FieldLabel>
-                <Input
-                  id="cPhone"
-                  required
-                  value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                  placeholder="+1 (555) 234-8910"
+              {emergencyContacts.map((contact, index) => (
+                <div key={index} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                  <Input
+                    required
+                    aria-label={`Emergency contact ${index + 1} name`}
+                    value={contact.name}
+                    onChange={(event) =>
+                      setEmergencyContacts((contacts) =>
+                        contacts.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, name: event.target.value }
+                            : item
+                        )
+                      )
+                    }
+                    placeholder="Contact name"
+                  />
+                  <Input
+                    required
+                    type="tel"
+                    aria-label={`Emergency contact ${index + 1} phone`}
+                    value={contact.phone}
+                    onChange={(event) =>
+                      setEmergencyContacts((contacts) =>
+                        contacts.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, phone: event.target.value }
+                            : item
+                        )
+                      )
+                    }
+                    placeholder="Phone number"
+                  />
+                  {emergencyContacts.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      aria-label={`Remove emergency contact ${index + 1}`}
+                      onClick={() =>
+                        setEmergencyContacts((contacts) =>
+                          contacts.filter((_, itemIndex) => itemIndex !== index)
+                        )
+                      }
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={showEmergencyContacts}
+                  onChange={(event) => setShowEmergencyContacts(event.target.checked)}
+                  className="accent-emerald-500"
                 />
-              </div>
+                Show emergency contacts publicly
+              </label>
             </div>
 
             <div>
-              <FieldLabel htmlFor="med">Medical Allergies / Notes (Public)</FieldLabel>
-              <Input
-                id="med"
-                value={medicalNotes}
-                onChange={(e) => setMedicalNotes(e.target.value)}
-                placeholder="e.g., Penicillin allergy"
-              />
-            </div>
-
-            <div>
-              <FieldLabel htmlFor="inst">General Responder Instructions</FieldLabel>
+              <FieldLabel htmlFor="inst">Private owner note (never shown publicly)</FieldLabel>
               <Textarea
                 id="inst"
                 rows={3}
@@ -299,6 +389,23 @@ export default function EmergencyCardPage() {
               The QR encodes only a random URL token—zero private data is embedded in the
               QR image.
             </span>
+          </div>
+          <div className="w-full border-t border-[var(--border)] pt-3 text-left">
+            <h3 className="text-sm font-semibold">Recent public access</h3>
+            {publicAccessLog.length === 0 ? (
+              <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                No public QR views have been recorded.
+              </p>
+            ) : (
+              <ul className="mt-2 space-y-2 text-xs text-[var(--text-secondary)]">
+                {publicAccessLog.map((entry, index) => (
+                  <li key={`${entry.created_at}-${index}`}>
+                    {new Date(entry.created_at).toLocaleString()} · Fields shown:{" "}
+                    {entry.fields_shown.join(", ") || "none"}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </Card>
       </div>

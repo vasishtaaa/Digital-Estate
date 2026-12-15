@@ -23,33 +23,38 @@ export default function RegisterPage() {
     setLoading(true);
     setError(null);
 
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fullName,
-        email,
-        password,
-        estateName: estateName || undefined,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setLoading(false);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName,
+          email,
+          password,
+          estateName: estateName || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
 
-    if (!res.ok) {
-      setError(data.error || "Registration failed.");
-      return;
+      if (!res.ok) {
+        setError(data.error || "Registration failed.");
+        return;
+      }
+
+      toast({
+        kind: "success",
+        title: "Estate vault created",
+        description: data.verificationUrlPreview
+          ? "Check Notifications for your development email verification link."
+          : "Check your inbox to verify your email address.",
+      });
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Couldn’t reach DigitalEstate. Check your connection and try again.");
+    } finally {
+      setLoading(false);
     }
-
-    toast({
-      kind: "success",
-      title: "Estate vault created",
-      description: data.verificationUrlPreview
-        ? "Check Notifications for your development email verification link."
-        : "Check your inbox to verify your email address.",
-    });
-    router.push("/dashboard");
-    router.refresh();
   };
 
   return (
@@ -70,8 +75,15 @@ export default function RegisterPage() {
         <Card>
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
+              <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
                 {error}
+                {error.toLowerCase().includes("already exists") && (
+                  <p className="mt-2">
+                    <Link href="/login" className="underline">Sign in</Link>
+                    {" or "}
+                    <Link href="/forgot-password" className="underline">reset your password</Link>.
+                  </p>
+                )}
               </div>
             )}
 
@@ -79,6 +91,7 @@ export default function RegisterPage() {
               <FieldLabel htmlFor="fullName">Full name</FieldLabel>
               <Input
                 id="fullName"
+                autoComplete="name"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -91,6 +104,7 @@ export default function RegisterPage() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -115,6 +129,7 @@ export default function RegisterPage() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="new-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

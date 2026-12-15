@@ -28,6 +28,12 @@ import {
   X,
   FolderKey,
   SlidersHorizontal,
+  FileSearch,
+  BadgeCheck,
+  CreditCard,
+  ClipboardCheck,
+  HandHeart,
+  CalendarCheck,
 } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { useTheme } from "@/components/providers/theme-provider";
@@ -57,6 +63,14 @@ const NAV_GROUPS = [
     { href: "/dashboard/checkins", label: "Safety Check-ins", icon: Clock },
     { href: "/dashboard/requests", label: "Emergency Requests", icon: ShieldAlert },
     { href: "/dashboard/emergency-card", label: "Emergency Card", icon: QrCode },
+    { href: "/dashboard/incapacity", label: "Incapacity Delegates", icon: HandHeart },
+  ] },
+  { label: "Planning & review", links: [
+    { href: "/dashboard/asset-discovery", label: "Asset Discovery", icon: FileSearch },
+    { href: "/dashboard/nominees", label: "Nominee Checker", icon: BadgeCheck },
+    { href: "/dashboard/subscriptions", label: "Subscriptions", icon: CreditCard },
+    { href: "/dashboard/claim-checklists", label: "Claim Checklists", icon: ClipboardCheck },
+    { href: "/dashboard/annual-review", label: "Annual Plan Review", icon: CalendarCheck },
   ] },
   { label: "Account", links: [
     { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
@@ -66,6 +80,7 @@ const NAV_GROUPS = [
   { label: "Other estates", links: [
     { href: "/beneficiary", label: "Beneficiary Portal", icon: FolderKey },
     { href: "/verifier", label: "Verifier Console", icon: ShieldCheck },
+    { href: "/delegated/tasks", label: "Delegated Tasks", icon: HandHeart },
     { href: "/invitations/accept", label: "Invitations", icon: Lock },
   ] },
 ];

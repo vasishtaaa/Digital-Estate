@@ -28,9 +28,31 @@ export async function GET(req: NextRequest) {
 
   if (!estate) return jsonError("Forbidden.", 403);
 
-  const card = await getDbRepo().getEmergencyCardByEstate(estate.id);
+  const repo = getDbRepo();
+  const card = await repo.getEmergencyCardByEstate(estate.id);
+  const publicAccessLog = (await repo.listAuditLogs({
+    estateId: estate.id,
+    limit: 100,
+  }))
+    .filter((entry) => entry.action === "emergency_card.public_access")
+    .slice(0, 10)
+    .map((entry) => {
+      const fieldsShown = entry.metadata_json.fieldsShown;
+      return {
+        created_at: entry.created_at,
+        fields_shown: Array.isArray(fieldsShown)
+          ? fieldsShown.filter((field): field is string => typeof field === "string")
+          : [],
+      };
+    });
   if (!card) {
-    return jsonOk({ estate, card: null, qrDataUrl: null, publicUrl: null });
+    return jsonOk({
+      estate,
+      card: null,
+      qrDataUrl: null,
+      publicUrl: null,
+      publicAccessLog,
+    });
   }
 
   const publicUrl = `${getAppUrl()}/emergency-card/${card.public_token}`;
@@ -40,7 +62,7 @@ export async function GET(req: NextRequest) {
     color: { dark: "#09090B", light: "#FAFAFA" },
   });
 
-  return jsonOk({ estate, card, qrDataUrl, publicUrl });
+  return jsonOk({ estate, card, qrDataUrl, publicUrl, publicAccessLog });
 }
 
 export async function PUT(req: NextRequest) {

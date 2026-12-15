@@ -364,13 +364,32 @@ CREATE TABLE IF NOT EXISTS emergency_cards (
   emergency_contact_phone TEXT NOT NULL,
   blood_group TEXT NOT NULL DEFAULT '',
   medical_notes TEXT NOT NULL DEFAULT '',
+  emergency_contacts_json TEXT NOT NULL DEFAULT '[]',
   general_instructions TEXT NOT NULL DEFAULT '',
+  show_blood_group INTEGER NOT NULL DEFAULT 0 CHECK (show_blood_group IN (0, 1)),
+  show_allergies INTEGER NOT NULL DEFAULT 0 CHECK (show_allergies IN (0, 1)),
+  show_emergency_contacts INTEGER NOT NULL DEFAULT 0 CHECK (show_emergency_contacts IN (0, 1)),
   is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   revoked_at TEXT,
   last_rotated_at TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS estate_feature_records (
+  id TEXT PRIMARY KEY,
+  estate_id TEXT NOT NULL REFERENCES estates(id) ON DELETE CASCADE,
+  owner_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  record_type TEXT NOT NULL,
+  record_key TEXT NOT NULL,
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (estate_id, record_type, record_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_estate_feature_records_lookup
+  ON estate_feature_records(record_type, record_key);
 
 CREATE TABLE IF NOT EXISTS misuse_reports (
   id TEXT PRIMARY KEY,

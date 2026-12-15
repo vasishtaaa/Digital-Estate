@@ -146,11 +146,18 @@ export const createLegacyMessageSchema = z.object({
 export const updateEmergencyCardSchema = z.object({
   estateId: z.string().min(1),
   preferredName: z.string().trim().min(2).max(100),
-  emergencyContactName: z.string().trim().min(2).max(100),
-  emergencyContactPhone: z.string().trim().min(6).max(30),
+  emergencyContacts: z.array(
+    z.object({
+      name: z.string().trim().min(2).max(100),
+      phone: z.string().trim().min(6).max(30),
+    })
+  ).min(1).max(4),
   bloodGroup: z.string().trim().max(12).default(""),
-  medicalNotes: z.string().trim().max(500).default(""),
+  allergies: z.string().trim().max(500).default(""),
   generalInstructions: z.string().trim().max(1000).default(""),
+  showBloodGroup: z.boolean().default(false),
+  showAllergies: z.boolean().default(false),
+  showEmergencyContacts: z.boolean().default(false),
   isActive: z.boolean().default(true),
 });
 

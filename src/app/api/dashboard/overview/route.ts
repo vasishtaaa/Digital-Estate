@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
     notifications,
     auditLogs,
     trustGraph,
+    annualReviewRecord,
   ] = await Promise.all([
     repo.listAssetsByEstate(estate.id),
     repo.listAssetFilesByEstate(estate.id),
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest) {
     repo.listNotificationsByUser(auth.user.id),
     repo.listAuditLogs({ estateId: estate.id, limit: 12 }),
     buildScopedTrustGraph(estate.id, auth.user),
+    repo.getEstateFeatureRecord(estate.id, "annual_review", "annual"),
   ]);
 
   const readiness = calculateEstateReadiness({
@@ -97,6 +99,18 @@ export async function GET(req: NextRequest) {
       title: "Complete trusted verifier quorum appointments",
       severity: "info",
       href: "/dashboard/verifiers",
+    });
+  }
+  const reviewedAt =
+    typeof annualReviewRecord?.payload.lastReviewedAt === "string"
+      ? Date.parse(annualReviewRecord.payload.lastReviewedAt)
+      : Date.parse(estate.created_at);
+  if (!Number.isFinite(reviewedAt) || Date.now() - reviewedAt >= 365 * 86_400_000) {
+    pendingActions.push({
+      id: "annual-review",
+      title: "Annual plan health review is due",
+      severity: "warning",
+      href: "/dashboard/annual-review",
     });
   }
 

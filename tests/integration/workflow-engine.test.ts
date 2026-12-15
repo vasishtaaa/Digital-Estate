@@ -413,30 +413,77 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const cardRes = await upsertOwnerEmergencyCard(owner, {
       estateId: estate.id,
       preferredName: "Eleanor",
-      emergencyContactName: "Marcus",
-      emergencyContactPhone: "+1-555-0100",
+      emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
       bloodGroup: "O+",
-      medicalNotes: "None",
+      allergies: "None",
       generalInstructions: "Call Marcus",
+      showBloodGroup: true,
+      showAllergies: false,
+      showEmergencyContacts: true,
       isActive: true,
     });
     const publicCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
-    expect(publicCard?.active).toBe(true);
-    expect(publicCard?.preferredName).toBe("Eleanor");
-    expect(Object.keys(publicCard || {})).not.toContain("assets");
+    expect(publicCard).toEqual({
+      active: true,
+      bloodGroup: "O+",
+      emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
+    });
+    const publicAccessLog = (await repo.listAuditLogs({ estateId: estate.id })).find(
+      (log) => log.action === "emergency_card.public_access" && log.status === "success"
+    );
+    expect(publicAccessLog?.metadata_json.fieldsShown).toEqual([
+      "blood_group",
+      "emergency_contacts",
+    ]);
 
     await upsertOwnerEmergencyCard(owner, {
       estateId: estate.id,
       preferredName: "Eleanor",
-      emergencyContactName: "Marcus",
-      emergencyContactPhone: "+1-555-0100",
+      emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
       bloodGroup: "O+",
-      medicalNotes: "None",
+      allergies: "None",
       generalInstructions: "Call Marcus",
+      showBloodGroup: true,
+      showAllergies: false,
+      showEmergencyContacts: false,
       isActive: false,
     });
     const revokedCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
     expect(revokedCard?.active).toBe(false);
+    const revokedAccessLog = (await repo.listAuditLogs({ estateId: estate.id })).find(
+      (log) => log.action === "emergency_card.public_access" && log.status === "denied"
+    );
+    expect(revokedAccessLog?.metadata_json.fieldsShown).toEqual([]);
+
+    const featureRecord = await repo.upsertEstateFeatureRecord({
+      estate_id: estate.id,
+      owner_id: owner.id,
+      record_type: "subscription",
+      record_key: "test-subscription",
+      payload: { name: "Test subscription", cancellationPriority: "cancel_first" },
+    });
+    expect(
+      await repo.getEstateFeatureRecord(
+        estate.id,
+        "subscription",
+        "test-subscription"
+      )
+    ).toMatchObject({
+      id: featureRecord.id,
+      payload: { name: "Test subscription", cancellationPriority: "cancel_first" },
+    });
+    await repo.deleteEstateFeatureRecord(
+      estate.id,
+      "subscription",
+      "test-subscription"
+    );
+    expect(
+      await repo.getEstateFeatureRecord(
+        estate.id,
+        "subscription",
+        "test-subscription"
+      )
+    ).toBeNull();
 
     // 14. Readiness score & append-only audit log enforcement
     const readiness = calculateEstateReadiness({

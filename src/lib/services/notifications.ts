@@ -1,18 +1,55 @@
+import nodemailer from "nodemailer";
 import { getDbRepo } from "@/lib/db/repository";
 import type { NotificationItem, NotificationType } from "@/types/database";
+
+type SmtpConfig = {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+};
+
+function getSmtpConfig(): SmtpConfig | null {
+  const host = process.env.SMTP_HOST?.trim();
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.trim();
+  const portValue = process.env.SMTP_PORT?.trim();
+  const port = portValue ? Number(portValue) : 587;
+
+  if (
+    !host ||
+    !user ||
+    !pass ||
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65_535
+  ) {
+    return null;
+  }
+
+  return { host, port, secure: port === 465, user, pass };
+}
+
+function getMailErrorDetails(error: unknown): {
+  code?: string;
+  responseCode?: number;
+} {
+  if (typeof error !== "object" || error === null) return {};
+  const details: { code?: string; responseCode?: number } = {};
+  if ("code" in error && typeof error.code === "string") {
+    details.code = error.code;
+  }
+  if ("responseCode" in error && typeof error.responseCode === "number") {
+    details.responseCode = error.responseCode;
+  }
+  return details;
+}
 
 export function isEmailDeliveryConfigured(): boolean {
   const provider = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
   if (provider === "resend" && process.env.RESEND_API_KEY?.trim()) return true;
-  if (
-    provider === "smtp" &&
-    process.env.SMTP_HOST?.trim() &&
-    process.env.SMTP_USER?.trim() &&
-    process.env.SMTP_PASS?.trim()
-  ) {
-    return true;
-  }
-  return false;
+  return provider === "smtp" && getSmtpConfig() !== null;
 }
 
 async function sendViaConfiguredProvider(
@@ -39,8 +76,33 @@ async function sendViaConfiguredProvider(
         }),
       });
       if (res.ok) return "email_provider";
-    } catch {
-      // Fall through to simulator record if provider call fails
+      console.warn("Resend email delivery failed", { status: res.status });
+    } catch (error) {
+      console.warn("Resend email delivery failed", getMailErrorDetails(error));
+    }
+  }
+
+  if (provider === "smtp") {
+    const smtp = getSmtpConfig();
+    if (smtp) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: smtp.host,
+          port: smtp.port,
+          secure: smtp.secure,
+          requireTLS: !smtp.secure,
+          auth: { user: smtp.user, pass: smtp.pass },
+        });
+        await transporter.sendMail({
+          from: process.env.EMAIL_FROM?.trim() || smtp.user,
+          to: toEmail,
+          subject,
+          text: textBody,
+        });
+        return "email_provider";
+      } catch (error) {
+        console.warn("SMTP email delivery failed", getMailErrorDetails(error));
+      }
     }
   }
 
@@ -63,6 +125,15 @@ export async function dispatchNotification(params: {
 
   let deliveryChannel: "in_app" | "email_provider" | "dev_simulator" = "in_app";
   if (params.userEmail) {
+    const provider = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
+    if (
+      (provider === "smtp" || provider === "resend") &&
+      !isEmailDeliveryConfigured()
+    ) {
+      console.warn("Email delivery provider is selected but its configuration is incomplete", {
+        provider,
+      });
+    }
     deliveryChannel = isEmailDeliveryConfigured()
       ? await sendViaConfiguredProvider(params.userEmail, emailSubject, emailBody)
       : "dev_simulator";

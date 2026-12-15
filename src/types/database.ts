@@ -373,6 +373,11 @@ export interface LegacyMessage {
   updated_at: string;
 }
 
+export interface EmergencyContact {
+  name: string;
+  phone: string;
+}
+
 export interface EmergencyCard {
   id: string;
   estate_id: string;
@@ -383,10 +388,32 @@ export interface EmergencyCard {
   emergency_contact_phone: string;
   blood_group: string;
   medical_notes: string;
+  emergency_contacts: EmergencyContact[];
   general_instructions: string;
+  show_blood_group: boolean;
+  show_allergies: boolean;
+  show_emergency_contacts: boolean;
   is_active: boolean;
   revoked_at: string | null;
   last_rotated_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type EstateFeatureRecordType =
+  | "nominee"
+  | "subscription"
+  | "claim_progress"
+  | "delegation"
+  | "annual_review";
+
+export interface EstateFeatureRecord {
+  id: string;
+  estate_id: string;
+  owner_id: string;
+  record_type: EstateFeatureRecordType;
+  record_key: string;
+  payload: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 }

@@ -42,6 +42,9 @@ export default function AssetDetailsPage() {
   const [maskedRef, setMaskedRef] = useState("");
   const [description, setDescription] = useState("");
   const [conditions, setConditions] = useState("");
+  const [nomineeName, setNomineeName] = useState("");
+  const [canManageNominee, setCanManageNominee] = useState(false);
+  const [nomineeError, setNomineeError] = useState<string | null>(null);
 
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
@@ -60,6 +63,25 @@ export default function AssetDetailsPage() {
           setMaskedRef(data.asset.masked_reference || "");
           setDescription(data.asset.description || "");
           setConditions(data.asset.access_conditions || "");
+          try {
+            const nomineeResponse = await fetch("/api/estate-features?recordType=nominee");
+            const nomineeData = await nomineeResponse.json();
+            if (!nomineeResponse.ok) {
+              throw new Error(nomineeData.error ?? "Could not load institutional nominee.");
+            }
+            const nomineeRecord = nomineeData.records.find(
+              (record: { record_key: string; payload: { nomineeName?: string } }) =>
+                record.record_key === data.asset.id
+            );
+            setNomineeName(nomineeRecord?.payload.nomineeName ?? "");
+            setCanManageNominee(true);
+            setNomineeError(null);
+          } catch (cause) {
+            setCanManageNominee(false);
+            setNomineeError(
+              cause instanceof Error ? cause.message : "Could not load institutional nominee."
+            );
+          }
         }
         setLoading(false);
       })
@@ -74,24 +96,50 @@ export default function AssetDetailsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const res = await fetch(`/api/vault/assets/${params.assetId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name,
-        institutionName: institution,
-        maskedReference: maskedRef,
-        description,
-        accessConditions: conditions,
-      }),
-    });
-    setSaving(false);
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/vault/assets/${params.assetId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          institutionName: institution,
+          maskedReference: maskedRef,
+          description,
+          accessConditions: conditions,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? "Asset update failed.");
+      }
+      if (canManageNominee && asset) {
+        const nomineeResponse = await fetch("/api/estate-features", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            estateId: asset.estate_id,
+            recordType: "nominee",
+            recordKey: params.assetId,
+            payload: { nomineeName },
+          }),
+        });
+        const nomineeData = await nomineeResponse.json();
+        if (!nomineeResponse.ok) {
+          throw new Error(
+            `Asset saved, but nominee was not updated: ${nomineeData.error ?? "request failed."}`
+          );
+        }
+      }
       toast({ kind: "success", title: "Asset updated" });
       await load();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      toast({ kind: "error", title: "Update failed", description: err.error });
+    } catch (cause) {
+      toast({
+        kind: "error",
+        title: "Update failed",
+        description: cause instanceof Error ? cause.message : "Could not save asset changes.",
+      });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -192,6 +240,27 @@ export default function AssetDetailsPage() {
                 />
               </div>
             </div>
+            {canManageNominee && (
+              <div>
+                <FieldLabel htmlFor="registered-nominee">
+                  Registered nominee on the policy or account
+                </FieldLabel>
+                <Input
+                  id="registered-nominee"
+                  maxLength={200}
+                  value={nomineeName}
+                  onChange={(event) => setNomineeName(event.target.value)}
+                  placeholder="Name as recorded by the institution"
+                />
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Compare against accepted DigitalEstate beneficiaries. Clear
+                  this field if the institution has no nominee recorded.
+                </p>
+              </div>
+            )}
+            {nomineeError && (
+              <p role="status" className="text-xs text-amber-500">{nomineeError}</p>
+            )}
             <div>
               <FieldLabel htmlFor="description">Description</FieldLabel>
               <Textarea

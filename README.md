@@ -16,7 +16,10 @@ DigitalEstate is a full-stack secure digital legacy and conditional asset manage
 - **Multi-Person Verification Engine:** Enforces transactional quorum approvals (default: 2 independent trusted verifiers), private encrypted supporting evidence, anti-self-approval, anti-duplicate voting, configurable waiting periods, owner cancellation before release, and grant revocation.
 - **Interactive DigitalEstate Trust Graph:** Permission-scoped `@xyflow/react` relationship graph connecting estate owners, assets, beneficiaries, verifiers, and active emergency requests.
 - **Estate Readiness Score (0–100):** Rule-based breakdown across asset coverage, assigned beneficiaries, appointed verifiers, check-in configuration, and account security posture.
-- **Encrypted Personal Legacy Messages & Revocable QR Emergency Cards:** Conditional personal messages encrypted at rest, plus random-token public emergency contact cards (`/emergency-card/[token]`) that owners can revoke at any time.
+- **Encrypted Personal Legacy Messages & Revocable QR Emergency Cards:** Conditional personal messages encrypted at rest, plus random-token public emergency cards (`/emergency-card/[token]`) that expose only owner-selected blood group, allergy, and emergency-contact fields and log public views.
+- **Asset Discovery & Nominee Review:** Extract institution, asset category, and masked reference from pasted text or an ephemeral PDF parse; the owner confirms every suggestion before it enters the vault. Compare institutional nominees with accepted plan beneficiaries.
+- **Family Readiness Tools:** Track recurring payments and cancellation priorities, follow insurance/bank/EPF claim checklists, and review stale records and verifier response risks annually.
+- **Time-Boxed Incapacity Delegation:** Owners explicitly activate delegates for selected task categories for up to 30 days. Delegates receive no vault, file, account, or payment-system access.
 - **Append-Only Audit Logs:** Protected activity trail recording authentication, vault operations, check-ins, verification votes, grant releases, and misuse reports.
 - **Isolated Demonstration Mode (`/demo`):** Interactive development evaluation panel for testing multi-role workflows (hard-disabled whenever `NODE_ENV=production` or Supabase is configured).
 
@@ -26,9 +29,10 @@ DigitalEstate is a full-stack secure digital legacy and conditional asset manage
 
 | Role | Primary Routes | Scope & Boundaries |
 | :--- | :--- | :--- |
-| **Estate Owner** | `/dashboard`, `/dashboard/vault`, `/dashboard/beneficiaries`, `/dashboard/verifiers`, `/dashboard/checkins`, `/dashboard/requests`, `/dashboard/trust-graph`, `/dashboard/legacy-messages`, `/dashboard/emergency-card`, `/dashboard/activity`, `/dashboard/notifications`, `/dashboard/settings` | Full estate lifecycle management, encryption uploads, permission grants/revocations, check-ins, and request cancellation. |
+| **Estate Owner** | `/dashboard`, `/dashboard/vault`, `/dashboard/beneficiaries`, `/dashboard/verifiers`, `/dashboard/checkins`, `/dashboard/requests`, `/dashboard/trust-graph`, `/dashboard/legacy-messages`, `/dashboard/emergency-card`, `/dashboard/asset-discovery`, `/dashboard/nominees`, `/dashboard/incapacity`, `/dashboard/subscriptions`, `/dashboard/claim-checklists`, `/dashboard/annual-review`, `/dashboard/activity`, `/dashboard/notifications`, `/dashboard/settings` | Full estate lifecycle management, owner-confirmed inventory updates, emergency-card field selection, task-limited delegation, and annual review. |
 | **Beneficiary** | `/beneficiary`, `/invitations/accept` | Accepts invitations, submits emergency access requests with private evidence, tracks status, and accesses only authorized released assets. |
 | **Trusted Verifier** | `/verifier`, `/invitations/accept` | Reviews emergency requests and private supporting evidence, casts approve/reject/request-info votes, and views verification history without gaining vault contents access. |
+| **Temporary Delegate** | `/delegated/tasks` | Views only tasks explicitly authorized by an owner while the delegation remains active. |
 | **System Administrator** | `/admin` | Monitors platform operational statistics, account status, and misuse reports with no standard UI path to read decrypted user documents. |
 
 ---

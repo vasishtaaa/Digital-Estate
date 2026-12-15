@@ -48,21 +48,30 @@ export default async function PublicEmergencyCardPage({
                 <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-emerald-500">
                   Public Emergency Information
                 </p>
-                <h1 className="text-2xl font-semibold mt-1">{card.preferredName}</h1>
+                <h1 className="text-2xl font-semibold mt-1">Emergency Medical Card</h1>
               </div>
               <HeartPulse className="w-7 h-7 text-rose-400 shrink-0" />
             </div>
 
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4 space-y-2">
-              <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-                Primary Emergency Contact
-              </p>
-              <p className="text-base font-semibold">{card.emergencyContactName}</p>
-              <p className="text-sm text-emerald-400 flex items-center gap-2 font-mono">
-                <Phone className="w-4 h-4" />
-                {card.emergencyContactPhone}
-              </p>
-            </div>
+            {card.emergencyContacts && card.emergencyContacts.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
+                  Emergency Contacts
+                </p>
+                {card.emergencyContacts.map((contact, index) => (
+                  <div
+                    key={`${contact.name}-${index}`}
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4 space-y-2"
+                  >
+                    <p className="text-base font-semibold">{contact.name}</p>
+                    <p className="text-sm text-emerald-400 flex items-center gap-2 font-mono">
+                      <Phone className="w-4 h-4" />
+                      {contact.phone}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {card.bloodGroup && (
               <div className="text-sm">
@@ -71,29 +80,20 @@ export default async function PublicEmergencyCardPage({
               </div>
             )}
 
-            {card.medicalNotes && (
+            {card.allergies && (
               <div className="space-y-1">
                 <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-                  Medical Notes
+                  Allergies
                 </p>
-                <p className="text-sm leading-relaxed">{card.medicalNotes}</p>
-              </div>
-            )}
-
-            {card.generalInstructions && (
-              <div className="space-y-1">
-                <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-                  General Instructions
-                </p>
-                <p className="text-sm leading-relaxed">{card.generalInstructions}</p>
+                <p className="text-sm leading-relaxed">{card.allergies}</p>
               </div>
             )}
 
             <div className="border-t border-[var(--border)] pt-3 flex items-start gap-2 text-xs text-[var(--text-secondary)]">
               <Shield className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
               <span>
-                Security notice: This card contains only owner-approved public emergency
-                contacts. It provides zero access to encrypted vault documents, financial
+                Security notice: This card contains only owner-selected medical fields. It
+                provides zero access to encrypted vault documents, financial
                 records, or beneficiary data.
               </span>
             </div>

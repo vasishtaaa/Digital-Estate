@@ -447,7 +447,9 @@ export async function verifyEmailToken(rawToken: string): Promise<boolean> {
   return true;
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(
+  email: string
+): Promise<{ resetUrlPreview?: string }> {
   const cleanEmail = email.toLowerCase();
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
@@ -457,13 +459,16 @@ export async function requestPasswordReset(email: string): Promise<void> {
     // Preserve a uniform public response to avoid revealing registered addresses.
     // Log only the provider error code/status, never email addresses or reset links.
     if (error) console.warn("Password recovery email request failed", { code: error.code, status: error.status });
-    return;
+    return {};
   }
 
   const profile = await localRepo.getProfileByEmail(cleanEmail);
   if (!profile) {
-    return;
+    return {};
   }
+  const credentials = await localRepo.getLocalCredentials(profile.id);
+  if (!credentials) return {};
+
   const rawToken = generateRandomToken(24);
   const expiresAt = new Date(Date.now() + 3600 * 1000).toISOString();
   await localRepo.updateLocalCredentials(profile.id, {
@@ -477,11 +482,17 @@ export async function requestPasswordReset(email: string): Promise<void> {
     type: "suspicious_activity",
     title: "Password reset requested",
     message: `A password reset link was issued (expires in 60 minutes).`,
-    
     emailSubject: "DigitalEstate Password Reset",
     emailBody: `Use ${new URL(resetLinkPreview, getAppUrl()).href} to reset your password.`,
   });
 
+  if (
+    process.env.NODE_ENV === "development" &&
+    process.env.ENABLE_LOCAL_EMAIL_PREVIEWS === "true"
+  ) {
+    return { resetUrlPreview: new URL(resetLinkPreview, getAppUrl()).href };
+  }
+  return {};
 }
 
 export async function completePasswordReset(

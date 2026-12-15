@@ -14,9 +14,10 @@ export async function POST(req: NextRequest) {
   const parsed = await parseBodyWithSchema(req, forgotPasswordSchema);
   if (!parsed.ok) return parsed.response;
 
-  await requestPasswordReset(parsed.data.email);
+  const result = await requestPasswordReset(parsed.data.email);
   return jsonOk({
     message:
       "If an account exists for that email, a password reset link has been issued.",
+    resetUrlPreview: result.resetUrlPreview,
   });
 }

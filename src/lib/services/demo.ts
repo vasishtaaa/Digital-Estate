@@ -420,8 +420,15 @@ export async function resetAndSeedDemoEnvironment(): Promise<{
     emergency_contact_phone: "+1 (555) 234-8910",
     blood_group: "O+",
     medical_notes: "Allergic to penicillin. No other chronic conditions.",
+    emergency_contacts: [
+      { name: "Marcus Vance (Spouse)", phone: "+1 (555) 234-8910" },
+      { name: "Arthur Pendleton (Attorney)", phone: "+1 (555) 234-8911" },
+    ],
     general_instructions:
       "In a medical emergency, contact Marcus Vance or Arthur Pendleton, Esq. Digital vault remains locked until multi-person verification.",
+    show_blood_group: true,
+    show_allergies: true,
+    show_emergency_contacts: true,
     is_active: true,
     revoked_at: null,
     last_rotated_at: new Date().toISOString(),
