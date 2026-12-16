@@ -1,11 +1,14 @@
 "use client";
 
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import type { MessageKey } from "@/i18n/messages";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity, Bell, ChevronDown, Clock, Ellipsis, FileHeart, FlaskConical, LayoutDashboard,
+  Activity, BadgeCheck, CreditCard, HandHeart, Bell, ChevronDown, Clock, Ellipsis, FileHeart, FlaskConical, LayoutDashboard,
   Lock, LogOut, Network, PanelLeftClose, PanelLeftOpen, QrCode, Search, Settings,
   ShieldAlert, ShieldCheck, SlidersHorizontal, UserCheck, Users, Vault,
 } from "lucide-react";
@@ -33,6 +36,26 @@ export interface ShellUser {
   is_demo_account: boolean;
 }
 
+const navigationLabels: Record<string, MessageKey> = {
+  "/dashboard": "overview",
+  "/dashboard/vault": "digitalVault",
+  "/dashboard/legacy-messages": "legacyMessages",
+  "/dashboard/beneficiaries": "beneficiaries",
+  "/dashboard/verifiers": "trustedVerifiers",
+  "/dashboard/trust-graph": "trustGraph",
+  "/dashboard/nominees": "nomineeChecker",
+  "/dashboard/subscriptions": "subscriptions",
+  "/delegated/tasks": "delegatedTasks",
+  "/dashboard/checkins": "safetyCheckins",
+  "/dashboard/requests": "emergencyRequests",
+  "/dashboard/emergency-card": "emergencyCard",
+  "/dashboard/notifications": "notifications",
+  "/dashboard/activity": "activityLogs",
+  "/dashboard/settings": "securitySettings",
+  "/beneficiary": "beneficiaryPortal",
+  "/verifier": "verifierConsole",
+};
+
 const ownerGroups = [
   { label: "Overview", links: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }] },
   { label: "Vault", links: [
@@ -43,6 +66,11 @@ const ownerGroups = [
     { href: "/dashboard/beneficiaries", label: "Beneficiaries", icon: Users },
     { href: "/dashboard/verifiers", label: "Trusted Verifiers", icon: UserCheck },
     { href: "/dashboard/trust-graph", label: "Trust Graph", icon: Network },
+  ] },
+  { label: "Planning", links: [
+    { href: "/dashboard/nominees", label: "Nominee checker", icon: BadgeCheck },
+    { href: "/dashboard/subscriptions", label: "Subscriptions", icon: CreditCard },
+    { href: "/delegated/tasks", label: "Delegated tasks", icon: HandHeart },
   ] },
   { label: "Safety", links: [
     { href: "/dashboard/checkins", label: "Safety Check-ins", icon: Clock },
@@ -91,6 +119,7 @@ export function DashboardShell({
   demoEnabled: boolean;
   children: ReactNode;
 }) {
+  const { language, t } = useAccessibility();
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useToast();
@@ -209,7 +238,9 @@ export function DashboardShell({
     return groups.map((group, index) => (
       <nav key={group.label} aria-label={scope === "owner" && index === 0 ? compact ? "Estate shortcuts" : "My estate" : group.label} className="space-y-0.5">
         {!compact && <p aria-hidden className="px-2 pb-1 text-xs font-semibold text-ink-muted">{group.label}</p>}
-        {group.links.map(({ href, label, icon: Icon }) => {
+        {group.links.map(({ href, label: original, icon: Icon }) => {
+          const key = navigationLabels[href];
+          const label = key && language !== "en" ? t(key) : original;
           const current = isCurrent(pathname, href);
           return (
             <Link
@@ -271,6 +302,7 @@ export function DashboardShell({
                   <kbd aria-hidden="true" className="hidden font-sans text-xs tracking-wide text-ink-muted lg:inline">Ctrl + K</kbd>
                 </Button>
                 <PortalNotices notices={notices} unread={unreadCount} />
+                <AccessibilityControls className="hidden xl:flex" />
                 <div className="hidden md:block"><ThemeControl /></div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild><IconButton type="button" aria-label="Account menu"><Users aria-hidden className="size-4" /></IconButton></DropdownMenuTrigger>

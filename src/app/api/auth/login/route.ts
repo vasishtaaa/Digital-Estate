@@ -9,7 +9,7 @@ export const POST = withRateLimit("auth.login", async (_session, req: NextReques
   if (!parsed.ok) return parsed.response;
 
   try {
-    const result = await loginWithPassword(parsed.data);
+    const result = await loginWithPassword(parsed.data, "user");
     if (result.status === "hosted_demo") return jsonOk({ hostedDemo: true });
     if (result.status === "mfa_required") {
       return jsonOk({ mfaRequired: true }, 200);

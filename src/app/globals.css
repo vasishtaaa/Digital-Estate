@@ -166,3 +166,6 @@
 }
 @keyframes estate-settle { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes estate-sweep { from { transform: translateX(-105%); } to { transform: translateX(255%); } }
+
+.easy-mode { font-size: 112.5%; }
+.easy-mode :is(button, [role="button"], input, select, textarea) { min-height: 2.75rem; font-size: max(1rem, 1em); }

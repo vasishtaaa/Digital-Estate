@@ -507,31 +507,31 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const cardRes = await upsertOwnerEmergencyCard(owner, {
       estateId: estate.id,
       preferredName: "Eleanor",
-      emergencyContactName: "Marcus",
-      emergencyContactPhone: "+1-555-0100",
+      emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
+      showBloodGroup: true, showAllergies: false, showEmergencyContacts: false,
       bloodGroup: "O+",
-      medicalNotes: "None",
+      allergies: "None",
       generalInstructions: "Call Marcus",
       isActive: true,
     });
     const publicCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
     expect(publicCard?.active).toBe(true);
-    expect(publicCard?.preferredName).toBe("Eleanor");
+    expect(publicCard).toEqual({ active: true, bloodGroup: "O+" });
     expect(Object.keys(publicCard || {})).not.toContain("assets");
     const views = (await repo.listAuditLogs({ estateId: estate.id }))
-      .filter(entry => entry.action === "emergency_card.viewed");
+      .filter(entry => entry.action === "emergency_card.public_access");
     expect(views).toMatchObject([{
       actor_id: null, actor_email: "anonymous", ip_address: null,
-      resource_id: cardRes.card.id, metadata_json: {},
+      resource_id: cardRes.card.id, metadata_json: { fieldsShown: ["blood_group"], active: true },
     }]);
 
     await upsertOwnerEmergencyCard(owner, {
       estateId: estate.id,
       preferredName: "Eleanor",
-      emergencyContactName: "Marcus",
-      emergencyContactPhone: "+1-555-0100",
+      emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
+      showBloodGroup: true, showAllergies: false, showEmergencyContacts: false,
       bloodGroup: "O+",
-      medicalNotes: "None",
+      allergies: "None",
       generalInstructions: "Call Marcus",
       isActive: false,
     });

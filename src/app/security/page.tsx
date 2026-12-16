@@ -1,3 +1,4 @@
+import { TranslatedText } from "@/components/ui/translated-text";
 import React from "react";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
@@ -38,7 +39,7 @@ export default function SecurityPage() {
             Security &amp; Threat Model
           </p>
           <h1 className="font-editorial text-4xl tracking-tight">
-            Cryptographic controls, isolation rules, and documented boundaries
+            <TranslatedText name="securityHeading" />
           </h1>
           <p className="text-[var(--text-secondary)] leading-relaxed max-w-2xl">
             Every security mechanism and its operational trust boundaries are documented

@@ -9,10 +9,12 @@ import { Callout } from "@/components/ui/callout";
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPreview(null);
     setLoading(true);
     const res = await fetch("/api/auth/forgot-password", {
       method: "POST",
@@ -21,6 +23,10 @@ export default function ForgotPasswordPage() {
     });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
+    if (process.env.NODE_ENV === "development" && data.resetUrlPreview) {
+      const url = new URL(data.resetUrlPreview, window.location.origin);
+      if (url.origin === window.location.origin && url.pathname === "/reset-password") setPreview(url.href);
+    }
     setMessage(
       data.message ||
         "If an account exists for that email, a password reset link has been issued."
@@ -46,6 +52,7 @@ export default function ForgotPasswordPage() {
               {loading ? "Requesting link…" : "Request Reset Link"}
             </Button>
           </form>
+          {preview && <Link href={preview} className="text-accent underline">Preview local reset link</Link>}
           {message && (
             <Callout className="mt-4" tone="success" role="status">{message}</Callout>
           )}

@@ -1,3 +1,5 @@
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+import { TranslatedText } from "@/components/ui/translated-text";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { DigitalEstateLogo } from "@/components/brand/logo";
@@ -18,7 +20,8 @@ export function AuthShell({ heading, description, children }: { heading: string;
           </header>
           <div className="mx-auto max-w-md space-y-5 px-4 py-7 sm:px-7">
             <div className="space-y-2">
-              <h1>{heading}</h1>
+              <AccessibilityControls />
+              <h1>{heading === "Recover account access" ? <TranslatedText name="recoverHeading" /> : heading === "Set a new password" ? <TranslatedText name="resetHeading" /> : heading === "Create your DigitalEstate" ? <TranslatedText name="createEstate" /> : heading}</h1>
               {description && <p className="text-sm text-ink-muted">{description}</p>}
             </div>
             {children}

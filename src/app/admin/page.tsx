@@ -21,7 +21,7 @@ const sections = [
 
 export default async function AdminPage() {
   const session = await getCurrentSession();
-  if (!session) redirect("/login?next=%2Fadmin");
+  if (!session) redirect("/admin-login");
 
   const { user } = session;
   try {

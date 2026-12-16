@@ -1,5 +1,7 @@
 "use client";
 
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
@@ -8,13 +10,14 @@ import { ThemeControl } from "@/components/layout/theme-control";
 
 
 const NAV_LINKS = [
-  { href: "/about", label: "About" },
-  { href: "/how-it-works", label: "How It Works" },
-  { href: "/security", label: "Security & Privacy" },
+  { href: "/about", label: "aboutLink" },
+  { href: "/how-it-works", label: "howItWorksLink" },
+  { href: "/security", label: "securityPrivacyLink" },
 
-];
+] as const;
 
 export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
+  const { t } = useAccessibility();
   const menuButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -34,26 +37,27 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
           <DigitalEstateLogo className="max-[350px]:[&>span]:sr-only max-[420px]:[&>span>span:last-child]:sr-only" />
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-7">
+        <nav className="hidden xl:flex items-center gap-7">
           {NAV_LINKS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               className="text-sm text-ink-muted hover:text-ink motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]"
             >
-              {item.label}
+              {t(item.label)}
             </Link>
           ))}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-2.5">
+        <div className="hidden xl:flex items-center gap-2.5">
+          <AccessibilityControls />
           <ThemeControl />
-          <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-semibold">Sign in</Link>
-          <Link href="/register" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]">Create your vault</Link>
+          <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-semibold">{t("signIn")}</Link>
+          <Link href="/register" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]">{t("createYourVault")}</Link>
         </div>
 
-        <div className="flex lg:hidden items-center gap-1.5">
-          <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-[var(--border)] px-3 text-sm font-semibold hover:bg-[var(--surface-muted)]">Sign in</Link>
+        <div className="flex xl:hidden items-center gap-1.5">
+          <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-[var(--border)] px-3 text-sm font-semibold hover:bg-[var(--surface-muted)]">{t("signIn")}</Link>
           <ThemeControl />
           <button
             type="button"
@@ -77,10 +81,11 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
         aria-label="Mobile navigation"
         aria-hidden={!open}
         inert={!open}
-        className={`grid lg:hidden motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-250 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+        className={`grid xl:hidden motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-250 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
       >
         <div className="overflow-hidden">
           <div className="max-h-[calc(100dvh-4.25rem)] overflow-auto border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+            <AccessibilityControls />
             {NAV_LINKS.map((item) => (
               <Link
                 key={item.href}
@@ -88,11 +93,11 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
                 onClick={() => setOpen(false)}
                 className="flex items-center min-h-11 text-sm text-[var(--text-primary)]"
               >
-                {item.label}
+                {t(item.label)}
               </Link>
             ))}
             <div className="pt-2 flex gap-2 border-t border-[var(--border)]">
-              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-accent py-3 text-center font-semibold text-on-accent hover:bg-accent-hover">Create your vault</Link>
+              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-accent py-3 text-center font-semibold text-on-accent hover:bg-accent-hover">{t("createYourVault")}</Link>
             </div>
           </div>
         </div>

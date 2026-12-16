@@ -21,19 +21,41 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
   if (!estate && !estateId) return jsonOk({ estate: null, card: null, qrDataUrl: null, publicUrl: null });
   if (!estate) return jsonError("Forbidden.", 403);
 
-  const card = await getDbRepo().getEmergencyCardByEstate(estate.id);
+  const repo = getDbRepo();
+  const card = await repo.getEmergencyCardByEstate(estate.id);
+  const publicAccessLog = (await repo.listAuditLogs({
+    estateId: estate.id,
+    limit: 100,
+  }))
+    .filter((entry) => entry.action === "emergency_card.public_access")
+    .slice(0, 10)
+    .map((entry) => {
+      const fieldsShown = entry.metadata_json.fieldsShown;
+      return {
+        created_at: entry.created_at,
+        fields_shown: Array.isArray(fieldsShown)
+          ? fieldsShown.filter((field): field is string => typeof field === "string")
+          : [],
+      };
+    });
   if (!card) {
-    return jsonOk({ estate, card: null, qrDataUrl: null, publicUrl: null });
+    return jsonOk({
+      estate,
+      card: null,
+      qrDataUrl: null,
+      publicUrl: null,
+      publicAccessLog,
+    });
   }
 
   const publicUrl = `${getAppUrl()}/emergency-card/${card.public_token}`;
   const qrDataUrl = await QRCode.toDataURL(publicUrl, {
     width: 280,
     margin: 2,
-    color: { dark: "#09090B", light: "#FAFAFA" },
+    color: { dark: "#0B0B0C", light: "#FFFFFF" },
   });
 
-  return jsonOk({ estate, card, qrDataUrl, publicUrl });
+  return jsonOk({ estate, card, qrDataUrl, publicUrl, publicAccessLog });
 });
 
 export const PUT = withRateLimit("default.write", async (auth, req: NextRequest) => {

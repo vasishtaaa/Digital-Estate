@@ -296,7 +296,7 @@ export async function loginWithPassword(input: {
   email: string;
   password: string;
   totpCode?: string;
-}): Promise<
+}, portal?: "admin" | "user"): Promise<
   | { status: "authenticated"; user: Profile; sessionId: string }
   | { status: "hosted_demo" }
   | { status: "mfa_required" }
@@ -341,12 +341,20 @@ export async function loginWithPassword(input: {
       throw new Unauthorized("Invalid email or password.");
     }
     if (["owner", "reviewer"].includes(data.user.app_metadata.demo_role)) {
+      if (portal === "admin") {
+        await supabase.auth.signOut({ scope: "local" });
+        throw new Unauthorized("Invalid administrator credentials.");
+      }
       return { status: "hosted_demo" };
     }
     const profile = await getDbRepo().getProfileById(data.user.id);
     if (!profile || profile.is_demo_account || profile.account_status !== "active") {
       await supabase.auth.signOut();
       throw new Unauthorized("Invalid email or password.");
+    }
+    if (portal && profile.platform_role !== portal) {
+      await supabase.auth.signOut({ scope: "local" });
+      throw new Unauthorized("Invalid credentials for this sign-in portal.");
     }
     if (profile.mfa_enabled) {
       let verified = false;
@@ -409,6 +417,7 @@ export async function loginWithPassword(input: {
     throw new Unauthorized("Invalid email or password.");
   }
 
+  if (portal && profile.platform_role !== portal) throw new Unauthorized("Invalid credentials for this sign-in portal.");
   if (profile.mfa_enabled) {
     if (!input.totpCode) return { status: "mfa_required" };
     if (!await checkFactor(profile, input.totpCode, "login")) throw new Unauthorized("Invalid authentication code.");
@@ -473,17 +482,17 @@ export async function verifyEmailToken(rawToken: string): Promise<boolean> {
   return !isSupabaseConfigured() && localRepo.consumeVerificationToken(hashToken(rawToken));
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(email: string): Promise<{ resetUrlPreview?: string }> {
   const cleanEmail = email.toLowerCase();
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
     await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo: new URL("/reset-password", getAppUrl()).href });
-    return;
+    return {};
   }
 
   const profile = await localRepo.getProfileByEmail(cleanEmail);
-  if (!profile) {
-    return;
+  if (!profile || !await localRepo.getLocalCredentials(profile.id)) {
+    return {};
   }
   const rawToken = generateRandomToken(24);
   const expiresAt = new Date(Date.now() + 3600 * 1000).toISOString();
@@ -503,7 +512,8 @@ export async function requestPasswordReset(email: string): Promise<void> {
     emailSubject: "DigitalEstate Password Reset",
     emailBody: `Use ${new URL(resetLinkPreview, getAppUrl()).href} to reset your password.`,
   });
-
+  return process.env.NODE_ENV === "development" && process.env.ENABLE_LOCAL_EMAIL_PREVIEWS === "true"
+    ? { resetUrlPreview: new URL(resetLinkPreview, getAppUrl()).href } : {};
 }
 
 export async function completePasswordReset(
@@ -512,7 +522,9 @@ export async function completePasswordReset(
 ): Promise<boolean> {
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(rawToken);
+    const { error } = rawToken.startsWith("recovery:")
+      ? await supabase.auth.verifyOtp({ token_hash: rawToken.slice(9), type: "recovery" })
+      : await supabase.auth.exchangeCodeForSession(rawToken);
     if (error) return false;
     const updated = await supabase.auth.updateUser({ password: newPassword });
     await supabase.auth.signOut();

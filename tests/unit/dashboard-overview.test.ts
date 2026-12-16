@@ -30,6 +30,10 @@ vi.mock("@/lib/services/access-control", () => ({
 vi.mock("@/lib/api/http", async (original) => ({
   ...await original<typeof import("@/lib/api/http")>(),
   requireApiAuth,
+  withRateLimit: (_policy: string, handler: (auth: unknown, req: NextRequest) => Promise<Response>) => async (req: NextRequest) => {
+    const auth = await requireApiAuth();
+    return auth instanceof Response ? auth : handler(auth, req);
+  },
 }));
 vi.mock("@/lib/services/trust-graph", () => ({ buildScopedTrustGraph: vi.fn() }));
 

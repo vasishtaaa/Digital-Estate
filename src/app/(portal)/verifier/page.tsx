@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 import { useEffect, useState } from "react";
 import { useEstateSelection } from "@/components/layout/estate-context";
 import { ConfirmedAction } from "@/components/estate/confirmed-action";
@@ -36,6 +37,7 @@ const decisions = [
 ] as const;
 
 export default function VerifierConsolePage() {
+  const { t } = useAccessibility();
   const scope = useEstateSelection("verifier");
   const { toast } = useToast();
   const [data, setData] = useState<{ requests: VerifierRequest[]; now: number } | null>(null);
@@ -73,7 +75,7 @@ export default function VerifierConsolePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader heading="Trusted Verifier Console" description="Review the evidence and record your independent decision." />
+      <PageHeader heading={t("verifierTitle")} description="Review the evidence and record your independent decision." />
       {error && <Callout tone="danger" role="alert" heading="Could not load verification requests">
         <Button type="button" variant="secondary" onClick={() => { setError(false); setReload((value) => value + 1); }}>Try again</Button>
       </Callout>}

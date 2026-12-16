@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   distDir: process.env.DIGITALESTATE_NEXT_DIST || ".next",
   devIndicators: false,
+  serverExternalPackages: ["pdfjs-dist"],
+  allowedDevOrigins: process.env.NEXT_ALLOWED_DEV_ORIGINS?.split(",").map(value => value.trim()).filter(Boolean),
   turbopack: {
     root: process.cwd(),
   },

@@ -98,7 +98,6 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
       href: "/dashboard/verifiers",
     });
   }
-
   return overviewResponse({
     user: {
       id: auth.user.id,

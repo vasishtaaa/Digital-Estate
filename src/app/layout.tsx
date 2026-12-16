@@ -1,3 +1,5 @@
+import { PublicAnalytics } from "@/components/providers/public-analytics";
+import { AccessibilityProvider } from "@/components/providers/accessibility-provider";
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { cookies } from "next/headers";
@@ -53,10 +55,13 @@ export default async function RootLayout({
           </defs>
         </svg>
         <ThemeProvider initialTheme={theme}>
-          <PageMotion />
-          <ToastProvider>
-            <div id="estate-content">{children}</div>
-          </ToastProvider>
+          <AccessibilityProvider>
+            <PageMotion />
+            <ToastProvider>
+              <div id="estate-content">{children}</div>
+            </ToastProvider>
+            <PublicAnalytics />
+          </AccessibilityProvider>
         </ThemeProvider>
       </body>
     </html>

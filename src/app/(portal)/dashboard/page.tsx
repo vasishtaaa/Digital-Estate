@@ -10,6 +10,7 @@ import { useToast } from "@/components/providers/toast-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EasySetupWizard } from "@/components/accessibility/easy-setup-wizard";
 import { PageHeader } from "@/components/ui/page-header";
 import { Progress } from "@/components/ui/progress";
 import { RelativeTime } from "@/components/ui/relative-time";
@@ -103,6 +104,7 @@ export default function OwnerDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader heading={`Welcome back, ${firstName}`} description={estate.name} />
+      <EasySetupWizard />
       {failed && <Callout tone="warning" role="status">The estate could not refresh. Your last loaded status is shown below.</Callout>}
       <EstateStatusRail
         status={estate.status}

@@ -73,5 +73,6 @@ Apply in order from `supabase/migrations/`. Never skip the service-role restrict
 5. `005_scoped_demo.sql`
 6. `006_security_hardening.sql`
 7. `007_reuse_deleted_email.sql`
+8. `008_phase_five_features.sql`
 
 Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.

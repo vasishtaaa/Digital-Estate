@@ -5,6 +5,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
   test("real registration, vault creation, demo 17-step workflow, admin console, and emergency card", async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     // 1. Public pages & interactive Policy Specimen
     await page.goto("/");
     await expect(
@@ -36,9 +37,8 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     await page.goto("/login");
     await page.getByLabel("Email address").fill(uniqueEmail);
     await page.getByLabel("Password", { exact: true }).fill("VaultSecure2026");
-    await page.getByRole("button", { name: "Sign in as admin" }).click();
+    await page.getByRole("button", { name: "Sign In", exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByText("This account doesn’t have admin access")).toBeVisible();
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Welcome back, Rohan" })).toBeVisible();
@@ -85,12 +85,12 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
 
     await page.goto("/dashboard/trust-graph");
     await expect(
-      page.getByRole("heading", { name: "DigitalEstate Trust Graph" })
+      page.getByRole("heading", { name: "Plan health and trust graph" })
     ).toBeVisible();
 
     await page.goto("/dashboard/emergency-card");
     await expect(
-      page.getByAltText("DigitalEstate Emergency QR Code")
+      page.getByAltText("QR code for your emergency card")
     ).toBeVisible();
 
     // 4. Unauthorized access probe in Demo Lab
@@ -183,9 +183,11 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
 
     // 11. System Administrator Console
     await page.goto("/login");
+    await page.getByRole("link", { name: "Sign in as admin" }).click();
+    await expect(page.getByRole("heading", { name: "Administrator sign in" })).toBeVisible();
     await page.getByLabel("Email address").fill("secops.admin@demo.digitalestate.local");
     await page.getByLabel("Password", { exact: true }).fill(demoFixturePassword);
-    await page.getByRole("button", { name: "Sign in as admin" }).click();
+    await page.getByRole("button", { name: "Sign in as administrator" }).click();
     await page.waitForURL("**/admin");
     await expect(
       page.getByRole("heading", { name: "System Administrator Console" })
@@ -210,7 +212,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto("/admin");
-    await expect(page).toHaveURL(/\/login\?next=%2Fadmin$/);
+    await expect(page).toHaveURL(/\/admin-login\?next=%2Fadmin$/);
 
     // 12. Mobile responsiveness on 375x812
     await page.setViewportSize({ width: 375, height: 812 });

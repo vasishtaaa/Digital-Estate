@@ -1,5 +1,6 @@
 "use client";
 
+import { TranslatedText } from "@/components/ui/translated-text";
 import type { RequestEvidenceSummary } from "@/lib/api/request-summary";
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -251,7 +252,7 @@ export default function BeneficiaryPortalPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Beneficiary Portal</h1>
+        <h1 className="text-2xl font-semibold tracking-tight"><TranslatedText name="beneficiaryTitle" /></h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
           View estates that nominated you, inspect your explicitly assigned records,
           submit emergency access requests, and access released documents.

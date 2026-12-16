@@ -1,3 +1,4 @@
+import { calculatePlanHealth, buildPlanSimulationData } from "@/lib/services/plan-intelligence";
 import { jsonError, jsonOk, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { getDbRepo } from "@/lib/db/repository";
@@ -34,5 +35,6 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
     emergencyCard,
   });
 
-  return jsonOk({ estate, report });
+  const input = { assets, beneficiaries, permissions, verifiers, checkinSettings };
+  return jsonOk({ estate, report, planHealth: calculatePlanHealth({ estateId: estate.id, ...input }), simulation: buildPlanSimulationData(input) });
 });

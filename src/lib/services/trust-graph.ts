@@ -10,6 +10,12 @@ export interface TrustGraphNode {
   status: string;
   position: { x: number; y: number };
   details: Record<string, string>;
+  problem?: {
+    severity: "critical" | "warning";
+    title: string;
+    description: string;
+    href: string;
+  };
 }
 
 export interface TrustGraphEdge {

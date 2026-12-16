@@ -1,3 +1,4 @@
+import { TranslatedText } from "@/components/ui/translated-text";
 import React from "react";
 import Link from "next/link";
 import { PublicHeader } from "@/components/layout/public-header";
@@ -17,7 +18,7 @@ export default function AboutPage() {
             About DigitalEstate
           </p>
           <h1 className="font-editorial text-4xl tracking-tight">
-            Structured family continuity without premature vault exposure
+            <TranslatedText name="aboutHeading" />
           </h1>
           <p className="text-[var(--text-secondary)] leading-relaxed max-w-2xl">
             When an individual passes away unexpectedly or becomes medically

@@ -1,5 +1,7 @@
 "use client";
 
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+
 import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -184,6 +186,7 @@ export default function AccountSettingsPage() {
         </p>
       </div>
 
+      <AccessibilityControls />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <form onSubmit={saveProfile} className="space-y-4">

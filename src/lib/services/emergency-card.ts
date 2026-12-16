@@ -17,11 +17,13 @@ export async function upsertOwnerEmergencyCard(
   input: {
     estateId: string;
     preferredName: string;
-    emergencyContactName: string;
-    emergencyContactPhone: string;
+    emergencyContacts: Array<{ name: string; phone: string }>;
     bloodGroup: string;
-    medicalNotes: string;
+    allergies: string;
     generalInstructions: string;
+    showBloodGroup: boolean;
+    showAllergies: boolean;
+    showEmergencyContacts: boolean;
     isActive: boolean;
     rotateToken?: boolean;
   }
@@ -41,11 +43,15 @@ export async function upsertOwnerEmergencyCard(
     owner_id: owner.id,
     public_token: token,
     preferred_name: input.preferredName,
-    emergency_contact_name: input.emergencyContactName,
-    emergency_contact_phone: input.emergencyContactPhone,
+    emergency_contact_name: input.emergencyContacts[0].name,
+    emergency_contact_phone: input.emergencyContacts[0].phone,
     blood_group: input.bloodGroup,
-    medical_notes: input.medicalNotes,
+    medical_notes: input.allergies,
+    emergency_contacts: input.emergencyContacts,
     general_instructions: input.generalInstructions,
+    show_blood_group: input.showBloodGroup,
+    show_allergies: input.showAllergies,
+    show_emergency_contacts: input.showEmergencyContacts,
     is_active: input.isActive,
     revoked_at: input.isActive ? null : now,
     last_rotated_at:
@@ -57,8 +63,8 @@ export async function upsertOwnerEmergencyCard(
     width: 280,
     margin: 2,
     color: {
-      dark: "#09090B",
-      light: "#FAFAFA",
+      dark: "#0B0B0C",
+      light: "#FFFFFF",
     },
   });
 
@@ -80,35 +86,41 @@ export async function upsertOwnerEmergencyCard(
 
 export async function getSanitizedPublicEmergencyCard(token: string): Promise<{
   active: boolean;
-  preferredName?: string;
-  emergencyContactName?: string;
-  emergencyContactPhone?: string;
   bloodGroup?: string;
-  medicalNotes?: string;
-  generalInstructions?: string;
-  updatedAt?: string;
+  allergies?: string;
+  emergencyContacts?: Array<{ name: string; phone: string }>;
 } | null> {
   const card = await getDbRepo().getEmergencyCardByToken(token);
   if (!card?.is_active || card.revoked_at) return null;
-
+  const active = card.is_active && !card.revoked_at;
+  const fieldsShown: string[] = [];
+  if (active && card.show_blood_group) fieldsShown.push("blood_group");
+  if (active && card.show_allergies) fieldsShown.push("allergies");
+  if (active && card.show_emergency_contacts) fieldsShown.push("emergency_contacts");
   await recordAuditEvent({
     estateId: card.estate_id,
     actorEmail: "anonymous",
     actorRole: "public",
-    action: "emergency_card.viewed",
+    action: "emergency_card.public_access",
     resourceType: "emergency_card",
     resourceId: card.id,
-    status: "success",
+    status: active ? "success" : "denied",
+    metadata: { fieldsShown, active },
   });
-  // Strictly return ONLY explicit public fields — never vault, asset, or beneficiary metadata!
+
+  if (!active) return { active: false };
+
   return {
     active: true,
-    preferredName: card.preferred_name,
-    emergencyContactName: card.emergency_contact_name,
-    emergencyContactPhone: card.emergency_contact_phone,
-    bloodGroup: card.blood_group,
-    medicalNotes: card.medical_notes,
-    generalInstructions: card.general_instructions,
-    updatedAt: card.updated_at,
+    ...(card.show_blood_group ? { bloodGroup: card.blood_group } : {}),
+    ...(card.show_allergies ? { allergies: card.medical_notes } : {}),
+    ...(card.show_emergency_contacts
+      ? {
+          emergencyContacts: card.emergency_contacts.map(({ name, phone }) => ({
+            name,
+            phone,
+          })),
+        }
+      : {}),
   };
 }

@@ -1,3 +1,4 @@
+import { TranslatedText } from "@/components/ui/translated-text";
 import React from "react";
 import Link from "next/link";
 import { PublicHeader } from "@/components/layout/public-header";
@@ -45,7 +46,7 @@ export default function HowItWorksPage() {
             Conditional Release Lifecycle
           </p>
           <h1 className="font-editorial text-4xl tracking-tight">
-            How DigitalEstate protects privacy before and during an emergency
+            <TranslatedText name="howHeading" />
           </h1>
         </div>
 

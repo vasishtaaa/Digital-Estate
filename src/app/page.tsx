@@ -1,3 +1,4 @@
+import { TranslatedText } from "@/components/ui/translated-text";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight, Clock, FileLock2, ListChecks, LockKeyhole, Users } from "lucide-react";
 import { PublicHeader } from "@/components/layout/public-header";
@@ -21,19 +22,19 @@ const questions = [
 export default function LandingPage() {
   return (
     <>
-      <a className={s.skip} href="#main">Skip to content</a>
+      <a className={s.skip} href="#main"><TranslatedText name="landingSkip" /></a>
       <PublicHeader showSkip={false} />
       <div className={s.progress} aria-hidden="true" data-scroll-progress />
       <main id="main" className={s.main}>
         <section className={s.hero}>
           <div className={s.heroCopy}>
-            <h1>Protect what matters. <span className={s.heroAccent}>Pass it on.</span></h1>
-            <p>Keep policies, property records, and personal instructions in a private vault. Choose who can open each file and when.</p>
+            <h1><TranslatedText name="protectWhatMatters" /> <span className={s.heroAccent}><TranslatedText name="passItOn" /></span></h1>
+            <p><TranslatedText name="homeDescription" /></p>
             <div className={s.actions}>
-              <Link className={s.primary} href="/register">Create your vault <ArrowUpRight size={18} aria-hidden /></Link>
-              <a className={s.secondary} href="#example">See how access works <ArrowDown size={16} aria-hidden /></a>
+              <Link className={s.primary} href="/register"><TranslatedText name="createYourVault" /> <ArrowUpRight size={18} aria-hidden /></Link>
+              <a className={s.secondary} href="#example"><TranslatedText name="seeHowAccessWorks" /> <ArrowDown size={16} aria-hidden /></a>
             </div>
-            <div className={s.signIn}>Already have a vault? <Link href="/login" aria-label="Sign in to your vault">Sign in</Link></div>
+            <div className={s.signIn}><TranslatedText name="alreadyHaveVault" /> <Link href="/login" aria-label="Sign in to your vault"><TranslatedText name="signIn" /></Link></div>
           </div>
           <div className={s.accessBackdrop}>
             <figure className={s.envelope}>
@@ -54,17 +55,17 @@ export default function LandingPage() {
         </ul>
         <section className={s.chapters} aria-labelledby="plan-heading">
           <div className={s.chapterHeading}>
-            <h2 id="plan-heading">From your filing cabinet to the right hands.</h2>
+            <h2 id="plan-heading"><TranslatedText name="chapterTitle" /></h2>
           </div>
           <ul className={s.steps}>
-            <li><FileLock2 aria-hidden /><h3>Gather the essentials</h3><p>Start with the policy, deed, or instructions someone would need to find first.</p></li>
-            <li><Users aria-hidden /><h3>Name the people</h3><p>Assign each record to a beneficiary and invite trusted people to verify access requests.</p></li>
-            <li><Clock aria-hidden /><h3>Set the conditions</h3><p>Choose your check-in schedule, the approvals required, and how long a release must wait.</p></li>
+            <li><FileLock2 aria-hidden /><h3><TranslatedText name="chapterOne" /></h3><p>Start with the policy, deed, or instructions someone would need to find first.</p></li>
+            <li><Users aria-hidden /><h3><TranslatedText name="chapterTwo" /></h3><p>Assign each record to a beneficiary and invite trusted people to verify access requests.</p></li>
+            <li><Clock aria-hidden /><h3><TranslatedText name="chapterThree" /></h3><p>Choose your check-in schedule, the approvals required, and how long a release must wait.</p></li>
           </ul>
         </section>
         <section id="example" className={`${s.example} de-glass`}>
           <div className={s.intro}>
-            <h2>Who gets the policy?</h2>
+            <h2><TranslatedText name="exampleTitle" /></h2>
             <p>Follow one family’s example. Select a stage to see when a spouse can open a life insurance policy and what stays private for a sibling.</p>
           </div>
           <PolicySpecimen />
@@ -79,8 +80,8 @@ export default function LandingPage() {
           </div>
         </section>
         <section className={s.start}>
-          <h2>Start with one document.</h2>
-          <Link className={s.primary} href="/register">Create your vault <ArrowUpRight size={18} aria-hidden /></Link>
+          <h2><TranslatedText name="startWithOneDocument" /></h2>
+          <Link className={s.primary} href="/register"><TranslatedText name="createYourVault" /> <ArrowUpRight size={18} aria-hidden /></Link>
         </section>
       </main>
       <PublicFooter />

@@ -8,7 +8,8 @@ import type { NotificationItem, NotificationType } from "@/types/database";
 type Delivery = { channel: NotificationItem["delivery_channel"]; ok: boolean; error?: string };
 
 async function sendViaConfiguredProvider(to: string, subject: string, text: string, type: NotificationType): Promise<Delivery> {
-  const from = process.env.EMAIL_FROM?.trim() || "DigitalEstate <noreply@digitalestate.local>";
+  const smtp = process.env.EMAIL_PROVIDER?.trim().toLowerCase() === "smtp";
+  const from = process.env.EMAIL_FROM?.trim() || (smtp && process.env.SMTP_USER?.trim()) || "DigitalEstate <noreply@digitalestate.local>";
   try {
     if (!isEmailDeliveryConfigured()) {
       if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
@@ -16,7 +17,7 @@ async function sendViaConfiguredProvider(to: string, subject: string, text: stri
       }
       throw new Error("Provider unavailable");
     }
-    if (process.env.EMAIL_PROVIDER?.trim().toLowerCase() === "smtp") {
+    if (smtp) {
       const port = Number(process.env.SMTP_PORT || 587);
       const transport = nodemailer.createTransport({
         host: process.env.SMTP_HOST!, port, secure: port === 465, requireTLS: port !== 465,
@@ -33,8 +34,11 @@ async function sendViaConfiguredProvider(to: string, subject: string, text: stri
       if (!response.ok) throw new Error("Delivery failed");
     }
     return { channel: "email_provider", ok: true };
-  } catch {
-    console.error("Email delivery failed", type);
+  } catch (error) {
+    if (smtp && error instanceof Error) {
+      const { code, responseCode } = error as Error & { code?: string; responseCode?: number };
+      console.warn("SMTP email delivery failed", { code, responseCode });
+    } else console.error("Email delivery failed", type);
     return { channel: "email_failed", ok: false, error: "Delivery failed" };
   }
 }

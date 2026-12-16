@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useTransition } from "react";
+import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { loginDestination } from "@/lib/login-destination";
 import { useRouter } from "next/navigation";
@@ -25,14 +25,9 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [confirmationRequired, setConfirmationRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const adminIntent = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!mfaStep) {
-      const submitter = (e.nativeEvent as SubmitEvent).submitter;
-      adminIntent.current = submitter?.getAttribute("value") === "admin";
-    }
     setLoading(true);
     setConfirmationRequired(false);
     setError(null);
@@ -71,11 +66,8 @@ export default function LoginPage() {
       return;
     }
 
-    if (adminIntent.current && data.user?.platform_role !== "admin") {
-      toast({ kind: "info", title: "This account doesn’t have admin access" });
-    }
     const destination = data.hostedDemo ? "/demo-estate" : loginDestination(
-      adminIntent.current ? null : new URLSearchParams(window.location.search).get("next"),
+      new URLSearchParams(window.location.search).get("next"),
       data.user?.platform_role === "admin" ? "/admin" : "/dashboard",
     );
     startTransition(() => {
@@ -195,9 +187,9 @@ export default function LoginPage() {
                 {loading ? "Authenticating..." : mfaStep ? "Verify & Sign In" : "Sign In"}
               </Button>
               {!mfaStep && (
-                <Button type="submit" name="workspace" value="admin" variant="secondary" className={styles.admin} disabled={loading}>
+                <Link href="/admin-login" className={styles.admin}>
                   <ShieldCheck size={16} aria-hidden /> Sign in as admin
-                </Button>
+                </Link>
               )}
             </form>
 
