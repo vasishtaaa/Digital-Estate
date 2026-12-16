@@ -70,51 +70,63 @@ const LIMITATIONS = [
 
 export default function SecurityPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-(--bg)">
+    <div className="min-h-screen flex flex-col bg-bg">
       <PublicHeader />
-      <main className="flex-1 mx-auto max-w-4xl px-4 sm:px-6 py-16 space-y-12">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 space-y-10 px-(--gutter) py-12">
         <div className="space-y-3 border-b border-[var(--border)] pb-8">
-          <p className="text-xs font-mono uppercase tracking-[0.16em] text-emerald-500">
+          <p className="text-xs font-mono uppercase tracking-[0.16em] text-accent">
             Security &amp; Threat Model
           </p>
           <h1 className="font-editorial text-4xl tracking-tight">
             <TranslatedText name="securityHeading" />
           </h1>
           <p className="text-[var(--text-secondary)] leading-relaxed max-w-2xl">
-            Files are checked against extension, MIME, and magic-byte rules before upload.
-            Mutating requests use schema validation and Origin checks; file responses use
-            restrictive CSP and nosniff headers.
+            Every security mechanism and its operational trust boundaries are documented
+            plainly below.
           </p>
         </div>
 
-        <section className="space-y-4 border-t border-[var(--border)] pt-10">
+        <EditorialContents sections={CONTROLS.map(({ title }, index) => ({ id: `control-${index}`, title }))}>
+          <table className="w-full border-collapse text-left text-sm">
+            <caption className="sr-only">DigitalEstate security controls</caption>
+            <thead className="border-b border-line text-ink-muted">
+              <tr><th scope="col" className="py-2 pr-3">Control</th><th scope="col" className="py-2">What it does and where it applies</th></tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {CONTROLS.map((control, index) => (
+                <tr key={control.title} id={`control-${index}`} className="scroll-mt-24 align-top">
+                  <th scope="row" className="w-[34%] py-4 pr-3"><h2 className="text-sm font-semibold sm:text-base">{control.title}</h2></th>
+                  <td className="py-4 text-ink-muted"><p>{control.body}</p><p className="mt-2 font-medium text-ink">{control.area}</p></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </EditorialContents>
+
+        <section aria-labelledby="stride-heading" className="space-y-4">
           <div>
-            <p className="text-xs font-mono uppercase tracking-[0.16em] text-emerald-500">
+            <p className="text-xs font-mono uppercase tracking-[0.16em] text-accent">
               Threat Analysis
             </p>
-            <h2 className="text-xl font-semibold mt-1">STRIDE Threat Model</h2>
+            <h2 id="stride-heading" className="mt-1 text-xl font-semibold">STRIDE Threat Model</h2>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border)] text-[var(--text-secondary)] font-mono uppercase">
-                  <th scope="col" className="py-3 px-4">Category</th>
-                  <th scope="col" className="py-3 px-4">Threat Vector</th>
-                  <th scope="col" className="py-3 px-4">Mitigation</th>
+          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line text-ink-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-3">Category</th>
+                  <th scope="col" className="px-4 py-3">Threat vector</th>
+                  <th scope="col" className="px-4 py-3">Mitigation</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+              <tbody className="divide-y divide-line">
                 {STRIDE_ROWS.map((row) => (
                   <tr key={row.category}>
-                    <td className="py-3 px-4 font-semibold text-emerald-400 whitespace-nowrap align-top">
+                    <th scope="row" className="whitespace-nowrap px-4 py-3 align-top font-semibold text-accent">
                       {row.category}
-                    </td>
-                    <td className="py-3 px-4 text-[var(--text-primary)] align-top">
-                      {row.threat}
-                    </td>
-                    <td className="py-3 px-4 text-[var(--text-secondary)] leading-relaxed align-top">
-                      {row.mitigation}
-                    </td>
+                    </th>
+                    <td className="px-4 py-3 align-top">{row.threat}</td>
+                    <td className="px-4 py-3 align-top text-ink-muted">{row.mitigation}</td>
                   </tr>
                 ))}
               </tbody>
@@ -122,17 +134,15 @@ export default function SecurityPage() {
           </div>
         </section>
 
-        <section className="space-y-4 border-t border-[var(--border)] pt-10">
+        <section aria-labelledby="limitations-heading" className="space-y-4">
           <div>
-            <p className="text-xs font-mono uppercase tracking-[0.16em] text-amber-400">
+            <p className="text-xs font-mono uppercase tracking-[0.16em] text-brass">
               Trust Boundaries
             </p>
-            <h2 className="text-xl font-semibold mt-1">Honest Limitations</h2>
+            <h2 id="limitations-heading" className="mt-1 text-xl font-semibold">Honest Limitations</h2>
           </div>
-          <ul className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--text-secondary)] leading-relaxed list-disc pl-9">
-            {LIMITATIONS.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
+          <ul className="list-disc space-y-3 rounded-xl border border-line bg-surface p-5 pl-9 text-sm leading-relaxed text-ink-muted">
+            {LIMITATIONS.map((item) => <li key={item}>{item}</li>)}
           </ul>
         </section>
       </main>
