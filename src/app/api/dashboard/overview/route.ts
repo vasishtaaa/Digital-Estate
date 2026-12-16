@@ -3,8 +3,13 @@ import { jsonError, jsonOk, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { calculateEstateReadiness } from "@/lib/services/readiness";
-import { buildScopedTrustGraph } from "@/lib/services/trust-graph";
 import { ASSET_CATEGORY_LABELS } from "@/types/database";
+
+function overviewResponse(data: unknown) {
+  const response = jsonOk(data);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth();
@@ -15,7 +20,7 @@ export async function GET(req: NextRequest) {
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
     : await getPrimaryEstateForOwner(auth.user.id);
 
-  if (!estate && !estateId) return jsonOk({ estate: null });
+  if (!estate && !estateId) return overviewResponse({ estate: null });
   if (!estate) return jsonError("Forbidden.", 403);
 
   const repo = getDbRepo();
@@ -28,9 +33,7 @@ export async function GET(req: NextRequest) {
     checkinSettings,
     requests,
     emergencyCard,
-    notifications,
     auditLogs,
-    trustGraph,
   ] = await Promise.all([
     repo.listAssetsByEstate(estate.id),
     repo.listAssetFilesByEstate(estate.id),
@@ -40,9 +43,7 @@ export async function GET(req: NextRequest) {
     repo.getCheckinSettingsByEstate(estate.id),
     repo.listAccessRequestsByEstate(estate.id),
     repo.getEmergencyCardByEstate(estate.id),
-    repo.listNotificationsByUser(auth.user.id),
     repo.listAuditLogs({ estateId: estate.id, limit: 12 }),
-    buildScopedTrustGraph(estate.id, auth.user),
   ]);
 
   const readiness = calculateEstateReadiness({
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  return jsonOk({
+  return overviewResponse({
     user: {
       id: auth.user.id,
       full_name: auth.user.full_name,
@@ -120,7 +121,6 @@ export async function GET(req: NextRequest) {
       acceptedBeneficiaries: beneficiaries.filter((b) => b.status === "accepted").length,
       totalVerifiers: verifiers.filter((v) => v.status !== "revoked").length,
       acceptedVerifiers: verifiers.filter((v) => v.status === "accepted").length,
-      unreadNotifications: notifications.filter((n) => !n.is_read).length,
     },
     readiness,
     checkinSettings,
@@ -133,6 +133,5 @@ export async function GET(req: NextRequest) {
     })),
     pendingActions,
     recentActivity: auditLogs,
-    trustGraph,
   });
 }
