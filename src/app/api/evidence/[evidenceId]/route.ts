@@ -1,22 +1,13 @@
-import { parseUuidParam } from "@/lib/api/http";
+import { parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { downloadDisposition } from "@/lib/api/upload";
-import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
-import {
-  toErrorResponse,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { decryptAuthorizedEvidence } from "@/lib/services/verification";
 
-export async function GET(
+export const GET = withRateLimit("download", async (
+  auth,
   _req: NextRequest,
   context: { params: Promise<{ evidenceId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
-  if (throttled) return throttled;
-
+) => {
   const { evidenceId } = await context.params;
   const invalidId = parseUuidParam(evidenceId);
   if (invalidId) return invalidId;
@@ -39,4 +30,4 @@ export async function GET(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

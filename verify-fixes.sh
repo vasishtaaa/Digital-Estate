@@ -55,12 +55,6 @@ single_forwarded_header_reader() {
   matches=$(grep -rl 'x-forwarded-for' src) || return 1
   [[ "$matches" == "src/lib/api/client-ip.ts" ]]
 }
-protected_route_count() {
-  local matches count
-  matches=$(grep -rlE 'await (enforceRateLimit|enforceIdentityLimit|checkPublicEmergencyCardLimit|confirmTotpEnrollment)\(' src/app/api) || return 1
-  count=$(printf '%s\n' "$matches" | wc -l)
-  [[ $count -ge 15 ]] || { printf 'Found %s protected route files\n' "$count"; return 1; }
-}
 
 migration=supabase/migrations/006_security_hardening.sql
 workflow=tests/integration/workflow-engine.test.ts
@@ -129,7 +123,7 @@ check 'N5' 'Emergency card indexing is blocked by the response policy' has 'X-Ro
 check 'N6' 'Legacy message and attachment reads are audited' has 'legacy_message\.(read|download|decrypt)' src/lib/services/legacy.ts
 check 'N6' 'Legacy attachments use shared storage reservation' has 'storeReservedUpload\(estate\.id,' src/lib/services/legacy.ts
 check 'N7' 'Invitation responses check pending state in the write' has "WHERE id=\? AND status='pending'" src/lib/db/repository-local.ts
-check 'N8' 'Rate limiting covers at least 15 routes, including service-level MFA' protected_route_count
+check 'N8' 'Every API handler has a rate policy' run_tests tests/unit/route-policies.test.ts
 check 'N9' 'Notification links are validated before delivery or storage' run_named_test "$notifications" 'rejects unsafe notification destinations'
 check 'N9' 'Unsafe stored notification links stay out of the API' run_named_test "$findings" 'omits unsafe links'
 

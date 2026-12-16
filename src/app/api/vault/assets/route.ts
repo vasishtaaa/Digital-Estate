@@ -1,20 +1,11 @@
+import { jsonError, jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { createVaultAsset } from "@/lib/services/vault";
 import { createAssetSchema } from "@/lib/validation/schemas";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const requestedEstateId = req.nextUrl.searchParams.get("estateId");
   const estate = requestedEstateId
     ? await requireEstateOwner(requestedEstateId, auth.user).catch(() => null)
@@ -40,12 +31,9 @@ export async function GET(req: NextRequest) {
       permissions: permissions.filter((p) => p.asset_id === a.id),
     })),
   });
-}
+});
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const POST = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, createAssetSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -67,4 +55,4 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

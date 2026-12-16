@@ -1,13 +1,10 @@
+import { jsonError, jsonOk, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import { jsonError, jsonOk, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { calculateEstateReadiness } from "@/lib/services/readiness";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const estateId = req.nextUrl.searchParams.get("estateId");
   const estate = estateId
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
@@ -38,4 +35,4 @@ export async function GET(req: NextRequest) {
   });
 
   return jsonOk({ estate, report });
-}
+});

@@ -242,7 +242,10 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       estateId: estate.id, beneficiaryId: ben1Inv.beneficiary.id, title: "Recovery phrase",
       body: "Personal guidance.", releaseCondition: "upon_emergency_grant", status: "sealed",
     })).rejects.toThrow(/Do not store/);
+    const used = async () => (await repo.getEstateById(estate.id))!.storage_used_bytes;
+    const beforeAttachment = await used();
     const legacyMsg = await createEncryptedLegacyMessage(owner, {
+      attachment: { filename: "instructions.pdf", mimeType: "application/pdf", buffer: pdfBytes },
       estateId: estate.id,
       beneficiaryId: ben1Inv.beneficiary.id,
       title: "For Marcus",
@@ -251,6 +254,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       status: "sealed",
     });
 
+    expect(await used()).toBe(beforeAttachment + pdfBytes.length);
     // Beneficiary cannot decrypt sealed legacy message prematurely
     await expect(decryptLegacyMessageForUser(ben1User, legacyMsg.id)).rejects.toThrow();
 
@@ -367,7 +371,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       requestId: validReq.id,
       documentType: "medical_record",
       description: "Attending hospital verification letter.",
-      originalFilename: "hospital_letter.pdf",
+      originalFilename: '\u092a\u094d\u0930\u092e\u093e\u0923 "final".pdf',
       mimeType: "application/pdf",
       plaintextBuffer: Buffer.from("%PDF-1.4\nMedical Record\n%%EOF", "utf8"),
     });
@@ -381,6 +385,20 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       user: ver1User,
     });
     expect(verEv.plaintext.toString("utf8")).toContain("Medical Record");
+
+    const { GET: downloadEvidence } = await import("@/app/api/evidence/[evidenceId]/route");
+    const evidenceSession = vi.spyOn(await import("@/lib/services/auth"), "getCurrentSession")
+      .mockResolvedValue({ user: ver1User, sessionId: "test" });
+    try {
+      const { NextRequest: EvidenceRequest } = await import("next/server");
+      const downloaded = await downloadEvidence(new EvidenceRequest("https://estate.test/api/evidence/" + ev.id), {
+        params: Promise.resolve({ evidenceId: ev.id }),
+      });
+      expect(downloaded.status).toBe(200);
+      expect(downloaded.headers.get("content-disposition")).toContain("filename*=UTF-8''");
+    } finally {
+      evidenceSession.mockRestore();
+    }
 
     // 9. Multi-person verification: Verifier 1 approves -> duplicate blocked -> still locked
     await submitVerifierDecision({
@@ -456,8 +474,8 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
 
     // Sealed legacy message is now released to Spouse
     const { GET: listEstates } = await import("@/app/api/beneficiary/estates/route");
-    const http = await import("@/lib/api/http");
-    const auth = vi.spyOn(http, "requireApiAuth").mockResolvedValue({ user: ben1User, sessionId: "test" });
+    const sessionService = await import("@/lib/services/auth");
+    const auth = vi.spyOn(sessionService, "getCurrentSession").mockResolvedValue({ user: ben1User, sessionId: "test" });
     try {
       const overview = await (await listEstates()).json();
       const summary = overview.estates.find((item: { estateId: string }) => item.estateId === estate.id);
@@ -501,7 +519,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     expect(publicCard?.preferredName).toBe("Eleanor");
     expect(Object.keys(publicCard || {})).not.toContain("assets");
     const views = (await repo.listAuditLogs({ estateId: estate.id }))
-      .filter(entry => entry.action === "emergency_card.view");
+      .filter(entry => entry.action === "emergency_card.viewed");
     expect(views).toMatchObject([{
       actor_id: null, actor_email: "anonymous", ip_address: null,
       resource_id: cardRes.card.id, metadata_json: {},

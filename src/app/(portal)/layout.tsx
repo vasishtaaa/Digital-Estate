@@ -20,13 +20,14 @@ export default async function PortalLayout({
 
   const repo = getDbRepo();
   const { user } = session;
-  const [notificationResult, beneficiaryResult, verifierResult] = await Promise.allSettled([
-    repo.listNotificationsByUser(user.id),
+  const [notificationResult, beneficiaryResult, verifierResult, unreadResult] = await Promise.allSettled([
+    repo.listNotificationsByUser(user.id, 5),
     user.email_verified ? repo.listBeneficiariesByUser(user.id) : [],
     user.email_verified ? repo.listVerifiersByUser(user.id) : [],
+    repo.countUnreadNotifications(user.id),
   ]);
   const notifications = notificationResult.status === "fulfilled" ? notificationResult.value : [];
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const unreadCount = unreadResult.status === "fulfilled" ? unreadResult.value : notifications.filter((n) => !n.is_read).length;
   const beneficiaries = beneficiaryResult.status === "fulfilled" ? beneficiaryResult.value : [];
   const verifiers = verifierResult.status === "fulfilled" ? verifierResult.value : [];
   const memberships = [

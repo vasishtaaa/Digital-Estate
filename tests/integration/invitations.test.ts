@@ -29,6 +29,11 @@ it.each(["beneficiary", "verifier"])("prevents stale and concurrent %s acceptanc
     const record = "beneficiary" in result ? result.beneficiary : result.verifier;
     return { record, rawToken: result.invitationUrl.split("token=")[1] };
   };
+  await Promise.all([
+    localRepo.updateProfile(user.id, { phone: "1234567890" }),
+    localRepo.updateProfile(user.id, { preferred_name: "Sam" }),
+  ]);
+  expect(await localRepo.getProfileById(user.id)).toMatchObject({ phone: "1234567890", preferred_name: "Sam" });
   const first = await invite();
   expect(first.record.user_id).toBeNull();
   const respond = (rawToken: string, decision: "accept" | "decline" = "accept") =>
@@ -39,6 +44,10 @@ it.each(["beneficiary", "verifier"])("prevents stale and concurrent %s acceptanc
   if (role === "beneficiary") await revokeBeneficiaryRole(owner, first.record.id);
   else await revokeVerifierRole(owner, first.record.id);
   await expect(respond(first.rawToken)).rejects.toThrow(/Forbidden/);
+  const stale = role === "beneficiary"
+    ? await localRepo.updateBeneficiaryIfStatus(first.record.id, first.record.status, { status: "accepted" })
+    : await localRepo.updateVerifierIfStatus(first.record.id, first.record.status, { status: "accepted" });
+  expect(stale).toBeNull();
   const second = await invite();
   expect(second.record.id).toBe(first.record.id);
   await expect(respond(first.rawToken)).rejects.toThrow(/Forbidden/);

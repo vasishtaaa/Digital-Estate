@@ -1,15 +1,7 @@
-import { parseUuidParam } from "@/lib/api/http";
+import { jsonError, jsonOk, parseBodyWithSchema, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { downloadDisposition } from "@/lib/api/upload";
-import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { requireEstateOwner } from "@/lib/services/access-control";
 import {
@@ -22,15 +14,11 @@ const patchSchema = z.object({
   status: z.enum(["draft", "sealed", "revoked"]),
 });
 
-export async function GET(
+export const GET = withRateLimit("download", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ messageId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
-  if (throttled) return throttled;
-
+) => {
   const { messageId } = await context.params;
   const invalidId = parseUuidParam(messageId);
   if (invalidId) return invalidId;
@@ -59,15 +47,13 @@ export async function GET(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});
 
-export async function PATCH(
+export const PATCH = withRateLimit("default.write", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ messageId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { messageId } = await context.params;
   const invalidId = parseUuidParam(messageId);
   if (invalidId) return invalidId;
@@ -87,16 +73,15 @@ export async function PATCH(
     messageId,
     parsed.data.status
   );
-  return jsonOk({ message: updated });
-}
+  if (!updated) return jsonError("Legacy message not found.", 404);
+  return jsonOk({ message: { id: updated.id, status: updated.status } });
+});
 
-export async function DELETE(
+export const DELETE = withRateLimit("default.write", async (
+  auth,
   _req: NextRequest,
   context: { params: Promise<{ messageId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { messageId } = await context.params;
   const invalidId = parseUuidParam(messageId);
   if (invalidId) return invalidId;
@@ -106,4 +91,4 @@ export async function DELETE(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

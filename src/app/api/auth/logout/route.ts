@@ -1,7 +1,7 @@
-import { jsonOk } from "@/lib/api/http";
+import { jsonOk, withRateLimit } from "@/lib/api/http";
 import { logoutCurrentSession } from "@/lib/services/auth";
 
-export async function POST() {
+export const POST = withRateLimit("public.write", async () => {
   await logoutCurrentSession();
   return jsonOk({ ok: true });
-}
+});

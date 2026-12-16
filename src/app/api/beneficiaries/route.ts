@@ -1,21 +1,11 @@
-import { enforceIdentityLimit } from "@/lib/api/http";
+import { jsonError, jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { inviteBeneficiary, revokeBeneficiaryRole } from "@/lib/services/people";
 import { invitePersonSchema } from "@/lib/validation/schemas";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const estateId = req.nextUrl.searchParams.get("estateId");
   const estate = estateId
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
@@ -37,14 +27,9 @@ export async function GET(req: NextRequest) {
     permissions,
     invitations: invitations.filter((i) => i.role_type === "beneficiary"),
   });
-}
+});
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-  const throttled = await enforceIdentityLimit("invite", auth.user.id, 20, 3600000);
-  if (throttled) return throttled;
-
+export const POST = withRateLimit("invite", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, invitePersonSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -54,12 +39,9 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});
 
-export async function DELETE(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const DELETE = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const beneficiaryId = req.nextUrl.searchParams.get("beneficiaryId");
   if (!beneficiaryId) return jsonError("beneficiaryId is required.", 400);
 
@@ -69,4 +51,4 @@ export async function DELETE(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

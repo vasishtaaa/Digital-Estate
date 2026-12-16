@@ -1,12 +1,7 @@
+import { jsonError, jsonOk, parseBodyWithSchema, withRateLimit } from "@/lib/api/http";
 import { phoneSchema } from "@/lib/validation/schemas";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  jsonError,
-  jsonOk,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { localRepo } from "@/lib/db/repository-local";
 import { isSupabaseConfigured } from "@/lib/config";
@@ -18,10 +13,7 @@ const updateProfileSchema = z.object({
   phone: phoneSchema.nullable().optional(),
 });
 
-export async function GET() {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth) => {
   const sessions = isSupabaseConfigured()
     ? []
     : await localRepo.listLocalSessionsByUser(auth.user.id);
@@ -49,12 +41,9 @@ export async function GET() {
       isCurrent: s.id === auth.sessionId,
     })),
   });
-}
+});
 
-export async function PATCH(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const PATCH = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, updateProfileSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -77,12 +66,9 @@ export async function PATCH(req: NextRequest) {
   if (!updated) return jsonError("Profile update failed.", 500);
   return jsonOk({ user: { id: updated.id, full_name: updated.full_name,
     preferred_name: updated.preferred_name, phone: updated.phone } });
-}
+});
 
-export async function DELETE(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const DELETE = withRateLimit("default.write", async (auth, req: NextRequest) => {
   if (isSupabaseConfigured()) {
     return jsonError("Manage external sessions from Supabase Auth.", 400);
   }
@@ -97,4 +83,4 @@ export async function DELETE(req: NextRequest) {
     await localRepo.revokeAllLocalSessionsForUser(auth.user.id);
   }
   return jsonOk({ ok: true });
-}
+});

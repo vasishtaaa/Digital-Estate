@@ -1,7 +1,7 @@
+import { jsonError, jsonOk, parseBodyWithSchema, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { isDemoModeEnabled } from "@/lib/config";
-import { jsonError, jsonOk, parseBodyWithSchema } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "@/lib/services/audit";
 import { createDirectSessionForUser, getCurrentSession } from "@/lib/services/auth";
@@ -51,7 +51,7 @@ function assertDemoAllowed() {
   return null;
 }
 
-export async function GET() {
+export const GET = withRateLimit("public.read", async () => {
   const blocked = assertDemoAllowed();
   if (blocked) return blocked;
 
@@ -77,9 +77,9 @@ export async function GET() {
     currentUserEmail: current?.user.email ?? null,
     recentLogs: logs,
   });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withRateLimit("public.write", async (_session, req: NextRequest) => {
   const blocked = assertDemoAllowed();
   if (blocked) return blocked;
 
@@ -214,4 +214,4 @@ export async function POST(req: NextRequest) {
     attemptedBy: seeded.accounts.beneficiary2.full_name,
     serverDecision: check.reason,
   });
-}
+});

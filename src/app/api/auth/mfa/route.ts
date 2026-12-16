@@ -1,11 +1,6 @@
+import { jsonError, jsonOk, parseBodyWithSchema, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  jsonError,
-  jsonOk,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { beginTotpEnrollment, confirmTotpEnrollment, disableMfa } from "@/lib/services/auth";
 
 
@@ -15,10 +10,7 @@ const mfaActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("disable"), password: z.string().max(128).optional(), code: z.string().max(6).optional() }),
 ]);
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const POST = withRateLimit("mfa", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, mfaActionSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -40,4 +32,4 @@ export async function POST(req: NextRequest) {
     return jsonError("Current password and a fresh authenticator code are required.", 403);
   }
   return jsonOk({ mfaEnabled: false });
-}
+});

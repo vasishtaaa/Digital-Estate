@@ -1,16 +1,9 @@
+import { jsonOk, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  jsonOk,
-  toErrorResponse,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getPrimaryEstateForOwner } from "@/lib/services/access-control";
 import { buildScopedTrustGraph } from "@/lib/services/trust-graph";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const estateId =
     req.nextUrl.searchParams.get("estateId") ||
     (await getPrimaryEstateForOwner(auth.user.id))?.id;
@@ -22,4 +15,4 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

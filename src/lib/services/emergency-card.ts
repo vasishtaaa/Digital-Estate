@@ -95,7 +95,7 @@ export async function getSanitizedPublicEmergencyCard(token: string): Promise<{
     estateId: card.estate_id,
     actorEmail: "anonymous",
     actorRole: "public",
-    action: "emergency_card.view",
+    action: "emergency_card.viewed",
     resourceType: "emergency_card",
     resourceId: card.id,
     status: "success",

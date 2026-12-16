@@ -21,22 +21,50 @@ import { StatusPill } from "@/components/ui/status-pill";
 import type { Beneficiary } from "@/types/database";
 import { formatDateTime } from "@/lib/utils";
 
-interface DecryptedLegacyItem {
+interface LegacySummary {
   id: string;
   beneficiary_id: string;
   beneficiary_name: string;
   title: string;
-  body: string;
   release_condition: string;
   status: string;
   attachment_filename: string | null;
   created_at: string;
 }
 
+function LetterBody({ id }: { id: string }) {
+  const [text, setText] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  async function openLetter() {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/legacy-messages/" + id, { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      setText((await response.json()).body);
+    } catch {
+      toast({ kind: "error", title: "Could not open this letter" });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button type="button" size="sm" variant="secondary" disabled={loading}
+        onClick={() => text === null ? void openLetter() : setText(null)}>
+        {loading ? "Opening…" : text === null ? "Open letter" : "Hide letter"}
+      </Button>
+      {text !== null && <p className="whitespace-pre-wrap rounded-lg border border-line bg-surface-muted p-3.5 text-sm">{text}</p>}
+    </div>
+  );
+}
+
 export default function LegacyMessagesPage() {
   const { toast } = useToast();
   const [estateId, setEstateId] = useState("");
-  const [messages, setMessages] = useState<DecryptedLegacyItem[]>([]);
+  const [messages, setMessages] = useState<LegacySummary[]>([]);
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -280,9 +308,7 @@ export default function LegacyMessagesPage() {
                     confirmLabel="Delete letter" onConfirm={() => deleteMessage(m.id)} />
                 </div>
               </div>
-              <p className="text-sm whitespace-pre-wrap rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
-                {m.body}
-              </p>
+              <LetterBody id={m.id} />
               {m.attachment_filename && (
                 <a
                   href={`/api/legacy-messages/${m.id}?attachment=1`}

@@ -1,15 +1,7 @@
-import { parseUuidParam } from "@/lib/api/http";
+import { enforceIdentityLimit, enforceRateLimit, jsonError, jsonOk, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { summarizeEvidence } from "@/lib/api/request-summary";
 import { readUploadForm } from "@/lib/api/upload";
-import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  enforceRateLimit,
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { uploadVerificationEvidence } from "@/lib/services/verification";
 import type { EvidenceDocumentType } from "@/types/database";
 
@@ -20,15 +12,14 @@ const VALID_DOC_TYPES = new Set<EvidenceDocumentType>([
   "other",
 ]);
 
-export async function POST(
+export const POST = withRateLimit("upload", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ requestId: string }> }
-) {
+) => {
   const limited = await enforceRateLimit(req, "evidence:upload", 15, 60_000);
   if (limited) return limited;
 
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
 
   const { requestId } = await context.params;
   const invalidId = parseUuidParam(requestId);
@@ -67,4 +58,4 @@ export async function POST(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

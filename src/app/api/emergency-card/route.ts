@@ -1,13 +1,8 @@
+import { jsonError, jsonOk, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { getAppUrl } from "@/lib/config";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { upsertOwnerEmergencyCard } from "@/lib/services/emergency-card";
@@ -17,10 +12,7 @@ const cardPayloadSchema = updateEmergencyCardSchema.extend({
   rotateToken: z.boolean().optional(),
 });
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const estateId = req.nextUrl.searchParams.get("estateId");
   const estate = estateId
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
@@ -42,12 +34,9 @@ export async function GET(req: NextRequest) {
   });
 
   return jsonOk({ estate, card, qrDataUrl, publicUrl });
-}
+});
 
-export async function PUT(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const PUT = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const raw = await req.json().catch(() => null);
   const parsed = cardPayloadSchema.safeParse(raw);
   if (!parsed.success) {
@@ -60,4 +49,4 @@ export async function PUT(req: NextRequest) {
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});

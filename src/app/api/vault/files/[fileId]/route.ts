@@ -1,28 +1,17 @@
-import { parseUuidParam } from "@/lib/api/http";
+import { jsonError, jsonOk, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { downloadDisposition } from "@/lib/api/upload";
-import { enforceIdentityLimit } from "@/lib/api/http";
 import { NextRequest, NextResponse } from "next/server";
-import {
-  jsonError,
-  jsonOk,
-  toErrorResponse,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { requireEstateOwner } from "@/lib/services/access-control";
 import { decryptAuthorizedAssetFile } from "@/lib/services/vault";
 import { cleanupEncryptedBlob } from "@/lib/storage/private-storage";
 import { recordAuditEvent } from "@/lib/services/audit";
 
-export async function GET(
+export const GET = withRateLimit("download", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ fileId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-  const throttled = await enforceIdentityLimit("decrypt", auth.user.id, 30, 60000);
-  if (throttled) return throttled;
-
+) => {
   const { fileId } = await context.params;
   const invalidId = parseUuidParam(fileId);
   if (invalidId) return invalidId;
@@ -52,15 +41,13 @@ export async function GET(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});
 
-export async function DELETE(
+export const DELETE = withRateLimit("default.write", async (
+  auth,
   _req: NextRequest,
   context: { params: Promise<{ fileId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { fileId } = await context.params;
   const invalidId = parseUuidParam(fileId);
   if (invalidId) return invalidId;
@@ -86,4 +73,4 @@ export async function DELETE(
   } catch (err) {
     return toErrorResponse(err);
   }
-}
+});
