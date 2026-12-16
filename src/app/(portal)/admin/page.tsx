@@ -5,6 +5,8 @@ import { Shield, Users, Activity, AlertOctagon } from "lucide-react";
 import { Badge, Button, Card, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatBytes, formatDateTime } from "@/lib/utils";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import { localeForLanguage } from "@/i18n/format";
 
 interface AdminOverview {
   stats: {
@@ -47,6 +49,7 @@ interface AdminOverview {
 
 export default function AdminDashboardPage() {
   const { toast } = useToast();
+  const { language } = useAccessibility();
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,7 +74,10 @@ export default function AdminDashboardPage() {
         setLoading(false);
       })
       .catch(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setError("Could not load administrator data. Check your connection and try again.");
+          setLoading(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -194,11 +200,11 @@ export default function AdminDashboardPage() {
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
-              <th className="py-2 pr-4">User</th>
-              <th className="py-2 pr-4">Role</th>
-              <th className="py-2 pr-4">Status</th>
-              <th className="py-2 pr-4">MFA</th>
-              <th className="py-2 text-right">Action</th>
+              <th scope="col" className="py-2 pr-4">User</th>
+              <th scope="col" className="py-2 pr-4">Role</th>
+              <th scope="col" className="py-2 pr-4">Status</th>
+              <th scope="col" className="py-2 pr-4">MFA</th>
+              <th scope="col" className="py-2 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)]">
@@ -302,7 +308,7 @@ export default function AdminDashboardPage() {
                     {l.status}
                   </Badge>
                   <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">
-                    {formatDateTime(l.created_at)}
+                    {formatDateTime(l.created_at, localeForLanguage(language))}
                   </p>
                 </div>
               </div>

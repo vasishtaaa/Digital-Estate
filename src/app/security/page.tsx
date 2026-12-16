@@ -81,9 +81,9 @@ export default function SecurityPage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-[var(--border)] text-[var(--text-secondary)] font-mono uppercase">
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Threat Vector</th>
-                  <th className="py-3 px-4">Mitigation</th>
+                  <th scope="col" className="py-3 px-4">Category</th>
+                  <th scope="col" className="py-3 px-4">Threat Vector</th>
+                  <th scope="col" className="py-3 px-4">Mitigation</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">

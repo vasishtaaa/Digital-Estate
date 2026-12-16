@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
   const qrDataUrl = await QRCode.toDataURL(publicUrl, {
     width: 280,
     margin: 2,
-    color: { dark: "#09090B", light: "#FAFAFA" },
+    color: { dark: "#0B0B0C", light: "#FFFFFF" },
   });
 
   return jsonOk({ estate, card, qrDataUrl, publicUrl, publicAccessLog });

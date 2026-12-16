@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -35,13 +36,16 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] px-4">
+    <main aria-labelledby="forgot-password-heading" className="min-h-screen flex items-center justify-center bg-[var(--bg)] px-4 py-12">
       <div className="w-full max-w-md space-y-6">
+        <AccessibilityControls className="justify-center" />
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex justify-center">
             <DigitalEstateLogo />
           </Link>
-          <h1 className="text-2xl font-semibold pt-2">Recover account access</h1>
+          <h1 id="forgot-password-heading" className="text-2xl font-semibold pt-2">
+            Recover account access
+          </h1>
         </div>
         <Card>
           <form onSubmit={submit} className="space-y-4">
@@ -50,6 +54,7 @@ export default function ForgotPasswordPage() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -80,6 +85,6 @@ export default function ForgotPasswordPage() {
           </div>
         </Card>
       </div>
-    </div>
+    </main>
   );
 }

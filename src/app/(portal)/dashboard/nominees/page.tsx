@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Button, Card, Skeleton } from "@/components/ui/primitives";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 interface NomineeAsset {
   id: string;
@@ -13,6 +14,7 @@ interface NomineeAsset {
 }
 
 export default function NomineeCheckerPage() {
+  const { t } = useAccessibility();
   const [assets, setAssets] = useState<NomineeAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,12 +24,12 @@ export default function NomineeCheckerPage() {
     fetch("/api/nominee-checker")
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error ?? "Could not check nominees.");
+        if (!response.ok) throw new Error(data.error ?? t("nomineeCheckFailed"));
         if (!cancelled) setAssets(data.assets);
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "Could not check nominees.");
+          setError(cause instanceof Error ? cause.message : t("nomineeCheckFailed"));
         }
       })
       .finally(() => {
@@ -44,18 +46,16 @@ export default function NomineeCheckerPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Nominee Mismatch Checker</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("nomineeMismatchChecker")}</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Compare the nominee recorded by each institution with beneficiaries
-          who have accepted your DigitalEstate plan. This does not change any
-          institution&apos;s official nomination.
+          {t("nomineeCheckerDescription")}
         </p>
       </div>
       {error ? (
         <div role="alert">
           <Card className="space-y-3">
             <p className="text-sm text-rose-500">{error}</p>
-            <Button variant="secondary" onClick={() => window.location.reload()}>Retry</Button>
+            <Button variant="secondary" onClick={() => window.location.reload()}>{t("retry")}</Button>
           </Card>
         </div>
       ) : (
@@ -65,17 +65,16 @@ export default function NomineeCheckerPage() {
               <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-500" />
               <div>
                 <h2 className="font-semibold">
-                  {mismatches.length} nominee{mismatches.length === 1 ? "" : "s"} need review
+                  {mismatches.length} {t("nomineesNeedReview")}
                 </h2>
                 <p className="text-sm text-[var(--text-secondary)]">
-                  These names do not match an accepted beneficiary. Update the
-                  institution directly if its nomination is out of date.
+                  {t("nomineeMismatchDescription")}
                 </p>
               </div>
             </Card>
           )}
           {assets.length === 0 ? (
-            <Card className="text-sm text-[var(--text-secondary)]">No vault assets to check yet.</Card>
+            <Card className="text-sm text-[var(--text-secondary)]">{t("noVaultAssetsToCheck")}</Card>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {assets.map((asset) => (
@@ -90,12 +89,12 @@ export default function NomineeCheckerPage() {
                       <h2 className="font-semibold">{asset.name}</h2>
                       <p className="mt-1 text-sm text-[var(--text-secondary)]">
                         {asset.nominee
-                          ? `Institution nominee: ${asset.nominee}`
-                          : "No institutional nominee recorded"}
+                          ? `${t("institutionNominee")}: ${asset.nominee}`
+                          : t("noInstitutionalNominee")}
                       </p>
                       {asset.nominee && (
                         <p className={`mt-1 text-xs ${asset.matchesPlan ? "text-emerald-500" : "text-rose-500"}`}>
-                          {asset.matchesPlan ? "Matches an accepted beneficiary" : "Does not match an accepted beneficiary"}
+                          {asset.matchesPlan ? t("matchesAcceptedBeneficiary") : t("doesNotMatchBeneficiary")}
                         </p>
                       )}
                     </div>
@@ -104,7 +103,7 @@ export default function NomineeCheckerPage() {
                     href={`/dashboard/vault/${asset.id}`}
                     className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--accent-hover)] hover:underline"
                   >
-                    {asset.nominee ? "Review record" : "Record institutional nominee"}
+                    {asset.nominee ? t("reviewRecord") : t("recordInstitutionalNominee")}
                   </Link>
                 </Card>
               ))}

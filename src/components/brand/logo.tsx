@@ -24,34 +24,19 @@ export function DigitalEstateLogo({
         className="shrink-0"
       >
         <path
-          d="M21 5H43L59 21V43L43 59H21L5 43V21L21 5Z"
-          className="fill-zinc-950 dark:fill-zinc-900 stroke-zinc-700 dark:stroke-zinc-700"
-          strokeWidth="2"
+          d="M12 58V29a20 20 0 0 1 40 0v29"
+          stroke="#EFCB7D"
+          strokeWidth="7"
+          strokeLinecap="round"
         />
-        <path
-          d="M23.5 11H40.5L53 23.5V40.5L40.5 53H23.5L11 40.5V23.5L23.5 11Z"
-          stroke="#10B981"
-          strokeWidth="1.75"
-          strokeOpacity="0.75"
-        />
-        <path
-          d="M32 19L43 37H21L32 19Z"
-          stroke="#10B981"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <circle cx="32" cy="19" r="3.2" fill="#10B981" />
-        <circle cx="21" cy="37" r="3" fill="#FAFAFA" stroke="#10B981" strokeWidth="1.5" />
-        <circle cx="43" cy="37" r="3" fill="#FAFAFA" stroke="#10B981" strokeWidth="1.5" />
-        <rect x="29.5" y="39.5" width="5" height="7.5" rx="2.5" fill="#10B981" />
+        <path d="M32 20v-8" stroke="#EFCB7D" strokeWidth="5" strokeLinecap="round" />
+        <circle cx="32" cy="29" r="4" fill="#EFCB7D" />
+        <path d="M30 32h4l2 11h-8l2-11Z" fill="#EFCB7D" />
       </svg>
       {showWordmark && (
         <span className="flex flex-col leading-none">
-          <span className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
+          <span className="text-[18px] font-semibold tracking-tight text-[var(--text-primary)]">
             DigitalEstate
-          </span>
-          <span className="text-[9px] font-medium tracking-[0.14em] text-emerald-500 uppercase mt-0.5">
-            Legacy Vault
           </span>
         </span>
       )}

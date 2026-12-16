@@ -57,8 +57,8 @@ export async function upsertOwnerEmergencyCard(
     width: 280,
     margin: 2,
     color: {
-      dark: "#09090B",
-      light: "#FAFAFA",
+      dark: "#0B0B0C",
+      light: "#FFFFFF",
     },
   });
 

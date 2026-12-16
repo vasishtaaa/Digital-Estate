@@ -16,24 +16,20 @@ import type {
   PlanHealth,
   PlanSimulationData,
 } from "@/lib/services/plan-intelligence";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 interface IntelligenceResponse {
   planHealth: PlanHealth;
   simulation: PlanSimulationData;
 }
 
-const PERMISSION_LABELS: Record<string, string> = {
-  view: "View only",
-  download: "Download only",
-  view_and_download: "View and download",
-};
-
-function formatSimulationTime(timestamp: number | null): string {
-  if (timestamp === null || !Number.isFinite(timestamp)) return "time not configured";
+function formatSimulationTime(timestamp: number | null, unavailable: string): string {
+  if (timestamp === null || !Number.isFinite(timestamp)) return unavailable;
   return `${new Date(timestamp).toISOString().replace("T", " ").slice(0, 16)} UTC`;
 }
 
 function EmergencySimulator({ data }: { data: PlanSimulationData }) {
+  const { t } = useAccessibility();
   const eligibleBeneficiaries = data.beneficiaries.filter(
     (beneficiary) => beneficiary.status === "accepted" && beneficiary.hasAccount
   );
@@ -70,10 +66,9 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
       <div className="flex items-start gap-3">
         <FlaskConical className="mt-0.5 size-5 shrink-0 text-[var(--accent-hover)]" />
         <div>
-          <h2 className="text-lg font-semibold">Emergency Simulator</h2>
+          <h2 className="text-lg font-semibold">{t("emergencySimulator")}</h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Read-only what-if. Choose a beneficiary to see the sequence and the
-            exact assets and permission levels that could be granted.
+            {t("emergencySimulatorDescription")}
           </p>
         </div>
       </div>
@@ -83,7 +78,7 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
           htmlFor="simulation-beneficiary"
           className="text-sm font-medium"
         >
-          Simulate an emergency for
+          {t("simulateEmergencyFor")}
         </label>
         <select
           id="simulation-beneficiary"
@@ -92,7 +87,7 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
           className="min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"
         >
           {data.beneficiaries.length === 0 && (
-            <option value="">No beneficiaries listed</option>
+            <option value="">{t("noBeneficiariesListed")}</option>
           )}
           {data.beneficiaries.map((item) => (
             <option key={item.id} value={item.id}>
@@ -104,37 +99,36 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
 
       <ol className="space-y-3">
         <li className="rounded-xl border border-[var(--border)] p-4">
-          <p className="font-semibold">1. Normal operation <span className="font-normal text-[var(--text-secondary)]">— now</span></p>
+          <p className="font-semibold">1. {t("normalOperation")} <span className="font-normal text-[var(--text-secondary)]">— {t("now")}</span></p>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Only the owner accesses the encrypted vault. No beneficiary grants exist.
+            {t("normalOperationDescription")}
           </p>
         </li>
         <li className="rounded-xl border border-[var(--border)] p-4">
-          <p className="font-semibold">2. Check-in missed <span className="font-normal text-[var(--text-secondary)]">— {formatSimulationTime(checkinDueAt)}</span></p>
+          <p className="font-semibold">2. {t("checkinMissed")} <span className="font-normal text-[var(--text-secondary)]">— {formatSimulationTime(checkinDueAt, t("timeNotConfigured"))}</span></p>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            A {data.gracePeriodDays}-day grace period starts. No files are unlocked or released.
+            {t("gracePeriodStarts")} {data.gracePeriodDays} {t("dayGracePeriod")} {t("noFilesUnlocked")}
           </p>
         </li>
         <li className="rounded-xl border border-[var(--border)] p-4">
-          <p className="font-semibold">3. Grace period expires <span className="font-normal text-[var(--text-secondary)]">— {formatSimulationTime(graceExpiresAt)}</span></p>
+          <p className="font-semibold">3. {t("gracePeriodExpires")} <span className="font-normal text-[var(--text-secondary)]">— {formatSimulationTime(graceExpiresAt, t("timeNotConfigured"))}</span></p>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            The estate moves to verification required and trusted verifiers are alerted.
-            Vault files remain encrypted.
+            {t("estateRequiresVerification")} {t("vaultFilesRemainEncrypted")}
           </p>
         </li>
         <li className="rounded-xl border border-[var(--border)] p-4">
-          <p className="font-semibold">4. Beneficiary submits a request <span className="font-normal text-[var(--text-secondary)]">— immediately after grace expires in this projection</span></p>
+          <p className="font-semibold">4. {t("beneficiarySubmitsRequest")} <span className="font-normal text-[var(--text-secondary)]">— {t("immediatelyAfterGraceProjection")}</span></p>
           {beneficiary ? (
             <>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
                 {beneficiary.name}{" "}
                 {!beneficiary.hasAccount
-                  ? "cannot submit: no linked account."
+                  ? t("cannotSubmitNoAccount")
                   : beneficiary.status !== "accepted"
-                    ? `cannot submit while their relationship is ${beneficiary.status}.`
+                    ? `${t("cannotSubmitRelationship")} ${beneficiary.status}.`
                     : canRequest
-                      ? "can request only these assigned assets:"
-                      : "has no active asset permissions to request."}
+                      ? t("canRequestAssignedAssets")
+                      : t("noActiveAssetPermissions")}
               </p>
               {beneficiary.assignedAssets.length > 0 && (
                 <ul className="mt-2 space-y-1 text-sm">
@@ -142,7 +136,7 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
                     <li key={asset.id} className="flex flex-wrap justify-between gap-2">
                       <span>{asset.name}</span>
                       <span className="text-[var(--text-secondary)]">
-                        {PERMISSION_LABELS[asset.permission]}
+                        {t(asset.permission === "view" ? "viewOnly" : asset.permission === "download" ? "downloadOnly" : "viewDownload")}
                       </span>
                     </li>
                   ))}
@@ -151,36 +145,35 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
             </>
           ) : (
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              No beneficiary can submit a request until one is added and accepted.
+              {t("noBeneficiaryCanSubmit")}
             </p>
           )}
         </li>
         <li className="rounded-xl border border-[var(--border)] p-4">
-          <p className="font-semibold">5. Independent verifier review <span className="font-normal text-[var(--text-secondary)]">— {formatSimulationTime(graceExpiresAt)} if all approvals are immediate; requires {data.requiredApprovals} approval{data.requiredApprovals === 1 ? "" : "s"}</span></p>
+          <p className="font-semibold">5. {t("independentVerifierReview")} <span className="font-normal text-[var(--text-secondary)]">— {formatSimulationTime(graceExpiresAt, t("timeNotConfigured"))} {t("immediateApprovalsRequire")} {data.requiredApprovals} {t("approvals")}</span></p>
           {data.acceptedVerifiers.length > 0 ? (
             <ul className="mt-2 space-y-1 text-sm text-[var(--text-secondary)]">
               {data.acceptedVerifiers.map((verifier) => (
                 <li key={`${verifier.name}-${verifier.group}`}>
-                  {verifier.name} · {verifier.group} group
+                  {verifier.name} · {verifier.group} {t("group")}
                 </li>
               ))}
             </ul>
           ) : (
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              No accepted verifiers are available.
+              {t("noAcceptedVerifiers")}
             </p>
           )}
           <p className="mt-2 text-sm text-[var(--text-secondary)]">
             {quorumCanBeMet
-              ? "Assuming the required independent approvals are granted, the waiting period begins. Rejection, more evidence, or an owner veto prevents release."
-              : "The current accepted verifier count or independence groups cannot satisfy quorum, so this scenario cannot proceed to release."}
+              ? t("approvalsBeginWaitingPeriod")
+              : t("quorumCannotBeMet")}
           </p>
         </li>
         <li className="rounded-xl border border-[var(--border)] p-4">
-          <p className="font-semibold">6. Waiting period <span className="font-normal text-[var(--text-secondary)]">— until {formatSimulationTime(releaseAt)}</span></p>
+          <p className="font-semibold">6. {t("waitingPeriod")} <span className="font-normal text-[var(--text-secondary)]">— {t("until")} {formatSimulationTime(releaseAt, t("timeNotConfigured"))}</span></p>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            The request remains cancellable by the owner until the waiting period expires.
-            No grant is issued early.
+            {t("requestCancellableUntilWaitEnds")}
           </p>
         </li>
         <li className={`rounded-xl border p-4 ${canReceive ? "border-emerald-500/40 bg-emerald-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
@@ -190,20 +183,19 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
             ) : (
               <AlertTriangle className="size-4 text-amber-500" />
             )}
-            7. Release outcome <span className="font-normal text-[var(--text-secondary)]">— {formatSimulationTime(releaseAt)}</span>
+            7. {t("releaseOutcome")} <span className="font-normal text-[var(--text-secondary)]">— {formatSimulationTime(releaseAt, t("timeNotConfigured"))}</span>
           </p>
           {canReceive && beneficiary ? (
             <>
               <p className="mt-1 text-sm">
-                {beneficiary.name} receives time-limited (30-day) access only to
-                the following still-assigned assets:
+                {beneficiary.name} {t("receivesLimitedAccess")}
               </p>
               <ul className="mt-2 space-y-1 text-sm">
                 {beneficiary.assignedAssets.map((asset) => (
                   <li key={asset.id} className="flex flex-wrap justify-between gap-2">
                     <span>{asset.name}</span>
                     <span className="text-[var(--text-secondary)]">
-                      {PERMISSION_LABELS[asset.permission]}
+                      {t(asset.permission === "view" ? "viewOnly" : asset.permission === "download" ? "downloadOnly" : "viewDownload")}
                     </span>
                   </li>
                 ))}
@@ -211,26 +203,21 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
             </>
           ) : (
             <p className="mt-1 text-sm">
-              No access grant is issued in this scenario. The beneficiary needs
-              an accepted linked account and active assignments, and the verifier
-              quorum must be achievable.
+              {t("noAccessGrantScenario")}
             </p>
           )}
         </li>
       </ol>
 
       <p className="rounded-lg bg-[var(--surface-muted)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-        Simulation only: this screen makes read-only requests and creates no
-        emergency request, approval, grant, notification, or file change.
-        Timeline assumes the selected beneficiary submits immediately after
-        grace expires and every required verifier approves immediately; actual
-        review and owner action can delay or prevent release.
+        {t("simulationDisclaimer")}
       </p>
     </Card>
   );
 }
 
 export default function TrustGraphPage() {
+  const { t } = useAccessibility();
   const [graph, setGraph] = useState<TrustGraphData | null>(null);
   const [intelligence, setIntelligence] = useState<IntelligenceResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -242,19 +229,19 @@ export default function TrustGraphPage() {
       .then(async ([graphResponse, readinessResponse]) => {
         if (cancelled) return;
         if (!graphResponse.ok) {
-          throw new Error("Unable to load trust graph.");
+          throw new Error(t("trustGraphLoadFailed"));
         }
         setGraph((await graphResponse.json()) as TrustGraphData);
         if (readinessResponse.ok) {
           setIntelligence((await readinessResponse.json()) as IntelligenceResponse);
         } else if (readinessResponse.status !== 403) {
-          throw new Error("Unable to load plan intelligence.");
+          throw new Error(t("planIntelligenceLoadFailed"));
         }
         setLoading(false);
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "Unable to load plan intelligence.");
+          setError(cause instanceof Error ? cause.message : t("planIntelligenceLoadFailed"));
           setLoading(false);
         }
       });
@@ -292,7 +279,7 @@ export default function TrustGraphPage() {
     return (
       <Card>
         <p className="text-sm text-[var(--text-secondary)]">
-          {error ?? "Unable to load trust graph."}
+          {error ?? t("trustGraphLoadFailed")}
         </p>
       </Card>
     );
@@ -310,11 +297,10 @@ export default function TrustGraphPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Plan Intelligence &amp; Trust Graph
+          {t("planIntelligenceTrustGraph")}
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Find plan conflicts, inspect relationships, and preview an emergency
-          release path without changing estate data.
+          {t("planIntelligenceDescription")}
         </p>
       </div>
 
@@ -324,18 +310,17 @@ export default function TrustGraphPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 id="plan-health-heading" className="text-lg font-semibold">
-                  Plan Health Score
+                  {t("planHealthScore")}
                 </h2>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  A practical score based on unresolved assignment, account,
-                  verifier, and document-freshness conflicts.
+                  {t("planHealthDescription")}
                 </p>
               </div>
               <Badge tone={scoreTone}>{planHealth.score} / 100</Badge>
             </div>
             <div
               role="progressbar"
-              aria-label="Plan Health Score"
+              aria-label={t("planHealthScore")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={planHealth.score}
@@ -355,11 +340,11 @@ export default function TrustGraphPage() {
               ) : (
                 <AlertTriangle className="size-4 text-amber-500" />
               )}
-              Conflicts to resolve
+              {t("conflictsToResolve")}
             </h3>
             {planHealth.conflicts.length === 0 ? (
               <p className="text-sm text-[var(--text-secondary)]">
-                No plan conflicts detected.
+                {t("noPlanConflicts")}
               </p>
             ) : (
               <ul className="divide-y divide-[var(--border)]">
@@ -381,23 +366,21 @@ export default function TrustGraphPage() {
                       href={conflict.href}
                       className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[var(--accent-hover)] hover:underline"
                     >
-                      Fix <ArrowRight className="size-4" />
+                      {t("fix")} <ArrowRight className="size-4" />
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
             <p className="text-xs text-[var(--text-secondary)]">
-              Records older than {planHealth.staleAfterDays} days are flagged for
-              review. The score is an organizational indicator, not legal or
-              financial advice.
+              {t("recordsOlderThan")} {planHealth.staleAfterDays} {t("daysFlaggedForReview")}
             </p>
           </Card>
         </section>
       )}
 
-      <section aria-label="Interactive trust graph">
-        <h2 className="mb-3 text-lg font-semibold">Trust Graph</h2>
+      <section aria-label={t("interactiveTrustGraph")}>
+        <h2 className="mb-3 text-lg font-semibold">{t("trustGraph")}</h2>
         <TrustGraphCanvas graph={graphWithIssues} heightClass="h-[620px]" />
       </section>
 
@@ -406,7 +389,7 @@ export default function TrustGraphPage() {
       ) : (
         <Card>
           <p className="text-sm text-[var(--text-secondary)]">
-            Plan health and emergency simulation are available to the estate owner.
+            {t("ownerPlanHealthAvailable")}
           </p>
         </Card>
       )}

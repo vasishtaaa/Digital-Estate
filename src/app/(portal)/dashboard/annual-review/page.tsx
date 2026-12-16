@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock3 } from "lucide-react";
 import { Badge, Button, Card, Skeleton } from "@/components/ui/primitives";
 import { formatDateTime } from "@/lib/utils";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 interface AnnualReviewData {
   estate: { id: string; name: string };
@@ -24,6 +25,7 @@ interface AnnualReviewData {
 }
 
 export default function AnnualReviewPage() {
+  const { t } = useAccessibility();
   const [report, setReport] = useState<AnnualReviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -32,7 +34,7 @@ export default function AnnualReviewPage() {
   const fetchReport = useCallback(async () => {
     const response = await fetch("/api/annual-review");
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error ?? "Could not load annual report.");
+    if (!response.ok) throw new Error(data.error ?? t("annualReportLoadFailed"));
     return data as AnnualReviewData;
   }, []);
 
@@ -42,7 +44,7 @@ export default function AnnualReviewPage() {
       setReport(await fetchReport());
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load annual report.");
+      setError(cause instanceof Error ? cause.message : t("annualReportLoadFailed"));
     } finally {
       setLoading(false);
     }
@@ -78,10 +80,10 @@ export default function AnnualReviewPage() {
         body: JSON.stringify({ estateId: report.estate.id }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not record review.");
+      if (!response.ok) throw new Error(data.error ?? t("reviewRecordFailed"));
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not record review.");
+      setError(cause instanceof Error ? cause.message : t("reviewRecordFailed"));
     } finally {
       setSaving(false);
     }
@@ -93,7 +95,7 @@ export default function AnnualReviewPage() {
       <div role="alert">
         <Card className="space-y-3">
           <p className="text-sm text-rose-500">{error}</p>
-          <Button variant="secondary" onClick={() => void load()}>Try again</Button>
+          <Button variant="secondary" onClick={() => void load()}>{t("tryAgain")}</Button>
         </Card>
       </div>
     );
@@ -108,9 +110,9 @@ export default function AnnualReviewPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Annual Plan Health Report</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("annualPlanHealthReport")}</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Yearly review for {report.estate.name}: stale records and verifier response risks.
+          {t("yearlyReviewFor")} {report.estate.name}: {t("staleRecordsVerifierRisks")}
         </p>
       </div>
       {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
@@ -121,26 +123,26 @@ export default function AnnualReviewPage() {
           <CheckCircle2 className="size-5 text-emerald-500" />
         )}
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{report.due ? "Annual review is due" : "Review is up to date"}</p>
+          <p className="font-semibold">{report.due ? t("annualReviewDue") : t("reviewUpToDate")}</p>
           <p className="text-sm text-[var(--text-secondary)]">
-            Last reviewed {formatDateTime(report.reviewedAt)} · Next due {formatDateTime(report.nextReviewDueAt)}
+            {t("lastReviewed")} {formatDateTime(report.reviewedAt)} · {t("nextDue")} {formatDateTime(report.nextReviewDueAt)}
           </p>
         </div>
         <Badge tone={totalFindings > 0 ? "amber" : "emerald"}>
-          {totalFindings} finding{totalFindings === 1 ? "" : "s"}
+          {totalFindings} {t("findings")}
         </Badge>
         <Button type="button" disabled={saving} onClick={() => void markReviewed()}>
-          {saving ? "Recording..." : "Mark review complete"}
+          {saving ? t("recording") : t("markReviewComplete")}
         </Button>
       </Card>
 
       <Card className="space-y-3">
         <h2 className="flex items-center gap-2 font-semibold">
           <Clock3 className="size-4 text-amber-500" />
-          Stale vault records (365+ days)
+          {t("staleVaultRecords")}
         </h2>
         {report.staleAssets.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">No stale asset records found.</p>
+          <p className="text-sm text-[var(--text-secondary)]">{t("noStaleAssetRecords")}</p>
         ) : (
           <ul className="divide-y divide-[var(--border)]">
             {report.staleAssets.map((asset) => (
@@ -148,7 +150,7 @@ export default function AnnualReviewPage() {
                 <Link href={`/dashboard/vault/${asset.id}`} className="font-medium text-[var(--accent-hover)] hover:underline">
                   {asset.name}
                 </Link>
-                <span className="text-xs text-[var(--text-secondary)]">Updated {formatDateTime(asset.updated_at)}</span>
+                <span className="text-xs text-[var(--text-secondary)]">{t("updated")} {formatDateTime(asset.updated_at)}</span>
               </li>
             ))}
           </ul>
@@ -156,49 +158,49 @@ export default function AnnualReviewPage() {
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="font-semibold">Verifier invitations without a response</h2>
+        <h2 className="font-semibold">{t("verifierInvitationsNoResponse")}</h2>
         <p className="text-xs text-[var(--text-secondary)]">
-          Invites older than {report.invitationResponseWindowDays} days are included.
+          {t("invitesOlderThan")} {report.invitationResponseWindowDays} {t("daysIncluded")}
         </p>
         {report.unansweredInvites.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">No unanswered verifier invitations found.</p>
+          <p className="text-sm text-[var(--text-secondary)]">{t("noUnansweredInvites")}</p>
         ) : (
           <ul className="divide-y divide-[var(--border)]">
             {report.unansweredInvites.map((verifier) => (
               <li key={verifier.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
                 <span>{verifier.name}</span>
-                <span className="text-[var(--text-secondary)]">{verifier.daysWaiting} days waiting</span>
+                <span className="text-[var(--text-secondary)]">{verifier.daysWaiting} {t("daysWaiting")}</span>
               </li>
             ))}
           </ul>
         )}
         <Link href="/dashboard/verifiers" className="inline-flex min-h-11 items-center text-sm text-[var(--accent-hover)] hover:underline">
-          Review verifier appointments
+          {t("reviewVerifierAppointments")}
         </Link>
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="font-semibold">Open cases awaiting verifier votes</h2>
+        <h2 className="font-semibold">{t("openCasesAwaitingVotes")}</h2>
         <p className="text-xs text-[var(--text-secondary)]">
-          Accepted verifiers without a vote after {report.verifierResponseWindowHours} hours are listed.
+          {t("verifiersNoVoteAfter")} {report.verifierResponseWindowHours} {t("hoursAreListed")}
         </p>
         {report.unresponsiveVotes.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">No unresponsive verifier votes found.</p>
+          <p className="text-sm text-[var(--text-secondary)]">{t("noUnresponsiveVotes")}</p>
         ) : (
           report.unresponsiveVotes.map((caseItem) => (
             <div key={caseItem.requestId} className="border-t border-[var(--border)] pt-3">
               <Link href="/dashboard/requests" className="text-sm font-medium text-[var(--accent-hover)] hover:underline">
-                Request {caseItem.requestId.slice(0, 8)} · {caseItem.status.replaceAll("_", " ")}
+                {t("requestLabel")} {caseItem.requestId.slice(0, 8)} · {caseItem.status.replaceAll("_", " ")}
               </Link>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                No vote from {caseItem.verifiers.map((verifier) => verifier.name).join(", ")}.
+                {t("noVoteFrom")} {caseItem.verifiers.map((verifier) => verifier.name).join(", ")}.
               </p>
             </div>
           ))
         )}
       </Card>
       <p className="text-xs text-[var(--text-secondary)]">
-        This report is an organizational reminder, not legal, medical, or financial advice.
+        {t("annualReviewDisclaimer")}
       </p>
     </div>
   );

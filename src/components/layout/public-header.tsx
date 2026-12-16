@@ -5,17 +5,21 @@ import Link from "next/link";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { useTheme } from "@/components/providers/theme-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+import type { MessageKey } from "@/i18n/messages";
 
 
 const NAV_LINKS = [
-  { href: "/about", label: "About" },
-  { href: "/how-it-works", label: "How It Works" },
-  { href: "/security", label: "Security & Privacy" },
+  { href: "/about", label: "aboutLink" },
+  { href: "/how-it-works", label: "howItWorksLink" },
+  { href: "/security", label: "securityPrivacyLink" },
 
-];
+] as const satisfies ReadonlyArray<{ href: string; label: MessageKey }>;
 
 export function PublicHeader() {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useAccessibility();
   const menuButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -27,55 +31,56 @@ export function PublicHeader() {
           menuButton.current?.focus();
         }
       }}
-      className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+      className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]">
+      <div className="mx-auto flex h-[74px] max-w-6xl items-center justify-between px-4 sm:px-6 lg:h-16">
         <Link href="/" aria-label="DigitalEstate home">
-          <DigitalEstateLogo className="max-[360px]:[&>span]:hidden" />
+          <DigitalEstateLogo size={40} className="max-[350px]:[&>span]:hidden" />
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-7">
+        <nav className="hidden xl:flex items-center gap-7">
           {NAV_LINKS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              className="text-sm text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
             >
-              {item.label}
+              {t(item.label)}
             </Link>
           ))}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-2.5">
+        <div className="hidden xl:flex items-center gap-2.5">
+          <AccessibilityControls className="mr-2" />
           <button
             type="button"
             onClick={toggleTheme}
-            className="h-9 w-9 rounded-lg border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-zinc-500/10"
-            aria-label="Toggle color theme"
+            className="h-12 w-12 rounded-2xl border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent)]"
+            aria-label={t("switchColorMode")}
           >
             {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
-          <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-semibold">Sign in</Link>
-          <Link href="/register" className="bg-[var(--text-primary)] text-[var(--bg)] inline-flex px-4 min-h-11 items-center justify-center rounded text-sm font-semibold">Create Estate</Link>
+          <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded-lg border border-[var(--border)] text-sm font-semibold hover:border-[var(--accent)] hover:text-[var(--accent)]">{t("signIn")}</Link>
+          <Link href="/register" className="bg-[var(--accent)] text-[#0B0B0C] inline-flex px-4 min-h-11 items-center justify-center rounded-lg text-sm font-bold hover:bg-[var(--text-primary)] hover:text-[var(--bg)]">{t("createEstateButton")}</Link>
         </div>
 
-        <div className="flex lg:hidden items-center gap-1.5">
-          <Link href="/login" className="inline-flex min-h-11 items-center rounded-lg border border-[var(--border)] px-3 text-sm font-semibold hover:bg-[var(--surface-muted)]">Sign in</Link>
+        <div className="flex xl:hidden items-center gap-2">
+          <Link href="/login" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--border)] px-3.5 text-base font-semibold hover:border-[var(--accent)] hover:text-[var(--accent)]">{t("signIn")}</Link>
           <button
             type="button"
             onClick={toggleTheme}
-            className="h-9 w-9 rounded-lg border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)]"
-            aria-label="Toggle color theme"
+            className="h-12 w-12 rounded-2xl border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent)]"
+            aria-label={t("switchColorMode")}
           >
             {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="h-9 w-9 rounded-lg border border-[var(--border)] flex items-center justify-center text-[var(--text-primary)]"
+            className="h-12 w-12 rounded-xl border border-[var(--border)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
             ref={menuButton}
             aria-controls="public-menu"
             aria-expanded={open}
-            aria-label="Toggle navigation menu"
+            aria-label={t("toggleNavigationMenu")}
           >
             <span className="relative size-4" aria-hidden>
               <Menu className={`absolute inset-0 size-4 motion-safe:transition-all ${open ? "rotate-90 opacity-0" : ""}`} />
@@ -87,25 +92,26 @@ export function PublicHeader() {
 
       <nav
         id="public-menu"
-        aria-label="Mobile navigation"
+        aria-label={t("navigation")}
         aria-hidden={!open}
         inert={!open}
-        className={`grid lg:hidden motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-250 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+        className={`grid xl:hidden motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-250 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
       >
         <div className="overflow-hidden">
           <div className="max-h-[calc(100dvh-4rem)] overflow-auto border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+            <AccessibilityControls className="border-b border-[var(--border)] pb-3" />
             {NAV_LINKS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className="flex items-center min-h-11 text-sm text-[var(--text-primary)]"
+                className="flex items-center min-h-11 text-sm text-[var(--text-primary)] hover:text-[var(--accent-text)]"
               >
-                {item.label}
+                {t(item.label)}
               </Link>
             ))}
             <div className="pt-2 flex gap-2 border-t border-[var(--border)]">
-              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-[var(--text-primary)] text-[var(--bg)] py-3 text-center font-semibold">Create Estate</Link>
+              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-[var(--accent)] text-[#0B0B0C] py-3 text-center font-bold">{t("createEstateButton")}</Link>
             </div>
           </div>
         </div>

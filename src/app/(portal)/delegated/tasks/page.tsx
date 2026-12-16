@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Clock3, HandHeart } from "lucide-react";
 import { Card, Skeleton } from "@/components/ui/primitives";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import { localeForLanguage } from "@/i18n/format";
 
 interface DelegatedTask {
   id: string;
@@ -21,6 +23,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export default function DelegatedTasksPage() {
+  const { language } = useAccessibility();
   const [tasks, setTasks] = useState<DelegatedTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export default function DelegatedTasksPage() {
               </div>
               <span className="ml-auto flex items-center gap-1 text-xs text-amber-500">
                 <Clock3 className="size-3.5" />
-                Expires {new Date(task.expiresAt).toLocaleString()}
+                Expires {new Date(task.expiresAt).toLocaleString(localeForLanguage(language))}
               </span>
             </div>
             <ul className="flex flex-wrap gap-2">

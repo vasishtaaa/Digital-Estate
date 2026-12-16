@@ -31,28 +31,28 @@ const NODE_STYLES: Record<
   { border: string; iconBg: string; label: string }
 > = {
   owner: {
-    border: "border-emerald-500/60",
-    iconBg: "bg-emerald-500/15 text-emerald-400",
+    border: "border-[var(--accent)]",
+    iconBg: "bg-[var(--accent)] text-[var(--bg)]",
     label: "Owner",
   },
   asset: {
-    border: "border-sky-500/45",
-    iconBg: "bg-sky-500/15 text-sky-400",
+    border: "border-[var(--text-primary)]",
+    iconBg: "bg-[var(--text-primary)] text-[var(--bg)]",
     label: "Asset",
   },
   beneficiary: {
-    border: "border-teal-500/45",
-    iconBg: "bg-teal-500/15 text-teal-400",
+    border: "border-[var(--accent)]",
+    iconBg: "bg-[var(--accent)] text-[var(--bg)]",
     label: "Beneficiary",
   },
   verifier: {
-    border: "border-amber-500/50",
-    iconBg: "bg-amber-500/15 text-amber-400",
+    border: "border-[var(--text-primary)]",
+    iconBg: "bg-[var(--text-primary)] text-[var(--bg)]",
     label: "Verifier",
   },
   request: {
-    border: "border-rose-500/50",
-    iconBg: "bg-rose-500/15 text-rose-400",
+    border: "border-[var(--text-primary)]",
+    iconBg: "bg-[var(--text-primary)] text-[var(--bg)]",
     label: "Request",
   },
 };
@@ -61,16 +61,16 @@ function TrustNodeCard({ data, selected }: NodeProps<Node<CustomNodeData>>) {
   const style = NODE_STYLES[data.type] || NODE_STYLES.asset;
   const problemStyle =
     data.problem?.severity === "critical"
-      ? "border-rose-500/80 bg-rose-500/5"
+      ? "border-[var(--text-primary)]"
       : data.problem
-        ? "border-amber-500/80 bg-amber-500/5"
+        ? "border-[var(--accent)]"
         : "";
   const statusColor =
     data.problem?.severity === "critical"
-      ? "text-rose-400"
+      ? "text-[var(--text-primary)]"
       : data.problem
-        ? "text-amber-400"
-        : "text-emerald-400";
+        ? "text-[var(--accent)]"
+        : "text-[var(--accent)]";
   const Icon =
     data.type === "owner"
       ? Shield
@@ -84,9 +84,9 @@ function TrustNodeCard({ data, selected }: NodeProps<Node<CustomNodeData>>) {
 
   return (
     <div
-      className={`w-56 rounded-xl border bg-[var(--surface)] p-3 shadow-lg transition-all ${style.border} ${problemStyle} ${selected && !data.problem ? "ring-2 ring-emerald-500" : ""}`}
+      className={`w-56 rounded-xl border bg-[var(--surface)] p-3 transition-all ${style.border} ${problemStyle} ${selected && !data.problem ? "ring-2 ring-[var(--accent)]" : ""}`}
     >
-      <Handle type="target" position={Position.Left} className="!bg-emerald-500 !w-2 !h-2" />
+      <Handle type="target" position={Position.Left} className="!bg-[var(--accent)] !w-2 !h-2" />
       <div className="flex items-start gap-2.5">
         <div
           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${style.iconBg}`}
@@ -110,7 +110,7 @@ function TrustNodeCard({ data, selected }: NodeProps<Node<CustomNodeData>>) {
           </p>
         </div>
       </div>
-      <Handle type="source" position={Position.Right} className="!bg-emerald-500 !w-2 !h-2" />
+      <Handle type="source" position={Position.Right} className="!bg-[var(--accent)] !w-2 !h-2" />
     </div>
   );
 }
@@ -151,30 +151,20 @@ export function TrustGraphCanvas({
         animated: Boolean(e.animated),
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color:
-            e.tone === "emerald"
-              ? "#10b981"
-              : e.tone === "amber"
-                ? "#f59e0b"
-                : "#71717a",
+          color: e.tone === "emerald" ? "#EFCB7D" : "#FFFFFF",
         },
         style: {
-          stroke:
-            e.tone === "emerald"
-              ? "#10b981"
-              : e.tone === "amber"
-                ? "#f59e0b"
-                : "#52525b",
+          stroke: e.tone === "emerald" ? "#EFCB7D" : "#FFFFFF",
           strokeWidth: 1.75,
         },
         labelStyle: {
-          fill: "#a1a1aa",
+          fill: "#FFFFFF",
           fontSize: 10,
           fontWeight: 500,
         },
         labelBgStyle: {
-          fill: "#18181b",
-          fillOpacity: 0.9,
+          fill: "#0B0B0C",
+          fillOpacity: 1,
         },
       })),
     [graph.edges]
@@ -185,7 +175,7 @@ export function TrustGraphCanvas({
       <div
         className={`xl:col-span-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] overflow-hidden relative ${heightClass}`}
       >
-        <div className="absolute top-3 left-3 z-10 rounded-md border border-[var(--border)] bg-[var(--surface)]/95 px-2.5 py-1 text-[11px] font-mono text-emerald-500">
+        <div className="absolute top-3 left-3 z-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-mono text-[var(--accent)]">
           SCOPED VIEW · {graph.viewerScope.toUpperCase()}
         </div>
         <ReactFlow
@@ -206,11 +196,8 @@ export function TrustGraphCanvas({
               zoomable
               nodeColor={(n) => {
                 const t = (n.data as unknown as TrustGraphNode)?.type;
-                if (t === "owner") return "#10b981";
-                if (t === "asset") return "#38bdf8";
-                if (t === "beneficiary") return "#14b8a6";
-                if (t === "verifier") return "#f59e0b";
-                return "#fb7185";
+                if (t === "owner" || t === "beneficiary") return "#EFCB7D";
+                return "#FFFFFF";
               }}
               style={{
                 width: 140,
@@ -226,7 +213,7 @@ export function TrustGraphCanvas({
       <Card className="flex flex-col justify-between gap-4">
         <div className="space-y-4">
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-            <Info className="w-3.5 h-3.5 text-emerald-500" />
+            <Info className="w-3.5 h-3.5 text-[var(--accent)]" />
             Node Inspector
           </div>
           {selectedNode ? (
@@ -251,8 +238,8 @@ export function TrustGraphCanvas({
                 ))}
               </dl>
               {selectedNode.problem && (
-                <div className="space-y-2 rounded-lg border border-rose-500/30 bg-rose-500/5 p-3">
-                  <p className="text-xs font-semibold text-rose-400">
+                <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">
                     {selectedNode.problem.title}
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">

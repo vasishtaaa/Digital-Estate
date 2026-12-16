@@ -7,10 +7,13 @@ import { ShieldPlus } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
 
 export default function RegisterPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [estateName, setEstateName] = useState("");
@@ -37,38 +40,39 @@ export default function RegisterPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data.error || "Registration failed.");
+        setError(data.error || t("registrationError"));
         return;
       }
 
       toast({
         kind: "success",
-        title: "Estate vault created",
+        title: t("estateCreated"),
         description: data.verificationUrlPreview
-          ? "Check Notifications for your development email verification link."
-          : "Check your inbox to verify your email address.",
+          ? t("checkDevelopmentNotice")
+          : t("checkVerificationNotice"),
       });
       router.push("/dashboard");
       router.refresh();
     } catch {
-      setError("Couldn’t reach DigitalEstate. Check your connection and try again.");
+      setError(t("connectionError"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
+    <main aria-labelledby="register-heading" className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
       <div className="w-full max-w-md space-y-6">
+        <AccessibilityControls className="justify-center" />
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex justify-center">
             <DigitalEstateLogo />
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight pt-2">
-            Create your DigitalEstate
+          <h1 id="register-heading" className="text-2xl font-semibold tracking-tight pt-2">
+            {t("createEstate")}
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            Set up an encrypted legacy vault with periodic safety check-ins.
+            {t("createEstateDescription")}
           </p>
         </div>
 
@@ -88,19 +92,19 @@ export default function RegisterPage() {
             )}
 
             <div>
-              <FieldLabel htmlFor="fullName">Full name</FieldLabel>
+              <FieldLabel htmlFor="fullName">{t("fullName")}</FieldLabel>
               <Input
                 id="fullName"
                 autoComplete="name"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Aarav Sharma"
+                placeholder={t("fullName")}
               />
             </div>
 
             <div>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
+              <FieldLabel htmlFor="email">{t("emailAddress")}</FieldLabel>
               <Input
                 id="email"
                 type="email"
@@ -108,23 +112,23 @@ export default function RegisterPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="aarav@example.com"
+                placeholder={t("emailPlaceholder")}
               />
             </div>
 
             <div>
-              <FieldLabel htmlFor="estateName">Estate vault name (optional)</FieldLabel>
+              <FieldLabel htmlFor="estateName">{t("estateName")}</FieldLabel>
               <Input
                 id="estateName"
                 value={estateName}
                 onChange={(e) => setEstateName(e.target.value)}
-                placeholder="Sharma Family Digital Estate"
+                placeholder={t("familyNamePlaceholder")}
               />
             </div>
 
             <div>
               <FieldLabel htmlFor="password">
-                Password (min 10 chars, uppercase, lowercase, number)
+                {t("passwordRequirements")}
               </FieldLabel>
               <Input
                 id="password"
@@ -133,24 +137,24 @@ export default function RegisterPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="StrongPassphrase2026"
+                placeholder={t("passwordPlaceholder")}
               />
             </div>
 
             <Button type="submit" className="w-full" disabled={loading}>
               <ShieldPlus className="w-4 h-4" />
-              {loading ? "Provisioning Encrypted Vault..." : "Create Estate Account"}
+              {loading ? t("creatingEstate") : t("createEstateAccount")}
             </Button>
           </form>
 
           <p className="mt-5 pt-4 border-t border-[var(--border)] text-xs text-center text-[var(--text-secondary)]">
-            Already registered?{" "}
+            {t("alreadyRegistered")}{" "}
             <Link href="/login" className="text-emerald-500 font-medium hover:underline">
               Sign in
             </Link>
           </p>
         </Card>
       </div>
-    </div>
+    </main>
   );
 }

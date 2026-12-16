@@ -12,6 +12,13 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import {
+  localeForLanguage,
+  localizeDocumentType,
+  localizeReason,
+  localizeStatus,
+} from "@/i18n/format";
 import { formatDateTime } from "@/lib/utils";
 import type { VerificationDecision } from "@/types/database";
 
@@ -52,6 +59,7 @@ interface PendingVerifierInvite {
 
 export default function VerifierConsolePage() {
   const { toast } = useToast();
+  const { language, t } = useAccessibility();
   const [requests, setRequests] = useState<VerifierRequestItem[]>([]);
   const [pendingInvites, setPendingInvites] = useState<PendingVerifierInvite[]>([]);
   const [currentUserId, setCurrentUserId] = useState("");
@@ -108,12 +116,12 @@ export default function VerifierConsolePage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Could not update appointment", description: data.error });
+      toast({ kind: "error", title: t("couldNotUpdateAppointment"), description: data.error });
       return;
     }
     toast({
       kind: "success",
-      title: decision === "accept" ? "Verifier role accepted" : "Verifier role declined",
+      title: decision === "accept" ? t("appointmentAccepted") : t("appointmentDeclined"),
     });
     await load();
   };
@@ -122,10 +130,10 @@ export default function VerifierConsolePage() {
     const comment =
       comments[requestId]?.trim() ||
       (decision === "approve"
-        ? "Verified submitted emergency evidence and confirmed legitimacy."
+        ? t("approveDecision")
         : decision === "reject"
-          ? "Insufficient verification or suspected premature request."
-          : "Additional supporting documentation required.");
+          ? t("insufficientEvidenceDecision")
+          : t("evidenceDecision"));
 
     const res = await fetch(`/api/requests/${requestId}/vote`, {
       method: "POST",
@@ -134,12 +142,12 @@ export default function VerifierConsolePage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Vote rejected", description: data.error });
+      toast({ kind: "error", title: t("voteRejected"), description: data.error });
       return;
     }
     toast({
       kind: "success",
-      title: `Verification decision recorded: ${decision.replaceAll("_", " ")}`,
+      title: t("verificationDecisionRecorded"),
     });
     await load();
   };
@@ -157,12 +165,10 @@ export default function VerifierConsolePage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Trusted Verifier Console
+          {t("verifierTitle")}
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Review emergency access claims and supporting evidence independently. As a
-          trusted verifier, you do not receive access to the estate owner&apos;s private
-          vault documents.
+          {t("verifierDescription")}
         </p>
       </div>
 
@@ -173,12 +179,11 @@ export default function VerifierConsolePage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Badge tone="amber">Verifier Onboarding</Badge>
+                    <Badge tone="amber">{t("verifierInvite")}</Badge>
                     <h2 className="text-base font-semibold">{inv.estateName}</h2>
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] mt-1">
-                    {inv.ownerName} appointed you as an independent Trusted Verifier. You will
-                    review emergency evidence without gaining access to private vault files.
+                    {inv.ownerName}: {t("appointedAsVerifier")}
                   </p>
                 </div>
                 <div className="flex gap-2 shrink-0">
@@ -186,14 +191,14 @@ export default function VerifierConsolePage() {
                     size="sm"
                     onClick={() => respondToAppointment(inv.id, "accept")}
                   >
-                    <CheckCircle2 className="w-4 h-4" /> Accept Appointment
+                    <CheckCircle2 className="w-4 h-4" /> {t("acceptAppointment")}
                   </Button>
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={() => respondToAppointment(inv.id, "decline")}
                   >
-                    <XCircle className="w-4 h-4" /> Decline
+                    <XCircle className="w-4 h-4" /> {t("decline")}
                   </Button>
                 </div>
               </div>
@@ -204,17 +209,18 @@ export default function VerifierConsolePage() {
 
       {requests.length === 0 ? (
         <EmptyState
+          headingLevel="h2"
           icon={<ShieldCheck className="w-5 h-5" />}
-          title="No verification requests assigned"
-          description="When an estate you verify receives an emergency access request or enters Verification Required status, it will appear here."
+          title={t("noVerificationRequests")}
+          description={t("noVerificationRequestsDescription")}
         />
       ) : (
         <>
           <div className="space-y-4">
-            <h2 className="text-base font-semibold">Pending Verification Cases</h2>
+            <h2 className="text-base font-semibold">{t("pendingCases")}</h2>
             {pending.length === 0 ? (
               <Card className="text-xs text-[var(--text-secondary)]">
-                No pending requests requiring your vote right now.
+                {t("noPendingCases")}
               </Card>
             ) : (
               pending.map((r) => {
@@ -228,16 +234,16 @@ export default function VerifierConsolePage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="text-base font-semibold">{r.estateName}</h3>
-                          <Badge tone="amber">{r.status.replaceAll("_", " ")}</Badge>
+                          <Badge tone="amber">{localizeStatus(r.status, t)}</Badge>
                         </div>
                         <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                          Requester: {r.beneficiaryName} • Reason:{" "}
-                          {r.reason.replaceAll("_", " ")} • Requested assets:{" "}
-                          {r.requestedAssetCount} (names redacted for vault privacy)
+                          {t("requester")}: {r.beneficiaryName} • {t("reason")}:{" "}
+                          {localizeReason(r.reason, t)} • {t("requestCount")}:{" "}
+                          {r.requestedAssetCount} ({t("namesHidden")})
                         </p>
                       </div>
                       <Badge tone="emerald">
-                        {approvals} / {r.required_approvals_snapshot} Approvals
+                        {approvals} / {r.required_approvals_snapshot} {t("approvalsCount")}
                       </Badge>
                     </div>
 
@@ -248,11 +254,11 @@ export default function VerifierConsolePage() {
                     <div className="space-y-1.5 text-xs">
                       <p className="font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
                         <FileSearch className="w-3.5 h-3.5 text-emerald-500" />
-                        Private Supporting Evidence ({r.evidence.length})
+                        {t("privateSupportingEvidence")} ({r.evidence.length})
                       </p>
                       {r.evidence.length === 0 ? (
                         <p className="text-[var(--text-secondary)]">
-                          No evidence files uploaded yet.
+                          {t("noEvidenceUploaded")}
                         </p>
                       ) : (
                         <div className="flex flex-wrap gap-2">
@@ -262,7 +268,7 @@ export default function VerifierConsolePage() {
                               href={`/api/evidence/${ev.id}`}
                               className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-emerald-400 hover:underline"
                             >
-                              {ev.original_filename} ({ev.document_type.replaceAll("_", " ")})
+                              {ev.original_filename} ({localizeDocumentType(ev.document_type, t)})
                             </a>
                           ))}
                         </div>
@@ -271,13 +277,13 @@ export default function VerifierConsolePage() {
 
                     {alreadyVoted ? (
                       <Badge tone="emerald">
-                        Your independent vote has already been recorded.
+                        {t("voteRecorded")}
                       </Badge>
                     ) : (
                       <div className="space-y-3 border-t border-[var(--border)] pt-3">
                         <div>
                           <FieldLabel htmlFor={`c-${r.id}`}>
-                            Verification Review Comment
+                            {t("verificationComment")}
                           </FieldLabel>
                           <Textarea
                             id={`c-${r.id}`}
@@ -286,7 +292,7 @@ export default function VerifierConsolePage() {
                             onChange={(e) =>
                               setComments((p) => ({ ...p, [r.id]: e.target.value }))
                             }
-                            placeholder="Document your independent verification rationale..."
+                            placeholder={t("verificationCommentPlaceholder")}
                           />
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -294,21 +300,21 @@ export default function VerifierConsolePage() {
                             size="sm"
                             onClick={() => castVote(r.id, "approve")}
                           >
-                            <CheckCircle2 className="w-4 h-4" /> Approve Request
+                            <CheckCircle2 className="w-4 h-4" /> {t("approveRequest")}
                           </Button>
                           <Button
                             size="sm"
                             variant="secondary"
                             onClick={() => castVote(r.id, "request_more_evidence")}
                           >
-                            Request Additional Evidence
+                            {t("requestMoreEvidence")}
                           </Button>
                           <Button
                             size="sm"
                             variant="danger"
                             onClick={() => castVote(r.id, "reject")}
                           >
-                            <XCircle className="w-4 h-4" /> Reject Request
+                            <XCircle className="w-4 h-4" /> {t("rejectRequest")}
                           </Button>
                         </div>
                       </div>
@@ -321,7 +327,7 @@ export default function VerifierConsolePage() {
 
           {history.length > 0 && (
             <Card className="space-y-3">
-              <h2 className="text-base font-semibold">Verification History</h2>
+              <h2 className="text-base font-semibold">{t("verificationHistory")}</h2>
               <div className="divide-y divide-[var(--border)]">
                 {history.map((r) => (
                   <div
@@ -330,7 +336,7 @@ export default function VerifierConsolePage() {
                   >
                     <div>
                       <span className="font-medium">{r.estateName}</span> —{" "}
-                      {r.beneficiaryName} ({r.reason.replaceAll("_", " ")})
+                      {r.beneficiaryName} ({localizeReason(r.reason, t)})
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge
@@ -340,10 +346,10 @@ export default function VerifierConsolePage() {
                             : "rose"
                         }
                       >
-                        {r.status.replaceAll("_", " ")}
+                        {localizeStatus(r.status, t)}
                       </Badge>
                       <span className="text-[var(--text-secondary)]">
-                        {formatDateTime(r.submitted_at)}
+                        {formatDateTime(r.submitted_at, localeForLanguage(language))}
                       </span>
                     </div>
                   </div>

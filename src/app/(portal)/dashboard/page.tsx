@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { WorkspaceLoader } from "@/components/layout/workspace-loader";
+import { EasySetupWizard } from "@/components/accessibility/easy-setup-wizard";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatBytes, formatDateTime, formatRelativeDays } from "@/lib/utils";
 import type { ReadinessReport } from "@/lib/services/readiness";
@@ -58,6 +60,7 @@ interface OverviewData {
 
 export default function OwnerDashboardPage() {
   const { toast } = useToast();
+  const { easyMode, t } = useAccessibility();
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [checkingIn, setCheckingIn] = useState(false);
@@ -135,7 +138,7 @@ export default function OwnerDashboardPage() {
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-              Welcome back, {firstName}
+              {easyMode ? t("welcomeBack") : "Welcome back"}, {firstName}
             </h1>
             <Badge
               tone={
@@ -163,14 +166,16 @@ export default function OwnerDashboardPage() {
             disabled={checkingIn}
           >
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-            {checkingIn ? "Confirming..." : "Confirm Check-in"}
+            {checkingIn ? t("confirming") : t("confirmCheckin")}
           </Button>
           <Link href="/dashboard/vault/new" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-500 px-5 text-sm font-medium text-zinc-950 hover:bg-emerald-400">
               <Plus className="w-4 h-4" />
-              Add Asset
+              {t("addAsset")}
           </Link>
         </div>
       </div>
+
+      <EasySetupWizard />
 
       <nav aria-label="Quick access" className="grid grid-cols-2 gap-3 xl:grid-cols-4 sm:gap-4">
         {shortcuts.map(({ label, icon: Icon, href, value, detail }) => (

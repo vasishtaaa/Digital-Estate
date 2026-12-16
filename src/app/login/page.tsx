@@ -8,10 +8,13 @@ import { Lock } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
 
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
@@ -36,14 +39,14 @@ export default function LoginPage() {
     }).catch(() => null);
     if (!res) {
       setLoading(false);
-      setError("Couldn’t reach DigitalEstate. Check your connection and try again.");
+      setError(t("connectionError"));
       return;
     }
     const data = await res.json().catch(() => ({}));
     setLoading(false);
 
     if (!res.ok) {
-      setError(data.error || "Sign in failed.");
+      setError(data.error || t("signInError"));
       return;
     }
 
@@ -51,8 +54,8 @@ export default function LoginPage() {
       setMfaStep(true);
       toast({
         kind: "info",
-        title: "Two-factor verification required",
-        description: "Enter the 6-digit code from your authenticator app.",
+        title: t("twoFactorRequired"),
+        description: t("enterAuthenticatorCode"),
       });
       return;
     }
@@ -65,22 +68,23 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
+    <main aria-labelledby="login-heading" className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
       {(loading || opening) && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-[var(--bg)]">
-          <WorkspaceLoader label={opening ? "Signed in. Opening your workspace..." : mfaStep ? "Verifying your code" : "Signing you in"} />
+        <div role="status" aria-live="polite" className="fixed inset-0 z-40 grid place-items-center bg-[var(--bg)]">
+          <WorkspaceLoader label={opening ? t("signInSuccess") : mfaStep ? t("verifyingCode") : t("signingIn")} />
         </div>
       )}
       <div inert={loading || opening} className="w-full max-w-md space-y-6">
+        <AccessibilityControls className="justify-center" />
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex justify-center">
             <DigitalEstateLogo />
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight pt-2">
-            Sign in to DigitalEstate
+          <h1 id="login-heading" className="text-2xl font-semibold tracking-tight pt-2">
+            {t("signInHeading")}
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            Access your encrypted vault, beneficiary portal, or verifier console.
+            {t("signInDescription")}
           </p>
         </div>
 
@@ -93,7 +97,7 @@ export default function LoginPage() {
             )}
 
             <div>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
+              <FieldLabel htmlFor="email">{t("emailAddress")}</FieldLabel>
               <Input
                 id="email"
                 type="email"
@@ -101,7 +105,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
+                placeholder={t("emailPlaceholder")}
                 disabled={mfaStep}
               />
             </div>
@@ -109,13 +113,13 @@ export default function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label htmlFor="password" className="text-xs font-medium text-[var(--text-secondary)]">
-                  Password
+                  {t("password")}
                 </label>
                 <Link
                   href="/forgot-password"
                   className="text-xs text-emerald-500 hover:underline"
                 >
-                  Forgot password?
+                  {t("forgotPassword")}
                 </Link>
               </div>
               <Input
@@ -132,7 +136,7 @@ export default function LoginPage() {
 
             {mfaStep && (
               <div>
-                <FieldLabel htmlFor="totpCode">6-Digit Authenticator Code</FieldLabel>
+                <FieldLabel htmlFor="totpCode">{t("enterAuthenticatorCode")}</FieldLabel>
                 <Input
                   id="totpCode"
                   type="text"
@@ -148,21 +152,21 @@ export default function LoginPage() {
 
             <Button type="submit" className="w-full" disabled={loading}>
               <Lock className="w-4 h-4" />
-              {loading ? "Authenticating..." : mfaStep ? "Verify & Sign In" : "Sign In"}
+              {loading ? t("signingIn") : t("signInSubmit")}
             </Button>
           </form>
 
           <div className="mt-5 pt-4 border-t border-[var(--border)] flex flex-col gap-2 text-xs text-center">
             <p className="text-[var(--text-secondary)]">
-              New to DigitalEstate?{" "}
+              {t("newToDigitalEstate")}{" "}
               <Link href="/register" className="text-emerald-500 font-medium hover:underline">
-                Create an estate account
+                {t("createAccount")}
               </Link>
             </p>
-            <Link href="/admin-login" className="text-[var(--text-secondary)] hover:underline">Administrator sign in</Link>
+            <Link href="/admin-login" className="text-[var(--text-secondary)] hover:underline">{t("systemAdmin")} · {t("signIn")}</Link>
           </div>
         </Card>
       </div>
-    </div>
+    </main>
   );
 }

@@ -14,6 +14,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 import type { Beneficiary } from "@/types/database";
 import { formatDateTime } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ interface DecryptedLegacyItem {
 
 export default function LegacyMessagesPage() {
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [estateId, setEstateId] = useState("");
   const [messages, setMessages] = useState<DecryptedLegacyItem[]>([]);
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
@@ -84,13 +86,13 @@ export default function LegacyMessagesPage() {
     const res = await fetch("/api/legacy-messages", { method: "POST", body: fd });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Could not save message", description: data.error });
+      toast({ kind: "error", title: t("legacyMessageSaveFailed"), description: data.error });
       return;
     }
     setTitle("");
     setBody("");
     setAttachment(null);
-    toast({ kind: "success", title: "Encrypted legacy message saved" });
+    toast({ kind: "success", title: t("legacyMessageSaved") });
     await load();
   };
 
@@ -101,7 +103,7 @@ export default function LegacyMessagesPage() {
       body: JSON.stringify({ status: next }),
     });
     if (res.ok) {
-      toast({ kind: "success", title: `Message marked ${next}` });
+      toast({ kind: "success", title: t("legacyMessageStatusUpdated") });
       await load();
     }
   };
@@ -109,7 +111,7 @@ export default function LegacyMessagesPage() {
   const deleteMessage = async (id: string) => {
     const res = await fetch(`/api/legacy-messages/${id}`, { method: "DELETE" });
     if (res.ok) {
-      toast({ kind: "success", title: "Legacy message deleted" });
+      toast({ kind: "success", title: t("legacyMessageDeleted") });
       await load();
     }
   };
@@ -119,10 +121,9 @@ export default function LegacyMessagesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Personal Legacy Messages</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("personalLegacyMessages")}</h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Private letters and attachments encrypted with AES-256-GCM. Released to the
-          designated recipient only after multi-person emergency verification.
+          {t("legacyMessagesDescription")}
         </p>
       </div>
 
@@ -130,18 +131,18 @@ export default function LegacyMessagesPage() {
         <form onSubmit={submit} className="space-y-4">
           <h2 className="text-base font-semibold flex items-center gap-2">
             <Lock className="w-4 h-4 text-emerald-500" />
-            Compose Encrypted Legacy Letter
+            {t("composeLegacyLetter")}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="md:col-span-1">
-              <FieldLabel htmlFor="recipient">Recipient Beneficiary</FieldLabel>
+              <FieldLabel htmlFor="recipient">{t("recipientBeneficiary")}</FieldLabel>
               <Select
                 id="recipient"
                 value={beneficiaryId}
                 onChange={(e) => setBeneficiaryId(e.target.value)}
               >
                 {beneficiaries.filter((b) => b.status !== "revoked").length === 0 && (
-                  <option value="">Nominate a beneficiary first</option>
+                  <option value="">{t("nominateBeneficiaryFirst")}</option>
                 )}
                 {beneficiaries
                   .filter((b) => b.status !== "revoked")
@@ -153,49 +154,50 @@ export default function LegacyMessagesPage() {
               </Select>
             </div>
             <div>
-              <FieldLabel htmlFor="mTitle">Letter Title</FieldLabel>
+              <FieldLabel htmlFor="mTitle">{t("letterTitle")}</FieldLabel>
               <Input
                 id="mTitle"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Personal note for my family"
+                placeholder={t("legacyTitlePlaceholder")}
               />
             </div>
             <div>
-              <FieldLabel htmlFor="mStatus">Initial State</FieldLabel>
+              <FieldLabel htmlFor="mStatus">{t("initialState")}</FieldLabel>
               <Select
                 id="mStatus"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as "draft" | "sealed")}
               >
-                <option value="sealed">Sealed (ready for conditional release)</option>
-                <option value="draft">Draft (owner only)</option>
+                <option value="sealed">{t("sealedReady")}</option>
+                <option value="draft">{t("draftOwnerOnly")}</option>
               </Select>
             </div>
           </div>
 
           <div>
-            <FieldLabel htmlFor="mBody">Private Message Content</FieldLabel>
+            <FieldLabel htmlFor="mBody">{t("privateMessageContent")}</FieldLabel>
             <Textarea
               id="mBody"
               required
               rows={5}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Write your personal message or guidance..."
+              placeholder={t("legacyBodyPlaceholder")}
             />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <input
               type="file"
+              aria-label={t("legacyAttachmentLabel")}
               accept=".pdf,.png,.jpg,.jpeg,.txt"
               onChange={(e) => setAttachment(e.target.files?.[0] ?? null)}
               className="text-xs text-[var(--text-secondary)]"
             />
             <Button type="submit" disabled={!beneficiaryId}>
-              Encrypt &amp; Save Letter
+              {t("encryptSaveLetter")}
             </Button>
           </div>
         </form>
@@ -204,8 +206,8 @@ export default function LegacyMessagesPage() {
       {messages.length === 0 ? (
         <EmptyState
           icon={<FileHeart className="w-5 h-5" />}
-          title="No legacy messages yet"
-          description="Create heartfelt guidance or personal letters sealed until emergency access is verified."
+          title={t("noLegacyMessages")}
+          description={t("noLegacyMessagesDescription")}
         />
       ) : (
         <div className="space-y-4">
@@ -228,7 +230,7 @@ export default function LegacyMessagesPage() {
                     </Badge>
                   </div>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    To: {m.beneficiary_name} • {formatDateTime(m.created_at)}
+                    {t("toLabel")}: {m.beneficiary_name} • {formatDateTime(m.created_at)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -238,7 +240,7 @@ export default function LegacyMessagesPage() {
                       variant="secondary"
                       onClick={() => toggleStatus(m.id, "sealed")}
                     >
-                      Seal Message
+                      {t("sealMessage")}
                     </Button>
                   )}
                   <Button
@@ -247,6 +249,7 @@ export default function LegacyMessagesPage() {
                     onClick={() => deleteMessage(m.id)}
                   >
                     <Trash2 className="w-4 h-4 text-rose-400" />
+                    <span className="sr-only">{t("deleteLegacyMessage")}</span>
                   </Button>
                 </div>
               </div>
@@ -258,7 +261,7 @@ export default function LegacyMessagesPage() {
                   href={`/api/legacy-messages/${m.id}?attachment=1`}
                   className="text-xs text-emerald-400 underline inline-block"
                 >
-                  Download encrypted attachment ({m.attachment_filename})
+                  {t("downloadEncryptedAttachment")} ({m.attachment_filename})
                 </a>
               )}
             </Card>

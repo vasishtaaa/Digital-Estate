@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Card, Select, Skeleton } from "@/components/ui/primitives";
 import { CLAIM_CHECKLISTS } from "@/lib/services/feature-templates";
 import type { Asset } from "@/types/database";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 type ChecklistType = keyof typeof CLAIM_CHECKLISTS;
 interface ClaimProgress {
@@ -20,6 +21,7 @@ function suggestedChecklist(asset: Asset): ChecklistType {
 }
 
 export default function ClaimChecklistsPage() {
+  const { t } = useAccessibility();
   const [assets, setAssets] = useState<Asset[]>([]);
   const [progress, setProgress] = useState<Record<string, ClaimProgress>>({});
   const [savingAssets, setSavingAssets] = useState<Set<string>>(new Set());
@@ -37,8 +39,8 @@ export default function ClaimChecklistsPage() {
           assetsResponse.json(),
           progressResponse.json(),
         ]);
-        if (!assetsResponse.ok) throw new Error(assetsData.error ?? "Could not load vault assets.");
-        if (!progressResponse.ok) throw new Error(progressData.error ?? "Could not load checklist progress.");
+        if (!assetsResponse.ok) throw new Error(assetsData.error ?? t("vaultAssetsLoadFailed"));
+        if (!progressResponse.ok) throw new Error(progressData.error ?? t("checklistProgressLoadFailed"));
         if (cancelled) return;
         const loadedAssets: Asset[] = assetsData.assets;
         const loadedProgress: Record<string, ClaimProgress> = {};
@@ -62,7 +64,7 @@ export default function ClaimChecklistsPage() {
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "Could not load claim checklists.");
+          setError(cause instanceof Error ? cause.message : t("claimChecklistLoadFailed"));
         }
       })
       .finally(() => {
@@ -96,13 +98,13 @@ export default function ClaimChecklistsPage() {
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not save checklist progress.");
+      if (!response.ok) throw new Error(data.error ?? t("checklistProgressSaveFailed"));
     } catch (cause) {
       setProgress((current) => ({
         ...current,
         [assetId]: previous ?? { checklistType: "bank", completedIds: [] },
       }));
-      setError(cause instanceof Error ? cause.message : "Could not save checklist progress.");
+      setError(cause instanceof Error ? cause.message : t("checklistProgressSaveFailed"));
     } finally {
       setSavingAssets((current) => {
         const updated = new Set(current);
@@ -117,24 +119,21 @@ export default function ClaimChecklistsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Claim Checklist Generator</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("claimChecklistGenerator")}</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Track general documents and steps for insurance, bank, and EPF claims.
-          Progress is saved against each vault asset.
+          {t("claimChecklistDescription")}
         </p>
       </div>
       <Card className="flex items-start gap-3 border-amber-500/30 bg-amber-500/5">
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
         <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-          Checklists are preparation aids, not official requirements. Requirements
-          vary by institution, jurisdiction, and claim circumstances; confirm
-          current forms and steps with the provider or official EPFO channels.
+          {t("claimChecklistDisclaimer")}
         </p>
       </Card>
       {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
       {assets.length === 0 ? (
         <Card className="text-sm text-[var(--text-secondary)]">
-          Add an asset to your vault to generate a claim checklist.
+          {t("addAssetForChecklist")}
         </Card>
       ) : (
         <div className="space-y-4">
@@ -153,7 +152,7 @@ export default function ClaimChecklistsPage() {
                     <p className="text-xs text-[var(--text-secondary)]">{asset.institution_name || "Institution not specified"}</p>
                   </div>
                   <Select
-                    aria-label={`Checklist type for ${asset.name}`}
+                    aria-label={`${t("checklistTypeFor")} ${asset.name}`}
                     value={current.checklistType}
                     disabled={savingAssets.has(asset.id)}
                     onChange={(event) =>
@@ -161,14 +160,14 @@ export default function ClaimChecklistsPage() {
                     }
                     className="max-w-52"
                   >
-                    <option value="insurance">Insurance claim</option>
-                    <option value="bank">Bank claim</option>
-                    <option value="epf">EPF claim</option>
+                    <option value="insurance">{t("insuranceClaim")}</option>
+                    <option value="bank">{t("bankClaim")}</option>
+                    <option value="epf">{t("epfClaim")}</option>
                   </Select>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                   <CheckCircle2 className="size-4 text-emerald-500" />
-                  {completed.size} of {checklist.length} complete
+                  {completed.size} {t("of")} {checklist.length} {t("complete")}
                 </div>
                 <ul className="divide-y divide-[var(--border)]">
                   {checklist.map((item) => (

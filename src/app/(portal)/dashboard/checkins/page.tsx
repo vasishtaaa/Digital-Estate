@@ -14,9 +14,11 @@ import {
 import { useToast } from "@/components/providers/toast-provider";
 import { formatDateTime } from "@/lib/utils";
 import type { CheckinHistoryItem, CheckinSettings } from "@/types/database";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 export default function CheckinsPage() {
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [estateId, setEstateId] = useState("");
   const [settings, setSettings] = useState<CheckinSettings | null>(null);
   const [history, setHistory] = useState<CheckinHistoryItem[]>([]);
@@ -66,7 +68,7 @@ export default function CheckinsPage() {
       body: JSON.stringify({ estateId }),
     });
     if (res.ok) {
-      toast({ kind: "success", title: "Safety check-in confirmed" });
+      toast({ kind: "success", title: t("safetyCheckinConfirmed") });
       await load();
     }
   };
@@ -86,11 +88,11 @@ export default function CheckinsPage() {
       }),
     });
     if (res.ok) {
-      toast({ kind: "success", title: "Dead Man's Switch configuration saved" });
+      toast({ kind: "success", title: t("switchConfigurationSaved") });
       await load();
     } else {
       const err = await res.json().catch(() => ({}));
-      toast({ kind: "error", title: "Save failed", description: err.error });
+      toast({ kind: "error", title: t("saveFailed"), description: err.error });
     }
   };
 
@@ -101,25 +103,24 @@ export default function CheckinsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            Dead Man&apos;s Switch &amp; Safety Check-ins
+            {t("deadMansSwitchCheckins")}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Periodic safety confirmations and multi-person verification thresholds.
+            {t("checkinsDescription")}
           </p>
         </div>
         <Button onClick={confirmCheckin}>
           <CheckCircle2 className="w-4 h-4" />
-          Confirm I Am Safe Now
+          {t("confirmSafeNow")}
         </Button>
       </div>
 
       <Card className="border-emerald-500/30 bg-emerald-500/5 flex items-start gap-3 text-xs">
         <ShieldAlert className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
         <p className="text-[var(--text-secondary)] leading-relaxed">
-          <strong className="text-[var(--text-primary)]">Zero Auto-Release Policy:</strong>{" "}
-          A missed check-in is NEVER treated as proof of death and NEVER automatically
-          releases private documents. After the grace period expires, your estate enters{" "}
-          <em>Verification Required</em> and notifies your trusted verifiers.
+          <strong className="text-[var(--text-primary)]">{t("zeroAutoReleasePolicy")}</strong>{" "}
+          {t("zeroAutoReleaseDescription")} <em>{t("verificationRequired")}</em>{" "}
+          {t("trustedVerifiersNotified")}
         </p>
       </Card>
 
@@ -127,11 +128,11 @@ export default function CheckinsPage() {
         <Card className="space-y-3">
           <h2 className="text-base font-semibold flex items-center gap-2">
             <Clock className="w-4 h-4 text-emerald-500" />
-            Current Schedule Status
+            {t("currentScheduleStatus")}
           </h2>
           <div className="space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">Switch State</span>
+              <span className="text-[var(--text-secondary)]">{t("switchState")}</span>
               <Badge
                 tone={
                   settings?.status === "active"
@@ -145,20 +146,20 @@ export default function CheckinsPage() {
               </Badge>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">Interval</span>
-              <span>{settings?.interval_days ?? 30} days</span>
+              <span className="text-[var(--text-secondary)]">{t("interval")}</span>
+              <span>{settings?.interval_days ?? 30} {t("days")}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">Next Check-in Due</span>
+              <span className="text-[var(--text-secondary)]">{t("nextCheckinDue")}</span>
               <span>{formatDateTime(settings?.next_checkin_due_at)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">Last Confirmed</span>
+              <span className="text-[var(--text-secondary)]">{t("lastConfirmed")}</span>
               <span>{formatDateTime(settings?.last_checkin_at)}</span>
             </div>
             {settings?.grace_expires_at && (
               <div className="flex justify-between text-amber-400">
-                <span>Grace Period Ends</span>
+                <span>{t("gracePeriodEnds")}</span>
                 <span>{formatDateTime(settings.grace_expires_at)}</span>
               </div>
             )}
@@ -167,10 +168,10 @@ export default function CheckinsPage() {
 
         <Card className="lg:col-span-2">
           <form onSubmit={saveConfig} className="space-y-4">
-            <h2 className="text-base font-semibold">Check-in &amp; Verification Rules</h2>
+            <h2 className="text-base font-semibold">{t("checkinVerificationRules")}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <FieldLabel htmlFor="preset">Check-in Interval</FieldLabel>
+                <FieldLabel htmlFor="preset">{t("checkinInterval")}</FieldLabel>
                 <Select
                   id="preset"
                   value={preset}
@@ -178,17 +179,17 @@ export default function CheckinsPage() {
                     setPreset(e.target.value as CheckinSettings["interval_preset"])
                   }
                 >
-                  <option value="7">Every 7 days</option>
-                  <option value="15">Every 15 days</option>
-                  <option value="30">Every 30 days</option>
-                  <option value="60">Every 60 days</option>
-                  <option value="90">Every 90 days</option>
-                  <option value="custom">Custom interval</option>
+                  <option value="7">{t("every7Days")}</option>
+                  <option value="15">{t("every15Days")}</option>
+                  <option value="30">{t("every30Days")}</option>
+                  <option value="60">{t("every60Days")}</option>
+                  <option value="90">{t("every90Days")}</option>
+                  <option value="custom">{t("customInterval")}</option>
                 </Select>
               </div>
               {preset === "custom" ? (
                 <div>
-                  <FieldLabel htmlFor="customDays">Custom Days (1–365)</FieldLabel>
+                  <FieldLabel htmlFor="customDays">{t("customDays")}</FieldLabel>
                   <Input
                     id="customDays"
                     type="number"
@@ -200,7 +201,7 @@ export default function CheckinsPage() {
                 </div>
               ) : (
                 <div>
-                  <FieldLabel htmlFor="graceDays">Grace Period (Days)</FieldLabel>
+                  <FieldLabel htmlFor="graceDays">{t("gracePeriodDays")}</FieldLabel>
                   <Input
                     id="graceDays"
                     type="number"
@@ -213,7 +214,7 @@ export default function CheckinsPage() {
               )}
               <div>
                 <FieldLabel htmlFor="quorum">
-                  Required Verifier Approvals (Default: 2)
+                  {t("requiredVerifierApprovals")}
                 </FieldLabel>
                 <Input
                   id="quorum"
@@ -226,7 +227,7 @@ export default function CheckinsPage() {
               </div>
               <div>
                 <FieldLabel htmlFor="waiting">
-                  Waiting Period After Approval (Hours)
+                  {t("waitingPeriodHours")}
                 </FieldLabel>
                 <Input
                   id="waiting"
@@ -238,15 +239,15 @@ export default function CheckinsPage() {
                 />
               </div>
             </div>
-            <Button type="submit">Update Check-in Rules</Button>
+            <Button type="submit">{t("updateCheckinRules")}</Button>
           </form>
         </Card>
       </div>
 
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold">Check-in History</h2>
+        <h2 className="text-base font-semibold">{t("checkinHistory")}</h2>
         {history.length === 0 ? (
-          <p className="text-xs text-[var(--text-secondary)]">No check-in history yet.</p>
+          <p className="text-xs text-[var(--text-secondary)]">{t("noCheckinHistory")}</p>
         ) : (
           <div className="divide-y divide-[var(--border)]">
             {history.map((h) => (

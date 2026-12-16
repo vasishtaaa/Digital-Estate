@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { PageMotion } from "@/components/layout/page-motion";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { AccessibilityProvider } from "@/components/providers/accessibility-provider";
 import { ToastProvider } from "@/components/providers/toast-provider";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -21,12 +22,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+      <body className="antialiased selection:bg-[var(--accent)] selection:text-[#0B0B0C]">
         <ThemeProvider>
-          <PageMotion />
-          <ToastProvider>
-            <div id="estate-content">{children}</div>
-          </ToastProvider>
+          <AccessibilityProvider>
+            <PageMotion />
+            <ToastProvider>
+              <div id="estate-content">{children}</div>
+            </ToastProvider>
+          </AccessibilityProvider>
         </ThemeProvider>
         <Analytics />
       </body>

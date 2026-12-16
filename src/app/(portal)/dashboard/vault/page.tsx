@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/primitives";
 import { ASSET_CATEGORY_LABELS, type Asset, type AssetFile } from "@/types/database";
 import { formatBytes, formatCurrency, formatDateTime } from "@/lib/utils";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 interface VaultAssetItem extends Asset {
   files: AssetFile[];
@@ -28,6 +29,7 @@ interface VaultAssetItem extends Asset {
 }
 
 export default function DigitalVaultPage() {
+  const { t } = useAccessibility();
   const [estate, setEstate] = useState<{
     id: string;
     name: string;
@@ -99,15 +101,15 @@ export default function DigitalVaultPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Digital Vault</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("digitalVault")}</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            AES-256-GCM encrypted document and institutional asset registry.
+            {t("vaultDescription")}
           </p>
         </div>
         <Link href="/dashboard/vault/new">
           <Button>
             <Plus className="w-4 h-4" />
-            Add New Asset
+            {t("addNewAsset")}
           </Button>
         </Link>
       </div>
@@ -118,7 +120,7 @@ export default function DigitalVaultPage() {
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-emerald-500" />
-              Private Encrypted Storage Usage
+              {t("privateStorageUsage")}
             </span>
             <span className="text-[var(--text-secondary)]">
               {formatBytes(estate?.storage_used_bytes ?? 0)} /{" "}
@@ -135,10 +137,9 @@ export default function DigitalVaultPage() {
 
         <Card className="text-xs text-[var(--text-secondary)] leading-relaxed">
           <strong className="text-[var(--text-primary)] block mb-1">
-            Credential Safety Policy
+            {t("credentialSafetyPolicy")}
           </strong>
-          Store institutional references, policy IDs, and recovery contacts—never raw
-          banking passwords, PINs, OTPs, or cryptocurrency seed phrases.
+          {t("credentialSafetyDescription")}
         </Card>
       </div>
 
@@ -149,12 +150,13 @@ export default function DigitalVaultPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by asset name, institution, or notes..."
+            aria-label={t("searchAssets")}
+            placeholder={t("searchAssets")}
             className="pl-9"
           />
         </div>
         <Select value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="all">All 11 Categories</option>
+          <option value="all">{t("allAssetCategories")}</option>
           {Object.entries(ASSET_CATEGORY_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
@@ -165,22 +167,22 @@ export default function DigitalVaultPage() {
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as "newest" | "name" | "value")}
         >
-          <option value="newest">Sort: Recently Updated</option>
-          <option value="name">Sort: Alphabetical</option>
-          <option value="value">Sort: Estimated Value</option>
+          <option value="newest">{t("sortRecentlyUpdated")}</option>
+          <option value="name">{t("sortAlphabetically")}</option>
+          <option value="value">{t("sortEstimatedValue")}</option>
         </Select>
       </Card>
 
       {filtered.length === 0 ? (
         <EmptyState
           icon={<FileLock2 className="w-5 h-5" />}
-          title={assets.length === 0 ? "Your encrypted vault is empty" : "No matching assets"}
-          description="Add insurance policies, property deeds, financial records, or recovery instructions and attach AES-256-GCM encrypted files."
+          title={assets.length === 0 ? t("emptyEncryptedVault") : t("noMatchingAssets")}
+          description={t("vaultEmptyDescription")}
           action={
             <Link href="/dashboard/vault/new">
               <Button>
                 <Upload className="w-4 h-4" />
-                Create First Asset
+                {t("createFirstAsset")}
               </Button>
             </Link>
           }
@@ -199,35 +201,35 @@ export default function DigitalVaultPage() {
                     {asset.name}
                   </h3>
                   <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
-                    {asset.description || "No description provided."}
+                    {asset.description || t("noDescriptionProvided")}
                   </p>
                 </div>
 
                 <div className="space-y-2 border-t border-[var(--border)] pt-3 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-[var(--text-secondary)]">Institution</span>
+                    <span className="text-[var(--text-secondary)]">{t("institution")}</span>
                     <span className="font-medium truncate max-w-[160px]">
                       {asset.institution_name || "—"}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[var(--text-secondary)]">Value</span>
+                    <span className="text-[var(--text-secondary)]">{t("value")}</span>
                     <span className="font-medium">
                       {formatCurrency(asset.estimated_value, asset.currency)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[var(--text-secondary)]">Attachments</span>
+                    <span className="text-[var(--text-secondary)]">{t("attachments")}</span>
                     <span className="text-emerald-400 font-medium">
-                      {asset.files.length} encrypted file{asset.files.length === 1 ? "" : "s"}
+                      {asset.files.length} {t("encryptedFiles")}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[var(--text-secondary)]">Beneficiaries</span>
-                    <span>{asset.permissions.length} assigned</span>
+                    <span className="text-[var(--text-secondary)]">{t("beneficiaries")}</span>
+                    <span>{asset.permissions.length} {t("assigned")}</span>
                   </div>
                   <p className="text-[11px] text-[var(--text-secondary)] pt-1">
-                    Updated {formatDateTime(asset.updated_at)}
+                    {t("updated")} {formatDateTime(asset.updated_at)}
                   </p>
                 </div>
               </Card>

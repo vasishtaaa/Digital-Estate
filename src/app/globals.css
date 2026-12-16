@@ -1,6 +1,36 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
+@theme {
+  --color-black: #0B0B0C;
+  --color-white: #FFFFFF;
+  --color-zinc-950: #0B0B0C;
+  --color-zinc-900: var(--surface);
+  --color-zinc-700: var(--border);
+  --color-zinc-500: var(--text-secondary);
+  --color-emerald-400: var(--accent);
+  --color-emerald-500: var(--accent);
+  --color-amber-300: var(--accent);
+  --color-amber-400: var(--accent);
+  --color-amber-500: var(--accent);
+  --color-sky-400: var(--accent);
+  --color-sky-500: var(--accent);
+  --color-teal-400: var(--accent);
+  --color-teal-500: var(--accent);
+  --color-rose-400: var(--text-primary);
+  --color-rose-500: var(--text-primary);
+  --color-rose-600: #0B0B0C;
+}
+
+.easy-mode {
+  font-size: 112.5%;
+}
+
+.easy-mode :is(button, [role="button"], input, select, textarea) {
+  min-height: 2.75rem;
+  font-size: max(1rem, 1em);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html:has(#plan-heading) { scroll-behavior: smooth; }
 }
@@ -12,33 +42,37 @@
     transition-duration: .01ms !important;
   }
 }
-:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 3px; }
 
 @layer base {
   :root {
-    --bg: #fafafa;
-    --surface: #ffffff;
-    --surface-muted: #f4f4f5;
-    --border: #e4e4e7;
-    --text-primary: #09090b;
-    --text-secondary: #52525b;
-    --accent: #059669;
-    --accent-hover: #047857;
-    --accent-soft: rgba(5, 150, 105, 0.12);
+    --bg: #FFFFFF;
+    --surface: #FFFFFF;
+    --surface-muted: #FFFFFF;
+    --border: #D8D8D8;
+    --text-primary: #0B0B0C;
+    --text-secondary: #4B4B4B;
+    --accent: #EFCB7D;
+    --accent-hover: #EFCB7D;
+    --accent-text: #6C4B08;
+    --accent-soft: transparent;
     --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-serif: "Newsreader", "Iowan Old Style", "Georgia", Cambria, "Times New Roman", serif;
+    color-scheme: light;
   }
 
   .dark {
-    --bg: #09090b;
-    --surface: #18181b;
-    --surface-muted: #111114;
-    --border: #27272a;
-    --text-primary: #fafafa;
-    --text-secondary: #a1a1aa;
-    --accent: #10b981;
-    --accent-hover: #059669;
-    --accent-soft: rgba(16, 185, 129, 0.14);
+    --bg: #0B0B0C;
+    --surface: #0B0B0C;
+    --surface-muted: #0B0B0C;
+    --border: #343434;
+    --text-primary: #FFFFFF;
+    --text-secondary: #B7B7B7;
+    --accent: #EFCB7D;
+    --accent-hover: #EFCB7D;
+    --accent-text: #EFCB7D;
+    --accent-soft: transparent;
+    color-scheme: dark;
   }
 
   html {
@@ -87,6 +121,14 @@
 
 .react-flow__controls-button svg {
   fill: currentColor !important;
+}
+
+.react-flow__edge-path {
+  stroke: var(--border) !important;
+}
+
+.react-flow__background pattern circle {
+  fill: var(--border);
 }
 
 .estate-intro, .estate-route-progress { display: none; }
@@ -146,7 +188,7 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes estate-breathe {
-  to { filter: drop-shadow(0 0 12px rgb(16 185 129 / 35%)); }
+  to { transform: scale(1.04); }
 }
 @keyframes estate-draw { from { stroke-dashoffset: 148; } to { stroke-dashoffset: 0; } }
 @keyframes estate-sweep { from { transform: translateX(-105%); } to { transform: translateX(255%); } }
@@ -195,4 +237,81 @@
 @keyframes estate-drawer-in {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
+}
+
+@layer utilities {
+  [class~="text-[var(--accent)]"],
+  [class~="text-[var(--accent-hover)]"] {
+    color: var(--accent-text) !important;
+  }
+
+  [class~="hover:text-[var(--accent)]"]:hover,
+  [class~="hover:text-[var(--accent-hover)]"]:hover,
+  [class~="hover:text-emerald-400"]:hover,
+  [class~="hover:text-emerald-500"]:hover,
+  [class~="hover:text-amber-400"]:hover,
+  [class~="hover:text-sky-400"]:hover,
+  [class~="hover:text-teal-400"]:hover {
+    color: var(--accent-text) !important;
+  }
+
+  [class~="text-emerald-400"],
+  [class~="text-emerald-500"],
+  [class~="text-amber-300"],
+  [class~="text-amber-400"],
+  [class~="text-amber-500"],
+  [class~="text-sky-400"],
+  [class~="text-teal-400"] {
+    color: var(--accent-text) !important;
+  }
+
+  [class~="bg-amber-500/10"],
+  [class~="bg-amber-500/12"],
+  [class~="bg-amber-500/15"],
+  [class~="bg-amber-500/5"],
+  [class~="bg-emerald-500/10"],
+  [class~="bg-emerald-500/12"],
+  [class~="bg-emerald-500/15"],
+  [class~="bg-emerald-500/20"],
+  [class~="bg-emerald-500/30"],
+  [class~="bg-emerald-500/5"],
+  [class~="bg-rose-500/10"],
+  [class~="bg-rose-500/12"],
+  [class~="bg-rose-500/15"],
+  [class~="bg-rose-500/5"],
+  [class~="bg-sky-500/12"],
+  [class~="bg-sky-500/15"],
+  [class~="bg-teal-500/15"],
+  [class~="bg-zinc-500/10"],
+  [class~="bg-zinc-500/12"],
+  [class~="bg-zinc-500/15"] {
+    background-color: var(--surface) !important;
+  }
+
+  [class*="bg-amber-"],
+  [class*="bg-rose-"],
+  [class*="bg-sky-"],
+  [class*="bg-teal-"] {
+    background-color: var(--surface) !important;
+  }
+
+  [class*="border-emerald-500/"] {
+    border-color: var(--accent) !important;
+  }
+
+  [class*="border-amber-"],
+  [class*="border-rose-"],
+  [class*="border-sky-"],
+  [class*="border-teal-"] {
+    border-color: var(--border) !important;
+  }
+
+  [class*="ring-emerald-500/"] {
+    --tw-ring-color: var(--accent) !important;
+  }
+
+  [class~="bg-black/60"],
+  [class~="bg-black/75"] {
+    background-color: #0B0B0C !important;
+  }
 }

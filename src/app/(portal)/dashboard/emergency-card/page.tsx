@@ -13,9 +13,11 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 export default function EmergencyCardPage() {
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [estateId, setEstateId] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
@@ -118,36 +120,36 @@ export default function EmergencyCardPage() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setSaveError(true);
-      toast({ kind: "error", title: "Save failed", recovery: "Could not confirm the card was saved. Refresh to check its live status before sharing." });
+      toast({ kind: "error", title: t("saveFailed"), recovery: t("emergencyCardSaveUnconfirmed") });
       return;
     }
-    if (!data.card) throw new Error("Missing saved card");
+    if (!data.card) throw new Error(t("missingSavedCard"));
     setSavedActive(Boolean(data.card.is_active && !data.card.revoked_at));
     setQrDataUrl(data.qrDataUrl);
     setPublicUrl(data.publicUrl);
     toast({
       kind: "success",
       title: rotateToken
-        ? "QR token rotated (previous QR invalidated)"
-        : "Emergency Information Card updated",
+        ? t("qrTokenRotated")
+        : t("emergencyCardUpdated"),
     });
     } catch {
       setSaveError(true);
-      toast({ kind: "error", title: "Save not confirmed", recovery: "Check your connection and refresh before sharing the QR." });
+      toast({ kind: "error", title: t("saveNotConfirmed"), recovery: t("emergencyCardRefreshBeforeShare") });
     } finally {
       setSaving(false);
     }
   };
 
   const canShare = savedActive === true && !!qrDataUrl && !!publicUrl && !saveError && !saving;
-  const statusLabel = saving ? "Saving…" : saveError ? "Save not confirmed" : savedActive === null ? "Not generated" : savedActive === false ? "Revoked" : canShare ? "Active & Scannable" : "QR unavailable";
+  const statusLabel = saving ? t("savingEllipsis") : saveError ? t("saveNotConfirmed") : savedActive === null ? t("notGenerated") : savedActive === false ? t("revoked") : canShare ? t("activeScannable") : t("qrUnavailable");
 
   if (loading) return <Skeleton className="h-96 w-full" />;
   if (loadError) return (
     <Card className="space-y-3">
-      <h1 className="text-lg font-semibold">Unable to load emergency card</h1>
-      <p role="alert" className="text-sm text-[var(--text-secondary)]">Your saved card could not be checked. Retry before sharing a QR.</p>
-      <Button onClick={reloadCard}>Try again</Button>
+      <h1 className="text-lg font-semibold">{t("emergencyCardLoadFailed")}</h1>
+      <p role="alert" className="text-sm text-[var(--text-secondary)]">{t("emergencyCardCheckRetry")}</p>
+      <Button onClick={reloadCard}>{t("tryAgain")}</Button>
     </Card>
   );
 
@@ -155,11 +157,10 @@ export default function EmergencyCardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          QR Emergency Information Card
+          {t("qrEmergencyInformationCard")}
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Generate a revocable public QR page. Only blood group, allergies, and
-          emergency contacts you explicitly select are visible.
+          {t("qrCardDescription")}
         </p>
       </div>
 
@@ -174,19 +175,19 @@ export default function EmergencyCardPage() {
           >
             <fieldset disabled={saving} className="space-y-4 min-w-0">
             <div>
-              <FieldLabel htmlFor="prefName">Owner-only card label (not public)</FieldLabel>
+              <FieldLabel htmlFor="prefName">{t("ownerOnlyCardLabel")}</FieldLabel>
               <Input
                 id="prefName"
                 required
                 value={preferredName}
                 onChange={(e) => setPreferredName(e.target.value)}
-                placeholder="Emergency card"
+                placeholder={t("emergencyCard")}
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <FieldLabel htmlFor="blood">Blood Group</FieldLabel>
+                <FieldLabel htmlFor="blood">{t("bloodGroup")}</FieldLabel>
                 <Input
                   id="blood"
                   value={bloodGroup}
@@ -200,7 +201,7 @@ export default function EmergencyCardPage() {
                     onChange={(event) => setShowBloodGroup(event.target.checked)}
                     className="accent-emerald-500"
                   />
-                  Show blood group publicly
+                  {t("showBloodGroupPublicly")}
                 </label>
               </div>
               <div>
@@ -218,14 +219,14 @@ export default function EmergencyCardPage() {
                     onChange={(event) => setShowAllergies(event.target.checked)}
                     className="accent-emerald-500"
                   />
-                  Show allergies publicly
+                  {t("showAllergiesPublicly")}
                 </label>
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <FieldLabel>Emergency contacts</FieldLabel>
+                <FieldLabel>{t("emergencyContacts")}</FieldLabel>
                 <Button
                   type="button"
                   variant="secondary"
@@ -238,14 +239,14 @@ export default function EmergencyCardPage() {
                     ])
                   }
                 >
-                  <Plus className="size-4" /> Add contact
+                  <Plus className="size-4" /> {t("addContact")}
                 </Button>
               </div>
               {emergencyContacts.map((contact, index) => (
                 <div key={index} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
                   <Input
                     required
-                    aria-label={`Emergency contact ${index + 1} name`}
+                    aria-label={`${t("emergencyContact")} ${index + 1} ${t("name")}`}
                     value={contact.name}
                     onChange={(event) =>
                       setEmergencyContacts((contacts) =>
@@ -256,12 +257,12 @@ export default function EmergencyCardPage() {
                         )
                       )
                     }
-                    placeholder="Contact name"
+                    placeholder={t("contactName")}
                   />
                   <Input
                     required
                     type="tel"
-                    aria-label={`Emergency contact ${index + 1} phone`}
+                    aria-label={`${t("emergencyContact")} ${index + 1} ${t("phone")}`}
                     value={contact.phone}
                     onChange={(event) =>
                       setEmergencyContacts((contacts) =>
@@ -272,13 +273,13 @@ export default function EmergencyCardPage() {
                         )
                       )
                     }
-                    placeholder="Phone number"
+                    placeholder={t("phoneNumber")}
                   />
                   {emergencyContacts.length > 1 && (
                     <Button
                       type="button"
                       variant="ghost"
-                      aria-label={`Remove emergency contact ${index + 1}`}
+                      aria-label={`${t("remove")} ${t("emergencyContact")} ${index + 1}`}
                       onClick={() =>
                         setEmergencyContacts((contacts) =>
                           contacts.filter((_, itemIndex) => itemIndex !== index)
@@ -297,12 +298,12 @@ export default function EmergencyCardPage() {
                   onChange={(event) => setShowEmergencyContacts(event.target.checked)}
                   className="accent-emerald-500"
                 />
-                Show emergency contacts publicly
+                {t("showEmergencyContactsPublicly")}
               </label>
             </div>
 
             <div>
-              <FieldLabel htmlFor="inst">Private owner note (never shown publicly)</FieldLabel>
+              <FieldLabel htmlFor="inst">{t("privateOwnerNote")}</FieldLabel>
               <Textarea
                 id="inst"
                 rows={3}
@@ -320,12 +321,12 @@ export default function EmergencyCardPage() {
                 className="accent-emerald-500"
               />
               <label htmlFor="cardActive" className="text-sm">
-                Enable public QR access (uncheck and save to revoke)
+                {t("enablePublicQrAccess")}
               </label>
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2">
-              <Button type="submit" disabled={saving || !estateId}>{saving ? "Saving…" : "Save & Generate QR"}</Button>
+              <Button type="submit" disabled={saving || !estateId}>{saving ? t("savingEllipsis") : t("saveGenerateQr")}</Button>
               {publicUrl && (
                 <Button
                   type="button"
@@ -334,7 +335,7 @@ export default function EmergencyCardPage() {
                   onClick={() => save(true)}
                 >
                   <RefreshCw className="w-4 h-4" />
-                  Rotate Token
+                  {t("rotateToken")}
                 </Button>
               )}
             </div>
@@ -346,16 +347,16 @@ export default function EmergencyCardPage() {
           <div className="space-y-1">
             <div className="flex items-center justify-center gap-2">
               <QrCode className="w-4 h-4 text-emerald-500" />
-              <h2 className="text-base font-semibold">Live QR Pass</h2>
+              <h2 className="text-base font-semibold">{t("liveQrPass")}</h2>
             </div>
             <div role="status">
               <Badge tone={canShare ? "emerald" : "rose"}>{statusLabel}</Badge>
             </div>
             {saveError && (
-              <Button variant="secondary" onClick={reloadCard}>Refresh saved status</Button>
+              <Button variant="secondary" onClick={reloadCard}>{t("refreshSavedStatus")}</Button>
             )}
             {!saveError && savedActive !== null && isActive !== savedActive && (
-              <p className="text-xs text-[var(--text-secondary)]">Visibility changes take effect after saving.</p>
+              <p className="text-xs text-[var(--text-secondary)]">{t("visibilityAfterSave")}</p>
             )}
           </div>
 
@@ -363,12 +364,12 @@ export default function EmergencyCardPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrDataUrl}
-              alt="DigitalEstate Emergency QR Code"
+              alt={t("emergencyQrCodeAlt")}
               className="w-52 h-52 rounded-xl border border-[var(--border)] bg-white p-2"
             />
           ) : (
             <div className="w-52 h-52 rounded-xl border border-dashed border-[var(--border)] flex items-center justify-center text-xs text-[var(--text-secondary)] px-4">
-              {saving ? "Saving your card…" : saveError ? "Refresh to verify the saved QR before sharing." : savedActive === false ? "Public access is revoked. Enable and save to reactivate." : "Save the form to generate a revocable QR code."}
+              {saving ? t("savingCard") : saveError ? t("refreshVerifyQr") : savedActive === false ? t("publicAccessRevoked") : t("saveFormGenerateQr")}
             </div>
           )}
 
@@ -379,29 +380,28 @@ export default function EmergencyCardPage() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline"
             >
-              Open Public Card View <ExternalLink className="w-3.5 h-3.5" />
+              {t("openPublicCardView")} <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           )}
 
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-[11px] text-[var(--text-secondary)] flex items-start gap-2 text-left">
             <Shield className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
             <span>
-              The QR encodes only a random URL token—zero private data is embedded in the
-              QR image.
+              {t("qrTokenPrivacyNotice")}
             </span>
           </div>
           <div className="w-full border-t border-[var(--border)] pt-3 text-left">
-            <h3 className="text-sm font-semibold">Recent public access</h3>
+            <h3 className="text-sm font-semibold">{t("recentPublicAccess")}</h3>
             {publicAccessLog.length === 0 ? (
               <p className="mt-2 text-xs text-[var(--text-secondary)]">
-                No public QR views have been recorded.
+                {t("noPublicQrViews")}
               </p>
             ) : (
               <ul className="mt-2 space-y-2 text-xs text-[var(--text-secondary)]">
                 {publicAccessLog.map((entry, index) => (
                   <li key={`${entry.created_at}-${index}`}>
-                    {new Date(entry.created_at).toLocaleString()} · Fields shown:{" "}
-                    {entry.fields_shown.join(", ") || "none"}
+                    {new Date(entry.created_at).toLocaleString()} · {t("fieldsShown")}:{" "}
+                    {entry.fields_shown.join(", ") || t("none")}
                   </li>
                 ))}
               </ul>

@@ -37,8 +37,11 @@ import {
 } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { useTheme } from "@/components/providers/theme-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
 import { Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
+import type { MessageKey } from "@/i18n/messages";
 
 export interface ShellUser {
   id: string;
@@ -49,41 +52,44 @@ export interface ShellUser {
 }
 
 const NAV_GROUPS = [
-  { label: "My estate", links: [
-    { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-    { href: "/dashboard/vault", label: "Digital Vault", icon: Vault },
-    { href: "/dashboard/legacy-messages", label: "Legacy Messages", icon: FileHeart },
+  { label: "myEstate", links: [
+    { href: "/dashboard", label: "overview", icon: LayoutDashboard },
+    { href: "/dashboard/vault", label: "digitalVault", icon: Vault },
+    { href: "/dashboard/legacy-messages", label: "legacyMessages", icon: FileHeart },
   ] },
-  { label: "People & access", links: [
-    { href: "/dashboard/beneficiaries", label: "Beneficiaries", icon: Users },
-    { href: "/dashboard/verifiers", label: "Trusted Verifiers", icon: UserCheck },
-    { href: "/dashboard/trust-graph", label: "Trust Graph", icon: Network },
+  { label: "peopleAccess", links: [
+    { href: "/dashboard/beneficiaries", label: "beneficiaries", icon: Users },
+    { href: "/dashboard/verifiers", label: "trustedVerifiers", icon: UserCheck },
+    { href: "/dashboard/trust-graph", label: "trustGraph", icon: Network },
   ] },
-  { label: "Safety", links: [
-    { href: "/dashboard/checkins", label: "Safety Check-ins", icon: Clock },
-    { href: "/dashboard/requests", label: "Emergency Requests", icon: ShieldAlert },
-    { href: "/dashboard/emergency-card", label: "Emergency Card", icon: QrCode },
-    { href: "/dashboard/incapacity", label: "Incapacity Delegates", icon: HandHeart },
+  { label: "safety", links: [
+    { href: "/dashboard/checkins", label: "safetyCheckins", icon: Clock },
+    { href: "/dashboard/requests", label: "emergencyRequests", icon: ShieldAlert },
+    { href: "/dashboard/emergency-card", label: "emergencyCard", icon: QrCode },
+    { href: "/dashboard/incapacity", label: "incapacityDelegates", icon: HandHeart },
   ] },
-  { label: "Planning & review", links: [
-    { href: "/dashboard/asset-discovery", label: "Asset Discovery", icon: FileSearch },
-    { href: "/dashboard/nominees", label: "Nominee Checker", icon: BadgeCheck },
-    { href: "/dashboard/subscriptions", label: "Subscriptions", icon: CreditCard },
-    { href: "/dashboard/claim-checklists", label: "Claim Checklists", icon: ClipboardCheck },
-    { href: "/dashboard/annual-review", label: "Annual Plan Review", icon: CalendarCheck },
+  { label: "planningReview", links: [
+    { href: "/dashboard/asset-discovery", label: "assetDiscovery", icon: FileSearch },
+    { href: "/dashboard/nominees", label: "nomineeChecker", icon: BadgeCheck },
+    { href: "/dashboard/subscriptions", label: "subscriptions", icon: CreditCard },
+    { href: "/dashboard/claim-checklists", label: "claimChecklists", icon: ClipboardCheck },
+    { href: "/dashboard/annual-review", label: "annualPlanReview", icon: CalendarCheck },
   ] },
-  { label: "Account", links: [
-    { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
-    { href: "/dashboard/activity", label: "Activity Logs", icon: Activity },
-    { href: "/dashboard/settings", label: "Security Settings", icon: Settings },
+  { label: "account", links: [
+    { href: "/dashboard/notifications", label: "notifications", icon: Bell },
+    { href: "/dashboard/activity", label: "activityLogs", icon: Activity },
+    { href: "/dashboard/settings", label: "securitySettings", icon: Settings },
   ] },
-  { label: "Other estates", links: [
-    { href: "/beneficiary", label: "Beneficiary Portal", icon: FolderKey },
-    { href: "/verifier", label: "Verifier Console", icon: ShieldCheck },
-    { href: "/delegated/tasks", label: "Delegated Tasks", icon: HandHeart },
-    { href: "/invitations/accept", label: "Invitations", icon: Lock },
+  { label: "otherEstates", links: [
+    { href: "/beneficiary", label: "beneficiaryPortal", icon: FolderKey },
+    { href: "/verifier", label: "verifierConsole", icon: ShieldCheck },
+    { href: "/delegated/tasks", label: "delegatedTasks", icon: HandHeart },
+    { href: "/invitations/accept", label: "invitations", icon: Lock },
   ] },
-];
+] as const satisfies ReadonlyArray<{
+  label: MessageKey;
+  links: ReadonlyArray<{ href: string; label: MessageKey; icon: typeof LayoutDashboard }>;
+}>;
 
 export function DashboardShell({
   user,
@@ -99,6 +105,7 @@ export function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const { t } = useAccessibility();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -133,9 +140,9 @@ export function DashboardShell({
 
       <div className="flex-1 overflow-y-auto px-3 py-5 space-y-5">
         {NAV_GROUPS.map((group) => (
-          <nav key={group.label} aria-label={group.label} className="space-y-1">
+          <nav key={group.label} aria-label={t(group.label)} className="space-y-1">
             <p className="px-3 mb-2 text-xs font-semibold text-[var(--text-secondary)]">
-              {group.label}
+              {t(group.label)}
             </p>
             {group.links.map((item) => {
               const Icon = item.icon;
@@ -158,7 +165,7 @@ export function DashboardShell({
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon className="w-4 h-4 shrink-0" />
-                    {item.label}
+                    {t(item.label)}
                   </span>
                   {item.href === "/dashboard/notifications" && unreadCount > 0 && (
                     <span className="rounded-full bg-emerald-500 text-zinc-950 px-1.5 py-0.5 text-[10px] font-semibold">
@@ -184,7 +191,7 @@ export function DashboardShell({
                 )}
               >
                 <SlidersHorizontal className="w-4 h-4 shrink-0" />
-                System Admin
+                {t("systemAdmin")}
               </Link>
             )}
         </div>
@@ -202,7 +209,7 @@ export function DashboardShell({
               )}
             >
               <FlaskConical className="w-4 h-4 shrink-0" />
-              Demo Control Panel
+              {t("demoControlPanel")}
             </Link>
           </div>
         )}
@@ -221,15 +228,15 @@ export function DashboardShell({
             size="sm"
             onClick={toggleTheme}
             className="flex-1"
-            aria-label="Switch color mode"
+            aria-label={`${t("switchColorMode")}: ${theme === "dark" ? t("light") : t("dark")}`}
           >
             {theme === "dark" ? (
               <>
-                <Sun className="w-3.5 h-3.5" /> Light
+                <Sun className="w-3.5 h-3.5" /> {t("light")}
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5" /> Dark
+                <Moon className="w-3.5 h-3.5" /> {t("dark")}
               </>
             )}
           </Button>
@@ -238,11 +245,12 @@ export function DashboardShell({
             size="sm"
             onClick={handleLogout}
             disabled={signingOut}
-            aria-label="Log out"
+            aria-label={t("logout")}
           >
             <LogOut className="w-3.5 h-3.5" />
           </Button>
         </div>
+        <AccessibilityControls className="border-t border-[var(--border)] pt-3" />
       </div>
     </div>
   );
@@ -257,8 +265,8 @@ export function DashboardShell({
           type="button"
           aria-controls="dashboard-sidebar"
           aria-expanded={!collapsed}
-          aria-label={collapsed ? "Open sidebar" : "Close sidebar"}
-          title={collapsed ? "Open sidebar" : "Close sidebar"}
+          aria-label={collapsed ? t("openSidebar") : t("closeSidebar")}
+          title={collapsed ? t("openSidebar") : t("closeSidebar")}
           onClick={() => setCollapsed((value) => !value)}
           className="absolute top-2.5 right-1.5 z-10 grid size-11 place-items-center rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-muted)]"
         >
@@ -289,7 +297,7 @@ export function DashboardShell({
               type="button"
               onClick={() => setMobileOpen(true)}
               className="h-11 w-11 rounded-lg border border-[var(--border)] flex items-center justify-center"
-              aria-label="Open menu"
+              aria-label={t("openMenu")}
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -299,7 +307,7 @@ export function DashboardShell({
         {mobileOpen && (
           <dialog
             ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal(); }}
-            aria-label="Navigation"
+            aria-label={t("navigation")}
             onCancel={() => setMobileOpen(false)}
             className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none bg-transparent text-inherit lg:hidden"
           >
@@ -312,7 +320,7 @@ export function DashboardShell({
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 className="absolute top-2 right-1 h-11 w-11 rounded-lg flex items-center justify-center text-[var(--text-secondary)]"
-                aria-label="Close menu"
+                aria-label={t("closeMenu")}
               >
                 <X className="w-4 h-4" />
               </button>

@@ -25,8 +25,10 @@ import {
 import { useToast } from "@/components/providers/toast-provider";
 import { ASSET_CATEGORY_LABELS, type Asset, type AssetFile } from "@/types/database";
 import { formatBytes, formatDateTime } from "@/lib/utils";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 export default function AssetDetailsPage() {
+  const { t } = useAccessibility();
   const params = useParams<{ assetId: string }>();
   const router = useRouter();
   const { toast } = useToast();
@@ -67,7 +69,7 @@ export default function AssetDetailsPage() {
             const nomineeResponse = await fetch("/api/estate-features?recordType=nominee");
             const nomineeData = await nomineeResponse.json();
             if (!nomineeResponse.ok) {
-              throw new Error(nomineeData.error ?? "Could not load institutional nominee.");
+              throw new Error(nomineeData.error ?? t("institutionNomineeLoadFailed"));
             }
             const nomineeRecord = nomineeData.records.find(
               (record: { record_key: string; payload: { nomineeName?: string } }) =>
@@ -79,7 +81,7 @@ export default function AssetDetailsPage() {
           } catch (cause) {
             setCanManageNominee(false);
             setNomineeError(
-              cause instanceof Error ? cause.message : "Could not load institutional nominee."
+              cause instanceof Error ? cause.message : t("institutionNomineeLoadFailed")
             );
           }
         }
@@ -110,7 +112,7 @@ export default function AssetDetailsPage() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error ?? "Asset update failed.");
+        throw new Error(err.error ?? t("assetUpdateFailed"));
       }
       if (canManageNominee && asset) {
         const nomineeResponse = await fetch("/api/estate-features", {
@@ -125,18 +127,16 @@ export default function AssetDetailsPage() {
         });
         const nomineeData = await nomineeResponse.json();
         if (!nomineeResponse.ok) {
-          throw new Error(
-            `Asset saved, but nominee was not updated: ${nomineeData.error ?? "request failed."}`
-          );
+          throw new Error(`${t("assetSavedNomineeNotUpdated")}: ${nomineeData.error ?? t("requestFailed")}`);
         }
       }
-      toast({ kind: "success", title: "Asset updated" });
+      toast({ kind: "success", title: t("assetUpdated") });
       await load();
     } catch (cause) {
       toast({
         kind: "error",
-        title: "Update failed",
-        description: cause instanceof Error ? cause.message : "Could not save asset changes.",
+        title: t("updateFailed"),
+        description: cause instanceof Error ? cause.message : t("assetSaveFailed"),
       });
     } finally {
       setSaving(false);
@@ -153,29 +153,29 @@ export default function AssetDetailsPage() {
     });
     setUploading(false);
     if (res.ok) {
-      toast({ kind: "success", title: "File encrypted & uploaded" });
+      toast({ kind: "success", title: t("fileEncryptedUploaded") });
       await load();
     } else {
       const err = await res.json().catch(() => ({}));
-      toast({ kind: "error", title: "Upload rejected", description: err.error });
+      toast({ kind: "error", title: t("uploadRejected"), description: err.error });
     }
   };
 
   const handleDeleteFile = async (fileId: string) => {
     const res = await fetch(`/api/vault/files/${fileId}`, { method: "DELETE" });
     if (res.ok) {
-      toast({ kind: "success", title: "Encrypted file permanently removed" });
+      toast({ kind: "success", title: t("encryptedFileRemoved") });
       await load();
     }
   };
 
   const handleDeleteAsset = async () => {
-    if (!confirm("Permanently delete this asset and all encrypted attachments?")) return;
+    if (!confirm(t("confirmDeleteAsset"))) return;
     const res = await fetch(`/api/vault/assets/${params.assetId}`, {
       method: "DELETE",
     });
     if (res.ok) {
-      toast({ kind: "success", title: "Asset securely deleted" });
+      toast({ kind: "success", title: t("assetSecurelyDeleted") });
       router.push("/dashboard/vault");
     }
   };
@@ -187,7 +187,7 @@ export default function AssetDetailsPage() {
   if (!asset) {
     return (
       <Card>
-        <p className="text-sm text-[var(--text-secondary)]">Asset not found or unauthorized.</p>
+        <p className="text-sm text-[var(--text-secondary)]">{t("assetNotFoundUnauthorized")}</p>
       </Card>
     );
   }
@@ -200,11 +200,11 @@ export default function AssetDetailsPage() {
           className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Digital Vault
+          {t("backToDigitalVault")}
         </Link>
         <Button variant="danger" size="sm" onClick={handleDeleteAsset}>
           <Trash2 className="w-4 h-4" />
-          Secure Delete Asset
+          {t("secureDeleteAsset")}
         </Button>
       </div>
 
@@ -217,14 +217,14 @@ export default function AssetDetailsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <form onSubmit={handleSave} className="space-y-4">
-            <h2 className="text-base font-semibold">Asset Metadata</h2>
+            <h2 className="text-base font-semibold">{t("assetMetadata")}</h2>
             <div>
-              <FieldLabel htmlFor="name">Asset Name</FieldLabel>
+              <FieldLabel htmlFor="name">{t("assetName")}</FieldLabel>
               <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <FieldLabel htmlFor="institution">Institution</FieldLabel>
+                <FieldLabel htmlFor="institution">{t("institution")}</FieldLabel>
                 <Input
                   id="institution"
                   value={institution}
@@ -232,7 +232,7 @@ export default function AssetDetailsPage() {
                 />
               </div>
               <div>
-                <FieldLabel htmlFor="maskedRef">Masked Reference</FieldLabel>
+                <FieldLabel htmlFor="maskedRef">{t("maskedReference")}</FieldLabel>
                 <Input
                   id="maskedRef"
                   value={maskedRef}
@@ -243,18 +243,17 @@ export default function AssetDetailsPage() {
             {canManageNominee && (
               <div>
                 <FieldLabel htmlFor="registered-nominee">
-                  Registered nominee on the policy or account
+                  {t("registeredInstitutionNominee")}
                 </FieldLabel>
                 <Input
                   id="registered-nominee"
                   maxLength={200}
                   value={nomineeName}
                   onChange={(event) => setNomineeName(event.target.value)}
-                  placeholder="Name as recorded by the institution"
+                  placeholder={t("institutionNomineePlaceholder")}
                 />
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Compare against accepted DigitalEstate beneficiaries. Clear
-                  this field if the institution has no nominee recorded.
+                  {t("institutionNomineeHelp")}
                 </p>
               </div>
             )}
@@ -262,7 +261,7 @@ export default function AssetDetailsPage() {
               <p role="status" className="text-xs text-amber-500">{nomineeError}</p>
             )}
             <div>
-              <FieldLabel htmlFor="description">Description</FieldLabel>
+              <FieldLabel htmlFor="description">{t("description")}</FieldLabel>
               <Textarea
                 id="description"
                 rows={4}
@@ -271,7 +270,7 @@ export default function AssetDetailsPage() {
               />
             </div>
             <div>
-              <FieldLabel htmlFor="conditions">Access Conditions</FieldLabel>
+              <FieldLabel htmlFor="conditions">{t("accessConditions")}</FieldLabel>
               <Input
                 id="conditions"
                 value={conditions}
@@ -280,11 +279,11 @@ export default function AssetDetailsPage() {
             </div>
             <div className="flex items-center justify-between pt-2">
               <span className="text-xs text-[var(--text-secondary)]">
-                Created {formatDateTime(asset.created_at)}
+                {t("created")} {formatDateTime(asset.created_at)}
               </span>
               <Button type="submit" disabled={saving}>
                 <Save className="w-4 h-4" />
-                {saving ? "Saving..." : "Save Changes"}
+                {saving ? t("saving") : t("saveChanges")}
               </Button>
             </div>
           </form>
@@ -294,16 +293,17 @@ export default function AssetDetailsPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <FileLock2 className="w-4 h-4 text-emerald-500" />
-              Encrypted Files
+              {t("encryptedFiles")}
             </h2>
             <label className="cursor-pointer">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 text-zinc-950 px-3 py-1.5 text-xs font-medium hover:bg-emerald-400">
                 <UploadCloud className="w-3.5 h-3.5" />
-                {uploading ? "Uploading..." : "Upload"}
+                {uploading ? t("uploading") : t("upload")}
               </span>
               <input
                 type="file"
                 className="hidden"
+                aria-label={t("uploadEncryptedFile")}
                 accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.md,.json,.docx"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -315,7 +315,7 @@ export default function AssetDetailsPage() {
 
           {files.length === 0 ? (
             <p className="text-xs text-[var(--text-secondary)] py-6 text-center">
-              No encrypted documents attached yet.
+              {t("noEncryptedDocuments")}
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -337,7 +337,7 @@ export default function AssetDetailsPage() {
                       type="button"
                       onClick={() => handleDeleteFile(f.id)}
                       className="text-[var(--text-secondary)] hover:text-rose-400"
-                      aria-label="Delete encrypted file"
+                      aria-label={t("deleteEncryptedFile")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -350,7 +350,7 @@ export default function AssetDetailsPage() {
                         className="flex-1"
                         onClick={() => setPreviewFile(f)}
                       >
-                        <Eye className="w-3.5 h-3.5" /> Preview
+                        <Eye className="w-3.5 h-3.5" /> {t("preview")}
                       </Button>
                     )}
                     <a
@@ -358,7 +358,7 @@ export default function AssetDetailsPage() {
                       className="flex-1"
                     >
                       <Button size="sm" variant="outline" className="w-full">
-                        <Download className="w-3.5 h-3.5" /> Download
+                        <Download className="w-3.5 h-3.5" /> {t("download")}
                       </Button>
                     </a>
                   </div>
@@ -377,14 +377,14 @@ export default function AssetDetailsPage() {
               <div>
                 <p className="text-sm font-medium">{previewFile.sanitized_filename}</p>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  Sandboxed decrypted preview • Cache disabled
+                  {t("sandboxedPreviewCacheDisabled")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewFile(null)}
                 className="h-8 w-8 rounded-lg border border-[var(--border)] flex items-center justify-center"
-                aria-label="Close preview"
+                aria-label={t("closePreview")}
               >
                 <X className="w-4 h-4" />
               </button>

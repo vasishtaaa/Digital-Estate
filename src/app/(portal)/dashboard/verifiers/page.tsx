@@ -12,11 +12,13 @@ import {
   Skeleton,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 import { classifyVerifierRelationshipGroup } from "@/lib/services/access-engine";
 import type { TrustedVerifier } from "@/types/database";
 
 export default function TrustedVerifiersPage() {
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [estateId, setEstateId] = useState("");
   const [verifiers, setVerifiers] = useState<TrustedVerifier[]>([]);
   const [requiredApprovals, setRequiredApprovals] = useState(2);
@@ -59,13 +61,13 @@ export default function TrustedVerifiersPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Could not invite verifier", description: data.error });
+      toast({ kind: "error", title: t("verifierInviteFailed"), description: data.error });
       return;
     }
     setInviteUrl(data.invitationUrl);
     setFullName("");
     setEmail("");
-    toast({ kind: "success", title: "Trusted Verifier invitation created" });
+    toast({ kind: "success", title: t("verifierInviteCreated") });
     await load();
   };
 
@@ -74,7 +76,7 @@ export default function TrustedVerifiersPage() {
       method: "DELETE",
     });
     if (res.ok) {
-      toast({ kind: "success", title: "Trusted Verifier removed" });
+      toast({ kind: "success", title: t("verifierRemoved") });
       await load();
     }
   };
@@ -93,18 +95,17 @@ export default function TrustedVerifiersPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Trusted Verifiers</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("trustedVerifiers")}</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Independent people responsible for verifying emergency evidence. Quorum requires
-            approvals from verifiers in different relationship groups (e.g., Legal + Medical).
+            {t("verifiersDescription")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge tone={acceptedCount >= requiredApprovals ? "emerald" : "amber"}>
-            Quorum: {acceptedCount} / {requiredApprovals} accepted
+            {t("quorumLabel")}: {acceptedCount} / {requiredApprovals} {t("accepted")}
           </Badge>
           <Badge tone={diversityMet ? "emerald" : "amber"}>
-            Groups: {distinctGroups.size} / {requiredApprovals >= 2 ? 2 : 1}
+            {t("groupsLabel")}: {distinctGroups.size} / {requiredApprovals >= 2 ? 2 : 1}
           </Badge>
         </div>
       </div>
@@ -114,11 +115,9 @@ export default function TrustedVerifiersPage() {
           <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <p className="text-[var(--text-secondary)]">
             <strong className="text-[var(--text-primary)]">
-              Relationship-Group Quorum Rule:
+              {t("relationshipQuorumRule")}
             </strong>{" "}
-            Emergency release requires approvals from at least 2 distinct relationship groups
-            (such as Legal, Medical, Family, Financial, or Community). Appoint an accepted
-            verifier from another group.
+            {t("relationshipQuorumDescription")}
           </p>
         </Card>
       )}
@@ -127,42 +126,42 @@ export default function TrustedVerifiersPage() {
         <form onSubmit={handleInvite} className="space-y-4">
           <h2 className="text-base font-semibold flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            Appoint Trusted Verifier
+            {t("appointTrustedVerifier")}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <FieldLabel htmlFor="vName">Full Name</FieldLabel>
+              <FieldLabel htmlFor="vName">{t("fullName")}</FieldLabel>
               <Input
                 id="vName"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Dr. Priya Nair"
+                placeholder={t("verifierNamePlaceholder")}
               />
             </div>
             <div>
-              <FieldLabel htmlFor="vEmail">Email Address</FieldLabel>
+              <FieldLabel htmlFor="vEmail">{t("emailAddress")}</FieldLabel>
               <Input
                 id="vEmail"
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="priya@example.com"
+                placeholder={t("emailPlaceholder")}
               />
             </div>
             <div>
-              <FieldLabel htmlFor="vRel">Role / Relationship</FieldLabel>
+              <FieldLabel htmlFor="vRel">{t("roleRelationship")}</FieldLabel>
               <Input
                 id="vRel"
                 required
                 value={relationship}
                 onChange={(e) => setRelationship(e.target.value)}
-                placeholder="Physician, Attorney, Close Friend"
+                placeholder={t("verifierRelationshipPlaceholder")}
               />
             </div>
           </div>
-          <Button type="submit">Send Verifier Appointment</Button>
+          <Button type="submit">{t("sendVerifierAppointment")}</Button>
         </form>
 
         {inviteUrl && (
@@ -173,22 +172,23 @@ export default function TrustedVerifiersPage() {
               variant="secondary"
               onClick={() => {
                 navigator.clipboard.writeText(`${window.location.origin}${inviteUrl}`);
-                toast({ kind: "info", title: "Verifier invite link copied" });
+                toast({ kind: "info", title: t("verifierInviteCopied") });
               }}
             >
-              <Copy className="w-3.5 h-3.5" />
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="sr-only">{t("copyInviteLink")}</span>
             </Button>
           </div>
         )}
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold">Appointed Verification Committee</h2>
+        <h2 className="text-base font-semibold">{t("verificationCommittee")}</h2>
         {verifiers.length === 0 ? (
           <EmptyState
             icon={<UserCheck className="w-5 h-5" />}
-            title="No trusted verifiers appointed"
-            description="DigitalEstate defaults to 2 independent verifier approvals before any emergency request can pass."
+            title={t("noVerifiersAppointed")}
+            description={t("noVerifiersDescription")}
           />
         ) : (
           <div className="divide-y divide-[var(--border)]">
@@ -226,7 +226,7 @@ export default function TrustedVerifiersPage() {
                     onClick={() => handleRevoke(v.id)}
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    Remove
+                    {t("remove")}
                   </Button>
                 )}
               </div>

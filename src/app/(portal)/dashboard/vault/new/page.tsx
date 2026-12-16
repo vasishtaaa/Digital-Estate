@@ -14,10 +14,12 @@ import {
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { ASSET_CATEGORY_LABELS, type AssetCategory } from "@/types/database";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 export default function AddNewAssetPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [estateId, setEstateId] = useState<string>("");
   const [name, setName] = useState("");
   const [category, setCategory] = useState<AssetCategory>("insurance_policy");
@@ -71,7 +73,7 @@ export default function AddNewAssetPage() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setSaving(false);
-      setError(data.error || "Failed to create asset.");
+      setError(data.error || t("assetCreateFailed"));
       return;
     }
 
@@ -89,7 +91,7 @@ export default function AddNewAssetPage() {
         setSaving(false);
         toast({
           kind: "error",
-          title: "Asset created, but file upload rejected",
+          title: t("assetCreatedUploadRejected"),
           description: upErr.error,
         });
         router.push(`/dashboard/vault/${assetId}`);
@@ -100,10 +102,10 @@ export default function AddNewAssetPage() {
     setSaving(false);
     toast({
       kind: "success",
-      title: "Asset encrypted & stored",
+      title: t("assetEncryptedStored"),
       description: selectedFile
-        ? "Document encrypted with AES-256-GCM."
-        : "Asset record saved to your vault.",
+        ? t("documentEncrypted")
+        : t("assetSavedToVault"),
     });
     router.push(`/dashboard/vault/${assetId}`);
   };
@@ -115,23 +117,21 @@ export default function AddNewAssetPage() {
         className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
       >
         <ArrowLeft className="w-4 h-4" />
-        Back to Digital Vault
+        {t("backToDigitalVault")}
       </Link>
 
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Add New Vault Asset</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("addNewVaultAsset")}</h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Document an asset and optionally attach an AES-256-GCM encrypted file.
+          {t("addAssetDescription")}
         </p>
       </div>
 
       <Card className="border-amber-500/30 bg-amber-500/5 flex items-start gap-3 text-xs">
         <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
         <p className="text-[var(--text-secondary)] leading-relaxed">
-          <strong className="text-[var(--text-primary)]">Security Reminder:</strong> Do
-          not enter banking passwords, ATM PINs, OTPs, or cryptocurrency seed phrases.
-          Use masked identifiers (e.g., <code>POL-****-8841</code>) and institutional
-          instructions.
+          <strong className="text-[var(--text-primary)]">{t("securityReminder")}</strong>{" "}
+          {t("assetSecurityDescription")} (<code>POL-****-8841</code>) {t("andInstitutionInstructions")}
         </p>
       </Card>
 
@@ -145,17 +145,17 @@ export default function AddNewAssetPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <FieldLabel htmlFor="name">Asset Name</FieldLabel>
+              <FieldLabel htmlFor="name">{t("assetName")}</FieldLabel>
               <Input
                 id="name"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Term Life Insurance Policy"
+                placeholder={t("assetNamePlaceholder")}
               />
             </div>
             <div>
-              <FieldLabel htmlFor="category">Category</FieldLabel>
+              <FieldLabel htmlFor="category">{t("category")}</FieldLabel>
               <Select
                 id="category"
                 value={category}
@@ -172,49 +172,49 @@ export default function AddNewAssetPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <FieldLabel htmlFor="institution">Institution / Issuer</FieldLabel>
+              <FieldLabel htmlFor="institution">{t("institutionIssuer")}</FieldLabel>
               <Input
                 id="institution"
                 value={institutionName}
                 onChange={(e) => setInstitutionName(e.target.value)}
-                placeholder="e.g., Horizon Mutual"
+                placeholder={t("institutionPlaceholder")}
               />
             </div>
             <div>
-              <FieldLabel htmlFor="maskedRef">Masked Reference Number</FieldLabel>
+              <FieldLabel htmlFor="maskedRef">{t("maskedReferenceNumber")}</FieldLabel>
               <Input
                 id="maskedRef"
                 value={maskedReference}
                 onChange={(e) => setMaskedReference(e.target.value)}
-                placeholder="e.g., POL-****-4419"
+                placeholder={t("maskedReferencePlaceholder")}
               />
             </div>
             <div>
-              <FieldLabel htmlFor="estimatedValue">Estimated Value (USD)</FieldLabel>
+              <FieldLabel htmlFor="estimatedValue">{t("estimatedValueUsd")}</FieldLabel>
               <Input
                 id="estimatedValue"
                 type="number"
                 min={0}
                 value={estimatedValue}
                 onChange={(e) => setEstimatedValue(e.target.value)}
-                placeholder="Optional"
+                placeholder={t("optional")}
               />
             </div>
           </div>
 
           <div>
-            <FieldLabel htmlFor="description">Description &amp; Location Notes</FieldLabel>
+            <FieldLabel htmlFor="description">{t("descriptionLocationNotes")}</FieldLabel>
             <Textarea
               id="description"
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Explain where originals are stored, claim contacts, or recovery procedures..."
+              placeholder={t("assetDescriptionPlaceholder")}
             />
           </div>
 
           <div>
-            <FieldLabel htmlFor="conditions">Conditional Access Rules</FieldLabel>
+            <FieldLabel htmlFor="conditions">{t("conditionalAccessRules")}</FieldLabel>
             <Input
               id="conditions"
               required
@@ -225,7 +225,7 @@ export default function AddNewAssetPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <FieldLabel htmlFor="sensitivity">Sensitivity Level</FieldLabel>
+              <FieldLabel htmlFor="sensitivity">{t("sensitivityLevel")}</FieldLabel>
               <Select
                 id="sensitivity"
                 value={sensitivityLevel}
@@ -233,9 +233,9 @@ export default function AddNewAssetPage() {
                   setSensitivityLevel(e.target.value as "standard" | "high" | "critical")
                 }
               >
-                <option value="standard">Standard</option>
-                <option value="high">High</option>
-                <option value="critical">Critical</option>
+                <option value="standard">{t("standard")}</option>
+                <option value="high">{t("high")}</option>
+                <option value="critical">{t("critical")}</option>
               </Select>
             </div>
             <div className="flex items-center gap-2.5 pt-6">
@@ -247,14 +247,14 @@ export default function AddNewAssetPage() {
                 className="rounded border-[var(--border)] accent-emerald-500"
               />
               <label htmlFor="isEssential" className="text-sm text-[var(--text-primary)]">
-                Count toward Estate Readiness essential assets
+                {t("countEssentialAssets")}
               </label>
             </div>
           </div>
 
           {/* Drag-and-drop encrypted upload */}
           <div>
-            <FieldLabel>Encrypted Document Attachment (Optional, max 20 MB)</FieldLabel>
+            <FieldLabel>{t("encryptedAttachmentOptional")}</FieldLabel>
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -277,14 +277,14 @@ export default function AddNewAssetPage() {
               <p className="text-sm font-medium">
                 {selectedFile
                   ? `Selected: ${selectedFile.name} (${Math.ceil(selectedFile.size / 1024)} KB)`
-                  : "Drag & drop PDF, PNG, JPG, TXT, CSV, or DOCX here"}
+                  : t("dragDropSupportedFiles")}
               </p>
               <p className="text-xs text-[var(--text-secondary)] mt-1">
-                Validated by file signature and encrypted with AES-256-GCM before saving.
+                {t("fileValidationDescription")}
               </p>
               <label className="inline-block mt-3">
                 <span className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium hover:bg-zinc-500/10">
-                  Browse File
+                  {t("browseFile")}
                 </span>
                 <input
                   type="file"
@@ -299,11 +299,11 @@ export default function AddNewAssetPage() {
           <div className="flex justify-end gap-2 pt-2">
             <Link href="/dashboard/vault">
               <Button type="button" variant="secondary">
-                Cancel
+                {t("cancel")}
               </Button>
             </Link>
             <Button type="submit" disabled={saving || !estateId}>
-              {saving ? "Encrypting & Saving..." : "Save Encrypted Asset"}
+              {saving ? t("encryptingSaving") : t("saveEncryptedAsset")}
             </Button>
           </div>
         </form>

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatDateTime } from "@/lib/utils";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 interface AccountResponse {
   user: {
@@ -35,6 +36,7 @@ interface AccountResponse {
 
 export default function AccountSettingsPage() {
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [data, setData] = useState<AccountResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -85,7 +87,7 @@ export default function AccountSettingsPage() {
       }),
     });
     if (res.ok) {
-      toast({ kind: "success", title: "Account settings updated" });
+      toast({ kind: "success", title: t("accountSettingsUpdated") });
       await load();
     }
   };
@@ -110,12 +112,12 @@ export default function AccountSettingsPage() {
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "MFA verification failed", description: json.error });
+      toast({ kind: "error", title: t("mfaVerificationFailed"), description: json.error });
       return;
     }
     setMfaSetup(null);
     setTotpCode("");
-    toast({ kind: "success", title: "TOTP Multi-Factor Authentication enabled" });
+    toast({ kind: "success", title: t("totpMfaEnabled") });
     await load();
   };
 
@@ -126,14 +128,14 @@ export default function AccountSettingsPage() {
       body: JSON.stringify({ action: "disable" }),
     });
     if (res.ok) {
-      toast({ kind: "info", title: "TOTP MFA disabled" });
+      toast({ kind: "info", title: t("totpMfaDisabled") });
       await load();
     }
   };
 
   const revokeSession = async (sessionId: string) => {
     await fetch(`/api/auth/me?sessionId=${sessionId}`, { method: "DELETE" });
-    toast({ kind: "success", title: "Session revoked" });
+    toast({ kind: "success", title: t("sessionRevoked") });
     await load();
   };
 
@@ -143,29 +145,28 @@ export default function AccountSettingsPage() {
     <div className="space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Account &amp; Security Settings
+          {t("accountSecuritySettings")}
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Manage profile details, email verification, TOTP multi-factor authentication,
-          and active login sessions.
+          {t("accountSettingsDescription")}
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <form onSubmit={saveProfile} className="space-y-4">
-            <h2 className="text-base font-semibold">Profile Details</h2>
+            <h2 className="text-base font-semibold">{t("profileDetails")}</h2>
             <div>
-              <FieldLabel>Email Address</FieldLabel>
+              <FieldLabel htmlFor="accountEmail">{t("emailAddress")}</FieldLabel>
               <div className="flex items-center gap-2">
-                <Input value={data.user.email} disabled />
+                <Input id="accountEmail" value={data.user.email} disabled />
                 <Badge tone={data.user.email_verified ? "emerald" : "amber"}>
-                  {data.user.email_verified ? "Verified" : "Unverified"}
+                  {data.user.email_verified ? t("verified") : t("unverified")}
                 </Badge>
               </div>
             </div>
             <div>
-              <FieldLabel htmlFor="sFullName">Full Name</FieldLabel>
+              <FieldLabel htmlFor="sFullName">{t("fullName")}</FieldLabel>
               <Input
                 id="sFullName"
                 value={fullName}
@@ -174,7 +175,7 @@ export default function AccountSettingsPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <FieldLabel htmlFor="sPref">Preferred Name</FieldLabel>
+                <FieldLabel htmlFor="sPref">{t("preferredName")}</FieldLabel>
                 <Input
                   id="sPref"
                   value={preferredName}
@@ -182,7 +183,7 @@ export default function AccountSettingsPage() {
                 />
               </div>
               <div>
-                <FieldLabel htmlFor="sPhone">Phone</FieldLabel>
+                <FieldLabel htmlFor="sPhone">{t("phone")}</FieldLabel>
                 <Input
                   id="sPhone"
                   value={phone}
@@ -190,7 +191,7 @@ export default function AccountSettingsPage() {
                 />
               </div>
             </div>
-            <Button type="submit">Save Profile</Button>
+            <Button type="submit">{t("saveProfile")}</Button>
           </form>
         </Card>
 
@@ -198,31 +199,30 @@ export default function AccountSettingsPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-emerald-500" />
-              Multi-Factor Authentication (TOTP)
+              {t("multiFactorAuthenticationTotp")}
             </h2>
             <Badge tone={data.user.mfa_enabled ? "emerald" : "amber"}>
-              {data.user.mfa_enabled ? "Enabled" : "Not Enabled"}
+              {data.user.mfa_enabled ? t("enabled") : t("notEnabled")}
             </Badge>
           </div>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            Protect your vault with a standard RFC 6238 6-digit authenticator app (Google
-            Authenticator, Authy, 1Password).
+            {t("mfaDescription")}
           </p>
 
           {data.user.mfa_enabled ? (
             <Button variant="danger" size="sm" onClick={disableMfa}>
-              Disable MFA
+              {t("disableMfa")}
             </Button>
           ) : mfaSetup ? (
             <form onSubmit={confirmMfa} className="space-y-3">
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs space-y-1">
-                <p className="font-medium">Authenticator Secret (Base32):</p>
+                <p className="font-medium">{t("authenticatorSecretBase32")}</p>
                 <code className="block break-all text-emerald-400">
                   {mfaSetup.secret}
                 </code>
               </div>
               <div>
-                <FieldLabel htmlFor="totpVerify">Enter 6-Digit Code</FieldLabel>
+                <FieldLabel htmlFor="totpVerify">{t("enterSixDigitCode")}</FieldLabel>
                 <Input
                   id="totpVerify"
                   required
@@ -233,22 +233,22 @@ export default function AccountSettingsPage() {
                 />
               </div>
               <Button type="submit" className="w-full">
-                <ShieldCheck className="w-4 h-4" /> Verify &amp; Enable MFA
+                <ShieldCheck className="w-4 h-4" /> {t("verifyEnableMfa")}
               </Button>
             </form>
           ) : (
             <Button onClick={beginMfa}>
-              <KeyRound className="w-4 h-4" /> Set Up Authenticator App
+              <KeyRound className="w-4 h-4" /> {t("setupAuthenticatorApp")}
             </Button>
           )}
         </Card>
       </div>
 
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold">Active Sessions</h2>
+        <h2 className="text-base font-semibold">{t("activeSessions")}</h2>
         {data.sessions.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)]">
-            Managed by external auth provider.
+            {t("sessionsManagedExternally")}
           </p>
         ) : (
           <div className="divide-y divide-[var(--border)]">
@@ -260,10 +260,10 @@ export default function AccountSettingsPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono">{s.ipAddress}</span>
-                    {s.isCurrent && <Badge tone="emerald">Current Session</Badge>}
+                    {s.isCurrent && <Badge tone="emerald">{t("currentSession")}</Badge>}
                   </div>
                   <p className="text-[var(--text-secondary)] truncate max-w-md mt-0.5">
-                    {s.userAgent} • Signed in {formatDateTime(s.createdAt)}
+                    {s.userAgent} • {t("signedIn")} {formatDateTime(s.createdAt)}
                   </p>
                 </div>
                 {!s.isCurrent && (
@@ -273,7 +273,7 @@ export default function AccountSettingsPage() {
                     onClick={() => revokeSession(s.id)}
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    Revoke
+                    {t("revoke")}
                   </Button>
                 )}
               </div>

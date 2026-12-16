@@ -14,9 +14,11 @@ import {
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import type { Asset, AssetPermission, Beneficiary, PermissionLevel } from "@/types/database";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 export default function BeneficiariesPage() {
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [estateId, setEstateId] = useState("");
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -72,7 +74,7 @@ export default function BeneficiariesPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Invitation failed", description: data.error });
+      toast({ kind: "error", title: t("invitationFailed"), description: data.error });
       return;
     }
     setLatestInviteUrl(data.invitationUrl);
@@ -80,8 +82,8 @@ export default function BeneficiariesPage() {
     setEmail("");
     toast({
       kind: "success",
-      title: "Beneficiary invitation created",
-      description: "Share the invitation link or let them accept in Notifications.",
+      title: t("beneficiaryInvitationCreated"),
+      description: t("beneficiaryInvitationDescription"),
     });
     await load();
   };
@@ -101,10 +103,10 @@ export default function BeneficiariesPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Assignment failed", description: data.error });
+      toast({ kind: "error", title: t("assignmentFailed"), description: data.error });
       return;
     }
-    toast({ kind: "success", title: "Asset permission saved" });
+    toast({ kind: "success", title: t("assetPermissionSaved") });
     await load();
   };
 
@@ -113,7 +115,7 @@ export default function BeneficiariesPage() {
       method: "DELETE",
     });
     if (res.ok) {
-      toast({ kind: "success", title: "Beneficiary revoked & access removed" });
+      toast({ kind: "success", title: t("beneficiaryRevoked") });
       await load();
     }
   };
@@ -124,7 +126,7 @@ export default function BeneficiariesPage() {
       { method: "DELETE" }
     );
     if (res.ok) {
-      toast({ kind: "success", title: "Asset permission revoked" });
+      toast({ kind: "success", title: t("assetPermissionRevoked") });
       await load();
     }
   };
@@ -138,11 +140,10 @@ export default function BeneficiariesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Beneficiaries &amp; Asset Permissions
+          {t("beneficiariesAssetPermissions")}
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Nominate trusted beneficiaries and configure per-asset View or Download rules.
-          Beneficiaries never gain access to assets assigned to someone else.
+          {t("beneficiariesDescription")}
         </p>
       </div>
 
@@ -151,50 +152,50 @@ export default function BeneficiariesPage() {
           <form onSubmit={handleInvite} className="space-y-4">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <UserPlus className="w-4 h-4 text-emerald-500" />
-              Invite Beneficiary
+              {t("inviteBeneficiary")}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <FieldLabel htmlFor="bName">Full Name</FieldLabel>
+                <FieldLabel htmlFor="bName">{t("fullName")}</FieldLabel>
                 <Input
                   id="bName"
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Marcus Vance"
+                  placeholder={t("beneficiaryNamePlaceholder")}
                 />
               </div>
               <div>
-                <FieldLabel htmlFor="bRel">Relationship</FieldLabel>
+                <FieldLabel htmlFor="bRel">{t("relationship")}</FieldLabel>
                 <Input
                   id="bRel"
                   required
                   value={relationship}
                   onChange={(e) => setRelationship(e.target.value)}
-                  placeholder="Spouse, Sibling, Child"
+                  placeholder={t("relationshipPlaceholder")}
                 />
               </div>
             </div>
             <div>
-              <FieldLabel htmlFor="bEmail">Email Address</FieldLabel>
+              <FieldLabel htmlFor="bEmail">{t("emailAddress")}</FieldLabel>
               <Input
                 id="bEmail"
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="marcus@example.com"
+                placeholder={t("emailPlaceholder")}
               />
             </div>
             <Button type="submit" className="w-full">
-              Send Beneficiary Invitation
+              {t("sendBeneficiaryInvitation")}
             </Button>
           </form>
 
           {latestInviteUrl && (
             <div className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs space-y-1.5">
               <p className="font-medium text-emerald-400">
-                Invitation Link Generated (14-day expiry):
+                {t("invitationLinkGenerated")}
               </p>
               <div className="flex items-center gap-2">
                 <code className="truncate flex-1">{latestInviteUrl}</code>
@@ -205,10 +206,11 @@ export default function BeneficiariesPage() {
                     navigator.clipboard.writeText(
                       `${window.location.origin}${latestInviteUrl}`
                     );
-                    toast({ kind: "info", title: "Invitation link copied" });
+                    toast({ kind: "info", title: t("invitationLinkCopied") });
                   }}
                 >
-                  <Copy className="w-3.5 h-3.5" />
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="sr-only">{t("copyInviteLink")}</span>
                 </Button>
               </div>
             </div>
@@ -219,7 +221,7 @@ export default function BeneficiariesPage() {
           <form onSubmit={handleAssignPermission} className="space-y-4">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-emerald-500" />
-              Assign Asset-Specific Permission
+              {t("assignAssetPermission")}
             </h2>
             <div>
               <FieldLabel htmlFor="pAsset">Vault Asset</FieldLabel>
@@ -228,7 +230,7 @@ export default function BeneficiariesPage() {
                 value={permAssetId}
                 onChange={(e) => setPermAssetId(e.target.value)}
               >
-                {assets.length === 0 && <option value="">Add an asset first</option>}
+                {assets.length === 0 && <option value="">{t("addAssetFirst")}</option>}
                 {assets.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -245,7 +247,7 @@ export default function BeneficiariesPage() {
                   onChange={(e) => setPermBenId(e.target.value)}
                 >
                   {beneficiaries.filter((b) => b.status !== "revoked").length === 0 && (
-                    <option value="">Invite a beneficiary first</option>
+                    <option value="">{t("inviteBeneficiaryFirst")}</option>
                   )}
                   {beneficiaries
                     .filter((b) => b.status !== "revoked")
@@ -257,15 +259,15 @@ export default function BeneficiariesPage() {
                 </Select>
               </div>
               <div>
-                <FieldLabel htmlFor="pLvl">Permission Level</FieldLabel>
+                <FieldLabel htmlFor="pLvl">{t("permissionLevel")}</FieldLabel>
                 <Select
                   id="pLvl"
                   value={permLevel}
                   onChange={(e) => setPermLevel(e.target.value as PermissionLevel)}
                 >
-                  <option value="view">View Only</option>
-                  <option value="download">Download Only</option>
-                  <option value="view_and_download">View &amp; Download</option>
+                  <option value="view">{t("viewOnly")}</option>
+                  <option value="download">{t("downloadOnly")}</option>
+                  <option value="view_and_download">{t("viewDownload")}</option>
                 </Select>
               </div>
             </div>
@@ -275,7 +277,7 @@ export default function BeneficiariesPage() {
               className="w-full"
               disabled={!permAssetId || !permBenId}
             >
-              Save Granular Permission
+              {t("saveGranularPermission")}
             </Button>
           </form>
         </Card>
@@ -283,12 +285,12 @@ export default function BeneficiariesPage() {
 
       {/* Beneficiaries list */}
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold">Nominated Beneficiaries</h2>
+        <h2 className="text-base font-semibold">{t("nominatedBeneficiaries")}</h2>
         {beneficiaries.length === 0 ? (
           <EmptyState
             icon={<Users className="w-5 h-5" />}
-            title="No beneficiaries nominated"
-            description="Invite trusted family members or dependents to designate future emergency access."
+            title={t("noBeneficiariesNominated")}
+            description={t("noBeneficiariesDescription")}
           />
         ) : (
           <div className="divide-y divide-[var(--border)]">
@@ -323,7 +325,7 @@ export default function BeneficiariesPage() {
                     onClick={() => handleRevokeBeneficiary(b.id)}
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    Revoke
+                    {t("revoke")}
                   </Button>
                 )}
               </div>
@@ -334,20 +336,20 @@ export default function BeneficiariesPage() {
 
       {/* Active Permissions Matrix */}
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold">Asset Assignment Matrix</h2>
+        <h2 className="text-base font-semibold">{t("assetAssignmentMatrix")}</h2>
         {permissions.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)]">
-            No asset permissions configured yet.
+            {t("noAssetPermissions")}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
-                  <th className="py-2 pr-4">Asset</th>
-                  <th className="py-2 pr-4">Beneficiary</th>
-                  <th className="py-2 pr-4">Permission</th>
-                  <th className="py-2 text-right">Action</th>
+                  <th className="py-2 pr-4">{t("asset")}</th>
+                  <th className="py-2 pr-4">{t("beneficiary")}</th>
+                  <th className="py-2 pr-4">{t("permission")}</th>
+                  <th className="py-2 text-right">{t("action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
@@ -370,7 +372,7 @@ export default function BeneficiariesPage() {
                         onClick={() => handleRevokePermission(p.id)}
                         className="text-rose-400 hover:underline"
                       >
-                        Revoke
+                        {t("revoke")}
                       </button>
                     </td>
                   </tr>

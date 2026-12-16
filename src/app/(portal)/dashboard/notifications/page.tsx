@@ -6,8 +6,10 @@ import { Bell, CheckCheck, Mail } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { formatDateTime } from "@/lib/utils";
 import type { NotificationItem } from "@/types/database";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 export default function NotificationsPage() {
+  const { t } = useAccessibility();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -58,17 +60,16 @@ export default function NotificationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            Notifications &amp; Email Simulator
+            {t("notificationsEmailSimulator")}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Real-time security alerts. When external SMTP/Resend credentials are not
-            configured, email dispatches appear clearly labeled as Dev Simulator messages.
+            {t("notificationsDescription")}
           </p>
         </div>
         {items.some((n) => !n.is_read) && (
           <Button variant="secondary" size="sm" onClick={markAll}>
             <CheckCheck className="w-4 h-4" />
-            Mark All Read
+            {t("markAllRead")}
           </Button>
         )}
       </div>
@@ -76,8 +77,8 @@ export default function NotificationsPage() {
       {items.length === 0 ? (
         <EmptyState
           icon={<Bell className="w-5 h-5" />}
-          title="No notifications"
-          description="Safety check-in reminders, invitations, and verification alerts appear here."
+          title={t("noNotifications")}
+          description={t("noNotificationsDescription")}
         />
       ) : (
         <div className="space-y-3">
@@ -88,10 +89,10 @@ export default function NotificationsPage() {
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  {!n.is_read && <Badge tone="emerald">Unread</Badge>}
+                  {!n.is_read && <Badge tone="emerald">{t("unread")}</Badge>}
                   <Badge tone="zinc">{n.type.replaceAll("_", " ")}</Badge>
                   {n.delivery_channel === "dev_simulator" && (
-                    <Badge tone="amber">Dev Email Simulator</Badge>
+                    <Badge tone="amber">{t("devEmailSimulator")}</Badge>
                   )}
                 </div>
                 <span className="text-xs text-[var(--text-secondary)]">
@@ -114,7 +115,7 @@ export default function NotificationsPage() {
                     href={n.action_url}
                     className="text-xs text-emerald-400 hover:underline"
                   >
-                    Open Action Link
+                    {t("openActionLink")}
                   </Link>
                 )}
                 {!n.is_read && (
@@ -123,7 +124,7 @@ export default function NotificationsPage() {
                     onClick={() => markOne(n.id)}
                     className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
-                    Mark as read
+                    {t("markAsRead")}
                   </button>
                 )}
               </div>

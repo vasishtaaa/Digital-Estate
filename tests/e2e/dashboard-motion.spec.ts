@@ -19,8 +19,8 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
     await waitForSubmit;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
-  await expect(page.getByText("Signing you in", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText(/Signing you in/).first()).toBeVisible();
   resume();
   await expect(page.getByRole("heading", { name: "Welcome back, Mira" })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("navigation", { name: "Quick access" }).getByRole("link")).toHaveCount(4);
@@ -28,12 +28,21 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);
   await page.getByRole("button", { name: "Open sidebar" }).click();
   await expect(page.getByRole("navigation", { name: "My estate" })).toBeVisible();
-  const theme = page.getByRole("button", { name: "Switch color mode" });
+  const theme = page.getByRole("button", { name: /Switch color mode/ });
   await theme.click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await expect(page.locator("aside")).toHaveCSS("transition-duration", "0.28s");
+  await expect(page.locator("aside")).toHaveCSS("transition-duration", "0.25s");
   await theme.click();
   await expect(page.locator("html")).toHaveClass(/dark/);
+  const easyMode = page.getByRole("checkbox", { name: "Easy mode" });
+  await easyMode.focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("heading", { name: "Set up your vault, one step at a time" })).toBeVisible();
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(page.getByText("Step 2: Choose someone you trust")).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await easyMode.focus();
+  await page.keyboard.press("Space");
   await page.getByText("Full setup checklist").click();
   for (const width of [1440, 768, 320]) {
     await page.setViewportSize({ width, height: 800 });

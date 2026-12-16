@@ -3,20 +3,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
         primary:
-          "bg-emerald-500 text-zinc-950 hover:bg-emerald-400 shadow-xs",
+          "bg-[var(--accent)] text-[#0B0B0C] hover:bg-[var(--text-primary)] hover:text-[var(--bg)]",
         secondary:
-          "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-zinc-500/10",
+          "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]",
         ghost:
-          "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-zinc-500/10",
+          "text-[var(--text-secondary)] hover:text-[var(--accent)]",
         danger:
-          "bg-rose-600 text-white hover:bg-rose-500",
+          "border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--accent)] hover:text-[#0B0B0C]",
         outline:
-          "border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20",
+          "border border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[#0B0B0C]",
       },
       size: {
         sm: "h-8 px-3 text-xs",
@@ -47,11 +47,11 @@ export function Button({ className, variant, size, ...props }: ButtonProps) {
 export function Card({
   className,
   children,
-}: {
-  className?: string;
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & {
   children: React.ReactNode;
 }) {
-  return <div className={cn("de-card p-5", className)}>{children}</div>;
+  return <div {...props} className={cn("de-card p-5", className)}>{children}</div>;
 }
 
 export function Badge({
@@ -90,7 +90,7 @@ export function Input({
   return (
     <input
       className={cn(
-        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/70",
+        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]",
         className
       )}
       {...props}
@@ -105,7 +105,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/70",
+        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]",
         className
       )}
       {...props}
@@ -121,7 +121,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-emerald-500/70",
+        "w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]",
         className
       )}
       {...props}
@@ -152,7 +152,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "animate-pulse rounded-lg bg-zinc-500/15 border border-[var(--border)]/50",
+        "animate-pulse rounded-lg bg-[var(--surface)] border border-[var(--border)]",
         className
       )}
     />
@@ -164,19 +164,22 @@ export function EmptyState({
   title,
   description,
   action,
+  headingLevel = "h3",
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
   action?: React.ReactNode;
+  headingLevel?: "h2" | "h3";
 }) {
+  const Heading = headingLevel;
   return (
     <div className="de-card p-10 text-center flex flex-col items-center justify-center gap-3">
-      <div className="w-11 h-11 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
+      <div className="w-11 h-11 rounded-full bg-[var(--surface)] border border-[var(--accent)] flex items-center justify-center text-[var(--accent)]">
         {icon}
       </div>
       <div className="max-w-md">
-        <h3 className="text-base font-medium text-[var(--text-primary)]">{title}</h3>
+        <Heading className="text-base font-medium text-[var(--text-primary)]">{title}</Heading>
         <p className="text-sm text-[var(--text-secondary)] mt-1 leading-relaxed">
           {description}
         </p>

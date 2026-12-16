@@ -22,6 +22,8 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import { localizePermission, localizeStatus } from "@/i18n/format";
 import { ASSET_CATEGORY_LABELS, type AssetCategory } from "@/types/database";
 import { formatBytes, formatDateTime } from "@/lib/utils";
 
@@ -81,6 +83,7 @@ interface BeneficiaryRequestView {
 
 export default function BeneficiaryPortalPage() {
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [estates, setEstates] = useState<BeneficiaryEstateView[]>([]);
   const [requests, setRequests] = useState<BeneficiaryRequestView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -140,7 +143,7 @@ export default function BeneficiaryPortalPage() {
     if (!selectedEstateId || selectedAssetIds.length === 0) {
       toast({
         kind: "error",
-        title: "Select at least one assigned asset to request",
+        title: t("selectAssignedAsset"),
       });
       return;
     }
@@ -159,7 +162,7 @@ export default function BeneficiaryPortalPage() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setSubmitting(false);
-      toast({ kind: "error", title: "Submission blocked", description: data.error });
+      toast({ kind: "error", title: t("submissionBlocked"), description: data.error });
       return;
     }
 
@@ -176,7 +179,7 @@ export default function BeneficiaryPortalPage() {
         const evErr = await evRes.json().catch(() => ({}));
         toast({
           kind: "error",
-          title: "Request created, but evidence upload rejected",
+          title: t("requestCreatedEvidenceFailed"),
           description: evErr.error,
         });
       }
@@ -187,8 +190,8 @@ export default function BeneficiaryPortalPage() {
     setEvidenceFile(null);
     toast({
       kind: "success",
-      title: "Emergency access request submitted",
-      description: "Owner and independent trusted verifiers have been notified.",
+      title: t("requestSubmitted"),
+      description: t("requestSubmittedDescription"),
     });
     await load();
   };
@@ -201,10 +204,10 @@ export default function BeneficiaryPortalPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Waiting period active", description: data.error });
+      toast({ kind: "error", title: t("waitingPeriodActive"), description: data.error });
       return;
     }
-    toast({ kind: "success", title: "Authorized assets unlocked!" });
+    toast({ kind: "success", title: t("recordsUnlocked") });
     await load();
   };
 
@@ -213,18 +216,18 @@ export default function BeneficiaryPortalPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Beneficiary Portal</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("beneficiaryTitle")}</h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          View estates that nominated you, inspect your explicitly assigned records,
-          submit emergency access requests, and access released documents.
+          {t("beneficiaryDescription")}
         </p>
       </div>
 
       {estates.length === 0 ? (
         <EmptyState
+          headingLevel="h2"
           icon={<FolderKey className="w-5 h-5" />}
-          title="No associated estates yet"
-          description="Once an estate owner nominates you and you accept the invitation, your assigned assets appear here."
+          title={t("noEstatesTitle")}
+          description={t("noEstatesDescription")}
         />
       ) : (
         <>
@@ -239,21 +242,21 @@ export default function BeneficiaryPortalPage() {
                       <Badge
                         tone={est.membershipStatus === "accepted" ? "emerald" : "amber"}
                       >
-                        {est.membershipStatus}
+                        {localizeStatus(est.membershipStatus, t)}
                       </Badge>
                     </div>
                     <p className="text-xs text-[var(--text-secondary)]">
-                      Owner: {est.ownerName} • Your relationship: {est.relationship}
+                      {t("owner")}: {est.ownerName} • {t("yourRelationship")}: {est.relationship}
                     </p>
                   </div>
                   <Badge tone="zinc">
-                    Estate State: {est.estateStatus.replaceAll("_", " ")}
+                    {t("estateState")}: {localizeStatus(est.estateStatus, t)}
                   </Badge>
                 </div>
 
                 {est.assignedAssets.length === 0 ? (
                   <p className="text-xs text-[var(--text-secondary)]">
-                    No assets have been assigned to you on this estate.
+                    {t("noAssignedAssets")}
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -270,15 +273,15 @@ export default function BeneficiaryPortalPage() {
                           <div>
                             <p className="text-sm font-semibold">{asset.name}</p>
                             <p className="text-[11px] text-[var(--text-secondary)]">
-                              {ASSET_CATEGORY_LABELS[asset.category]} • Permission:{" "}
-                              {asset.permission_level.replaceAll("_", " ")}
+                              {ASSET_CATEGORY_LABELS[asset.category]} • {t("permission")}:{" "}
+                              {localizePermission(asset.permission_level, t)}
                             </p>
                           </div>
                           {asset.is_released ? (
-                            <Badge tone="emerald">Released</Badge>
+                            <Badge tone="emerald">{t("released")}</Badge>
                           ) : (
                             <Badge tone="zinc">
-                              <Lock className="w-3 h-3" /> Locked
+                              <Lock className="w-3 h-3" /> {t("locked")}
                             </Badge>
                           )}
                         </div>
@@ -290,7 +293,7 @@ export default function BeneficiaryPortalPage() {
                             </p>
                             <p>{asset.description}</p>
                             <p className="text-[11px] text-emerald-400">
-                              Access grant expires: {formatDateTime(asset.grant_expires_at)}
+                              {t("accessExpires")}: {formatDateTime(asset.grant_expires_at)}
                             </p>
                             {asset.files.map((f) => (
                               <div
@@ -307,14 +310,14 @@ export default function BeneficiaryPortalPage() {
                                         href={`/api/vault/files/${f.id}?mode=preview`}
                                         target="_blank"
                                       >
-                                        <Button size="sm" variant="secondary">
+                                        <Button size="sm" variant="secondary" aria-label={`${t("previewRecord")} ${f.sanitized_filename}`}>
                                           <Eye className="w-3.5 h-3.5" />
                                         </Button>
                                       </a>
                                     )}
                                   {asset.permission_level !== "view" && (
                                     <a href={`/api/vault/files/${f.id}?mode=download`}>
-                                      <Button size="sm">
+                                      <Button size="sm" aria-label={`${t("downloadRecord")} ${f.sanitized_filename}`}>
                                         <Download className="w-3.5 h-3.5" />
                                       </Button>
                                     </a>
@@ -325,8 +328,7 @@ export default function BeneficiaryPortalPage() {
                           </div>
                         ) : (
                           <p className="text-xs text-[var(--text-secondary)]">
-                            Private contents and encrypted attachments remain locked until
-                            multi-person verification and waiting period release.
+                            {t("privateUntilVerified")}
                           </p>
                         )}
                       </div>
@@ -338,7 +340,7 @@ export default function BeneficiaryPortalPage() {
                   <div className="border-t border-[var(--border)] pt-3 space-y-2">
                     <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                       <FileHeart className="w-4 h-4" />
-                      Released Personal Legacy Messages
+                      {t("releasedMessages")}
                     </p>
                     {est.releasedMessages.map((msg) => (
                       <div
@@ -363,11 +365,11 @@ export default function BeneficiaryPortalPage() {
               <form onSubmit={handleSubmitRequest} className="space-y-4">
                 <h2 className="text-base font-semibold flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 text-amber-400" />
-                  Submit Emergency Access Request
+                  {t("submitEmergencyRequest")}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <FieldLabel htmlFor="reqEstate">Estate</FieldLabel>
+                    <FieldLabel htmlFor="reqEstate">{t("estate")}</FieldLabel>
                     <Select
                       id="reqEstate"
                       value={selectedEstateId}
@@ -390,7 +392,7 @@ export default function BeneficiaryPortalPage() {
                     </Select>
                   </div>
                   <div>
-                    <FieldLabel htmlFor="reqReason">Emergency Reason</FieldLabel>
+                    <FieldLabel htmlFor="reqReason">{t("emergencyReason")}</FieldLabel>
                     <Select
                       id="reqReason"
                       value={reason}
@@ -404,16 +406,17 @@ export default function BeneficiaryPortalPage() {
                         )
                       }
                     >
-                      <option value="incapacitated">Owner Incapacitated</option>
-                      <option value="medical_emergency">Medical Emergency</option>
-                      <option value="deceased">Owner Deceased</option>
-                      <option value="other">Other Verified Emergency</option>
+                      <option value="incapacitated">{t("ownerIncapacitated")}</option>
+                      <option value="medical_emergency">{t("medicalEmergency")}</option>
+                      <option value="deceased">{t("ownerDeceased")}</option>
+                      <option value="other">{t("otherEmergency")}</option>
                     </Select>
                   </div>
                 </div>
 
                 <div>
-                  <FieldLabel>Requested Assigned Assets</FieldLabel>
+                  <fieldset>
+                  <legend className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">{t("requestedRecords")}</legend>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {activeEstate.assignedAssets.map((a) => {
                       const checked = selectedAssetIds.includes(a.id);
@@ -439,37 +442,38 @@ export default function BeneficiaryPortalPage() {
                       );
                     })}
                   </div>
+                  </fieldset>
                 </div>
 
                 <div>
-                  <FieldLabel htmlFor="reqExp">Supporting Explanation</FieldLabel>
+                  <FieldLabel htmlFor="reqExp">{t("supportingExplanation")}</FieldLabel>
                   <Textarea
                     id="reqExp"
                     required
                     rows={3}
                     value={explanation}
                     onChange={(e) => setExplanation(e.target.value)}
-                    placeholder="Provide verifiable context for the trusted verifiers..."
+                    placeholder={t("explanationPlaceholder")}
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                   <div>
-                    <FieldLabel htmlFor="evType">Supporting Evidence Type</FieldLabel>
+                    <FieldLabel htmlFor="evType">{t("supportingEvidenceType")}</FieldLabel>
                     <Select
                       id="evType"
                       value={evidenceType}
                       onChange={(e) => setEvidenceType(e.target.value)}
                     >
-                      <option value="medical_record">Medical Documentation</option>
-                      <option value="death_certificate">Death Certificate</option>
-                      <option value="legal_affidavit">Legal Affidavit</option>
-                      <option value="other">Other Supporting Record</option>
+                      <option value="medical_record">{t("medicalDocumentation")}</option>
+                      <option value="death_certificate">{t("deathCertificate")}</option>
+                      <option value="legal_affidavit">{t("legalAffidavit")}</option>
+                      <option value="other">{t("otherSupportingRecord")}</option>
                     </Select>
                   </div>
                   <div>
                     <FieldLabel htmlFor="evFile">
-                      Upload Private Evidence (PDF/Image/TXT, optional)
+                      {t("uploadEvidence")}
                     </FieldLabel>
                     <input
                       id="evFile"
@@ -478,18 +482,17 @@ export default function BeneficiaryPortalPage() {
                       onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)}
                       className="text-xs text-[var(--text-secondary)] block w-full"
                     />
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">{t("uploadFormats")}</p>
                   </div>
                 </div>
 
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  Note: Supporting documents are stored privately and reviewed by
-                  independent trusted verifiers. DigitalEstate does not claim automatic
-                  government document authentication.
+                  {t("privacyEvidenceNote")}
                 </p>
 
                 <Button type="submit" disabled={submitting}>
                   <Upload className="w-4 h-4" />
-                  {submitting ? "Submitting Request..." : "Submit Emergency Request"}
+                  {submitting ? t("submittingRequest") : t("submitRequest")}
                 </Button>
               </form>
             </Card>
@@ -498,7 +501,7 @@ export default function BeneficiaryPortalPage() {
           {/* Request Tracking */}
           {requests.length > 0 && (
             <Card className="space-y-3">
-              <h2 className="text-base font-semibold">My Emergency Requests</h2>
+              <h2 className="text-base font-semibold">{t("myEmergencyRequests")}</h2>
               <div className="space-y-3">
                 {requests.map((r) => {
                   const approvals = r.votes.filter((v) => v.decision === "approve").length;
@@ -519,22 +522,22 @@ export default function BeneficiaryPortalPage() {
                                   : "amber"
                             }
                           >
-                            {r.status.replaceAll("_", " ")}
+                            {localizeStatus(r.status, t)}
                           </Badge>
                         </div>
                         <span>
-                          Approvals: {approvals}/{r.required_approvals_snapshot}
+                          {t("approvals")}: {approvals}/{r.required_approvals_snapshot}
                         </span>
                       </div>
                       <p className="text-[var(--text-secondary)]">{r.explanation}</p>
                       {r.status === "approved" && (
                         <div className="flex items-center justify-between gap-2 pt-1">
-                          <span className="text-amber-400">
-                            Waiting period ends: {formatDateTime(r.waiting_period_ends_at)}
+                          <span className="flex items-center gap-1">
+                            <span>{t("waitingPeriodEnds")}:</span> {formatDateTime(r.waiting_period_ends_at)}
                           </span>
                           <Button size="sm" onClick={() => finalizeRelease(r.id)}>
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Claim Released Access
+                            {t("claimReleasedAccess")}
                           </Button>
                         </div>
                       )}

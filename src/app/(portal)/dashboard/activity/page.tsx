@@ -4,9 +4,11 @@ import React, { useEffect, useState } from "react";
 import { Activity } from "lucide-react";
 import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { formatDateTime } from "@/lib/utils";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 import type { AuditLogEntry } from "@/types/database";
 
 export default function ActivityLogsPage() {
+  const { t } = useAccessibility();
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [chainValid, setChainValid] = useState<boolean | null>(null);
   const [chainedCount, setChainedCount] = useState(0);
@@ -31,17 +33,16 @@ export default function ActivityLogsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Security &amp; Audit Logs</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("securityAuditLogs")}</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Append-only, SHA-256 hash-chained security ledger enforced by database triggers.
-            Never records decrypted file contents or passwords.
+            {t("auditLogDescription")}
           </p>
         </div>
         {chainValid !== null && (
           <Badge tone={chainValid ? "emerald" : "rose"}>
             {chainValid
-              ? `Hash Chain Verified (${chainedCount})`
-              : "Hash Chain Tampering Detected"}
+              ? `${t("hashChainVerified")} (${chainedCount})`
+              : t("hashChainTamperingDetected")}
           </Badge>
         )}
       </div>
@@ -49,19 +50,19 @@ export default function ActivityLogsPage() {
       {logs.length === 0 ? (
         <EmptyState
           icon={<Activity className="w-5 h-5" />}
-          title="No audit events recorded"
-          description="Actions across authentication, uploads, permissions, and verification will appear here."
+          title={t("noAuditEvents")}
+          description={t("noAuditEventsDescription")}
         />
       ) : (
         <Card className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
-                <th className="py-2.5 pr-4">Timestamp</th>
-                <th className="py-2.5 pr-4">Actor</th>
-                <th className="py-2.5 pr-4">Action</th>
-                <th className="py-2.5 pr-4">Resource</th>
-                <th className="py-2.5">Status</th>
+                <th className="py-2.5 pr-4">{t("timestamp")}</th>
+                <th className="py-2.5 pr-4">{t("actor")}</th>
+                <th className="py-2.5 pr-4">{t("action")}</th>
+                <th className="py-2.5 pr-4">{t("resource")}</th>
+                <th className="py-2.5">{t("status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatDateTime } from "@/lib/utils";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 interface OwnerRequestItem {
   id: string;
@@ -39,6 +40,7 @@ interface UnresponsiveAlert {
 
 export default function OwnerEmergencyRequestsPage() {
   const { toast } = useToast();
+  const { t } = useAccessibility();
   const [requests, setRequests] = useState<OwnerRequestItem[]>([]);
   const [unresponsiveAlerts, setUnresponsiveAlerts] = useState<UnresponsiveAlert[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,7 +72,7 @@ export default function OwnerEmergencyRequestsPage() {
   const cancelRequest = async (requestId: string) => {
     const reason =
       cancelReason[requestId]?.trim() ||
-      "Owner confirmed alive and blocked unauthorized emergency request.";
+      t("ownerConfirmedAliveReason");
     const res = await fetch(`/api/requests/${requestId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -78,13 +80,13 @@ export default function OwnerEmergencyRequestsPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Cancellation failed", description: data.error });
+      toast({ kind: "error", title: t("cancellationFailed"), description: data.error });
       return;
     }
     toast({
       kind: "success",
-      title: "Request cancelled",
-      description: "Access release permanently blocked.",
+      title: t("requestCancelled"),
+      description: t("accessReleaseBlocked"),
     });
     await load();
   };
@@ -97,10 +99,10 @@ export default function OwnerEmergencyRequestsPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: "Release blocked", description: data.error });
+      toast({ kind: "error", title: t("releaseBlocked"), description: data.error });
       return;
     }
-    toast({ kind: "success", title: "Authorized access released" });
+    toast({ kind: "success", title: t("authorizedAccessReleased") });
     await load();
   };
 
@@ -109,10 +111,9 @@ export default function OwnerEmergencyRequestsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Emergency Access Requests</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("emergencyAccessRequests")}</h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Monitor incoming emergency access requests. As estate owner, you can cancel any
-          unauthorized or fraudulent request before the waiting period completes.
+          {t("ownerRequestsDescription")}
         </p>
       </div>
 
@@ -121,11 +122,10 @@ export default function OwnerEmergencyRequestsPage() {
           <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-semibold text-amber-300">
-              Verifier Unresponsive Alert
+              {t("verifierUnresponsiveAlert")}
             </p>
             <p className="text-[var(--text-secondary)]">
-              {unresponsiveAlerts.length} active request(s) have waited over 48 hours without
-              votes from all appointed verifiers:{" "}
+              {unresponsiveAlerts.length} {t("activeRequestsWaited48Hours")}{" "}
               {unresponsiveAlerts
                 .flatMap((a) => a.unresponsiveVerifiers.map((v) => v.full_name))
                 .join(", ")}
@@ -138,8 +138,8 @@ export default function OwnerEmergencyRequestsPage() {
       {requests.length === 0 ? (
         <EmptyState
           icon={<ShieldAlert className="w-5 h-5" />}
-          title="No emergency access requests"
-          description="When a beneficiary submits an emergency request, you are notified immediately and can review or cancel it here."
+          title={t("noEmergencyRequests")}
+          description={t("noEmergencyRequestsDescription")}
         />
       ) : (
         <div className="space-y-4">
@@ -169,8 +169,8 @@ export default function OwnerEmergencyRequestsPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                      Reason: {r.reason.replaceAll("_", " ")} • Submitted{" "}
-                      {formatDateTime(r.submitted_at)} • Approvals: {approvals}/
+                      {t("reason")}: {r.reason.replaceAll("_", " ")} • {t("submitted")}{" "}
+                      {formatDateTime(r.submitted_at)} • {t("approvals")}: {approvals}/
                       {r.required_approvals_snapshot}
                     </p>
                   </div>
@@ -189,7 +189,7 @@ export default function OwnerEmergencyRequestsPage() {
                 {r.evidence.length > 0 && (
                   <div className="text-xs space-y-1">
                     <p className="font-medium text-[var(--text-secondary)]">
-                      Supporting Evidence:
+                      {t("supportingEvidence")}:
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {r.evidence.map((ev) => (
@@ -210,9 +210,9 @@ export default function OwnerEmergencyRequestsPage() {
                     <div className="flex items-center gap-2 text-amber-300">
                       <Clock className="w-4 h-4 shrink-0" />
                       <span>
-                        <strong>Waiting Period Active:</strong> Assets unlock after{" "}
-                        {formatDateTime(r.waiting_period_ends_at)}. If you are safe, use{" "}
-                        <strong>Cancel request</strong> to veto immediately.
+                        <strong>{t("waitingPeriodActive")}:</strong> {t("assetsUnlockAfter")}{" "}
+                        {formatDateTime(r.waiting_period_ends_at)}. {t("safeCancelVeto")}{" "}
+                        <strong>{t("cancelRequest")}</strong> {t("toVetoImmediately")}
                       </span>
                     </div>
                   </div>
@@ -221,7 +221,8 @@ export default function OwnerEmergencyRequestsPage() {
                 {cancellable && (
                   <div className="border-t border-[var(--border)] pt-3 flex flex-col sm:flex-row gap-2">
                     <Input
-                      placeholder="Cancellation note (if blocking fraudulent request)..."
+                      aria-label={t("cancellationNote")}
+                      placeholder={t("cancellationNotePlaceholder")}
                       value={cancelReason[r.id] ?? ""}
                       onChange={(e) =>
                         setCancelReason((p) => ({ ...p, [r.id]: e.target.value }))
@@ -229,12 +230,12 @@ export default function OwnerEmergencyRequestsPage() {
                     />
                     <Button variant="danger" onClick={() => cancelRequest(r.id)}>
                       <XCircle className="w-4 h-4" />
-                      Cancel request
+                      {t("cancelRequest")}
                     </Button>
                     {r.status === "approved" && (
                       <Button onClick={() => releaseRequest(r.id)}>
                         <CheckCircle2 className="w-4 h-4" />
-                        Finalize Release
+                        {t("finalizeRelease")}
                       </Button>
                     )}
                   </div>
