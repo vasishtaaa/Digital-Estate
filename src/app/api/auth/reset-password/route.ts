@@ -1,17 +1,9 @@
+import { jsonError, jsonOk, parseBodyWithSchema, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  enforceRateLimit,
-  jsonError,
-  jsonOk,
-  parseBodyWithSchema,
-} from "@/lib/api/http";
 import { resetPasswordSchema } from "@/lib/validation/schemas";
 import { completePasswordReset } from "@/lib/services/auth";
 
-export async function POST(req: NextRequest) {
-  const limited = enforceRateLimit(req, "auth:reset", 10, 60_000);
-  if (limited) return limited;
-
+export const POST = withRateLimit("auth.reset", async (_session, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, resetPasswordSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -20,4 +12,4 @@ export async function POST(req: NextRequest) {
     return jsonError("Reset token is invalid or has expired.", 400);
   }
   return jsonOk({ ok: true });
-}
+});

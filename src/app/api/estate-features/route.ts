@@ -4,8 +4,8 @@ import { z } from "zod";
 import {
   jsonError,
   jsonOk,
-  mapServiceErrorToStatus,
-  requireApiAuth,
+  toErrorResponse,
+  withRateLimit,
 } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
@@ -34,9 +34,7 @@ async function getOwnerEstate(estateId: string | null, owner: Profile) {
     : getPrimaryEstateForOwner(owner.id);
 }
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
 
   const recordType = estateFeatureRecordTypeSchema.safeParse(
     req.nextUrl.searchParams.get("recordType")
@@ -68,16 +66,11 @@ export async function GET(req: NextRequest) {
         : records;
     return jsonOk({ estate, records: responseRecords });
   } catch (error) {
-    return jsonError(
-      error instanceof Error ? error.message : "Failed to load estate feature records.",
-      mapServiceErrorToStatus(error)
-    );
+    return toErrorResponse(error);
   }
-}
+});
 
-export async function PUT(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const PUT = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const raw: unknown = await req.json().catch(() => null);
   const parsed = writeSchema.safeParse(raw);
   if (!parsed.success) {
@@ -194,16 +187,11 @@ export async function PUT(req: NextRequest) {
     });
     return jsonOk({ record });
   } catch (error) {
-    return jsonError(
-      error instanceof Error ? error.message : "Failed to save estate feature record.",
-      mapServiceErrorToStatus(error)
-    );
+    return toErrorResponse(error);
   }
-}
+});
 
-export async function DELETE(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const DELETE = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const params = req.nextUrl.searchParams;
   const recordType = estateFeatureRecordTypeSchema.safeParse(params.get("recordType"));
   const recordKey = params.get("recordKey");
@@ -252,9 +240,6 @@ export async function DELETE(req: NextRequest) {
     });
     return jsonOk({ deleted: true });
   } catch (error) {
-    return jsonError(
-      error instanceof Error ? error.message : "Failed to delete estate feature record.",
-      mapServiceErrorToStatus(error)
-    );
+    return toErrorResponse(error);
   }
-}
+});

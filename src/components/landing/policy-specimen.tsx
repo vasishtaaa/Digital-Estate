@@ -74,10 +74,10 @@ export function PolicySpecimen() {
               type="button"
               aria-pressed={isCurrent}
               onClick={() => setActiveId(stage.id)}
-              className={`px-3.5 py-2.5 text-left text-xs font-medium transition-colors border-b-2 cursor-pointer ${
+              className={`min-h-11 cursor-pointer border-b-2 px-3.5 py-2.5 text-left text-xs font-medium outline-offset-[-3px] motion-safe:transition-colors motion-safe:duration-[var(--dur-1)] ${
                 isCurrent
-                  ? "border-emerald-500 text-[var(--text-primary)] bg-[var(--surface)]"
-                  : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  ? "border-accent text-[var(--text-primary)] bg-[var(--surface)]"
+                  : "border-transparent text-ink-muted hover:bg-accent-soft hover:text-ink"
               }`}
             >
               {stage.label}
@@ -93,7 +93,7 @@ export function PolicySpecimen() {
             <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
               Vance Estate Policy State
             </p>
-            <p className="text-base font-semibold mt-0.5 font-mono text-[var(--accent-ink)]">
+            <p className="mt-0.5 font-mono text-base font-semibold text-accent">
               {current.estateState}
             </p>
           </div>
@@ -107,7 +107,7 @@ export function PolicySpecimen() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Example file access" tabIndex={0}>
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)] font-mono uppercase text-[11px]">
@@ -127,7 +127,7 @@ export function PolicySpecimen() {
                 <td
                   className={`py-3 text-right font-mono font-medium ${
                     current.spouseAssetState.startsWith("Unlocked")
-                      ? "text-[var(--accent-ink)]"
+                      ? "text-accent"
                       : "text-[var(--text-secondary)]"
                   }`}
                 >

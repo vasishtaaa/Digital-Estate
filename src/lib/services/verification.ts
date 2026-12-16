@@ -1,22 +1,28 @@
+import {
+  DEFAULT_GRANT_DURATION_DAYS,
+  DEFAULT_REQUEST_TTL_MS,
+  evaluateOwnerVeto,
+  evaluateVerificationVote,
+  evaluateWaitingPeriodRelease,
+  validateAccessRequestCreation,
+  validateEvidenceUpload,
+} from "./access-engine";
+import { Conflict, Forbidden, NotFound, Validation } from "@/lib/errors";
+import { scanUpload } from "@/lib/security/scan-upload";
+import { storeReservedUpload } from "@/lib/storage/reserved-upload";
 import crypto from "node:crypto";
 import { getStorageBuckets } from "@/lib/config";
 import { getDbRepo } from "@/lib/db/repository";
 import { decryptBuffer, encryptBuffer } from "@/lib/security/crypto";
 import { validateUploadedFile } from "@/lib/security/file-validation";
-import { getEncryptedBlob, putEncryptedBlob } from "@/lib/storage/private-storage";
-import {
-  DEFAULT_VERIFIER_UNRESPONSIVE_HOURS,
-  detectUnresponsiveVerifiers,
-  evaluateOwnerVeto,
-  validateAccessRequestCreation,
-  validateEvidenceUpload,
-} from "./access-engine";
-import { recordAuditEvent } from "./audit";
-import { dispatchNotification } from "./notifications";
+import { getEncryptedBlob } from "@/lib/storage/private-storage";
+import { recordAuditEvent, recordAuditEventStrict } from "./audit";
+import { safeDispatch } from "./notifications";
 import {
   getAcceptedBeneficiaryForEstate,
   getAcceptedVerifierForEstate,
   requireEstateOwner,
+  requireVerifiedEmail,
 } from "./access-control";
 import type {
   AccessRequest,
@@ -35,39 +41,45 @@ export async function submitEmergencyAccessRequest(
     assetIds: string[];
   }
 ): Promise<AccessRequest> {
+  requireVerifiedEmail(user);
   const repo = getDbRepo();
   const estate = await repo.getEstateById(input.estateId);
-  if (!estate) throw new Error("Estate not found.");
+  if (!estate) throw new NotFound("Estate not found.");
 
   const ben = await getAcceptedBeneficiaryForEstate(estate.id, user);
-  const assignedPerms = ben ? await repo.listAssetPermissionsByBeneficiary(ben.id) : [];
-
-  const check = validateAccessRequestCreation({
-    estate,
-    beneficiary: ben,
-    assignedPermissions: assignedPerms,
-    requestedAssetIds: input.assetIds,
-  });
-
-  if (!check.allowed) {
+  if (!ben) {
     await recordAuditEvent({
       estateId: estate.id,
       actorId: user.id,
       actorEmail: user.email,
-      actorRole: ben ? "beneficiary" : "user",
-      action: ben
-        ? "access_request.unauthorized_asset_attempt"
-        : "access_request.submit_denied",
-      resourceType: ben ? "asset" : "estate",
-      resourceId: input.assetIds[0] ?? estate.id,
+      actorRole: "user",
+      action: "access_request.submit_denied",
+      resourceType: "estate",
+      resourceId: estate.id,
       status: "denied",
-      metadata: { reason: check.reason },
+      metadata: { reason: "not_accepted_beneficiary" },
     });
-    throw new Error(check.reason);
+    throw new Forbidden("Unauthorized: Only accepted beneficiaries of this estate can submit emergency requests.");
   }
 
-  if (!ben) {
-    throw new Error("An accepted beneficiary is required for this request.");
+  // Strictly validate that every requested asset was assigned to THIS beneficiary
+  const assignedPerms = await repo.listAssetPermissionsByBeneficiary(ben.id);
+  const decision = validateAccessRequestCreation({
+    estate, beneficiary: ben, assignedPermissions: assignedPerms, requestedAssetIds: input.assetIds,
+  });
+  if (!decision.allowed) {
+    await recordAuditEvent({
+      estateId: estate.id,
+      actorId: user.id,
+      actorEmail: user.email,
+      actorRole: "beneficiary",
+      action: "access_request.unauthorized_asset_attempt",
+      resourceType: "estate",
+      resourceId: estate.id,
+      status: "denied",
+      metadata: { requestedCount: input.assetIds.length },
+    });
+    throw new Forbidden(decision.reason);
   }
 
   const checkin = await repo.getCheckinSettingsByEstate(estate.id);
@@ -83,21 +95,19 @@ export async function submitEmergencyAccessRequest(
       waiting_period_hours_snapshot: checkin?.waiting_period_hours ?? 48,
       submitted_at: new Date().toISOString(),
     },
-    check.data.validAssetIds
+    decision.data.validAssetIds
   );
 
-  // Notify owner immediately (email stub + in-app) so fraudulent requests can be cancelled
-  const owner = await repo.getProfileById(estate.owner_id);
-  await dispatchNotification({
+  // Notify owner immediately so fraudulent requests can be cancelled
+  await safeDispatch({
     userId: estate.owner_id,
-    userEmail: owner?.email,
+    emailProfile: true,
+    emailSubject: "DigitalEstate — Review a new emergency access request",
     estateId: estate.id,
     type: "emergency_access_request",
     title: `Emergency access request submitted by ${ben.full_name}`,
-    message: `Reason: ${input.reason.replaceAll("_", " ")}. Use "Cancel request" in Emergency Requests to veto if unauthorized.`,
+    message: `Reason: ${input.reason.replaceAll("_", " ")}. Review or cancel immediately if unauthorized.`,
     actionUrl: "/dashboard/requests",
-    emailSubject: `[Action Required] Emergency access request on "${estate.name}"`,
-    emailBody: `${ben.full_name} submitted an emergency access request (${input.reason.replaceAll("_", " ")}). If you are safe, open /dashboard/requests and click "Cancel request" to veto immediately.`,
   });
 
   // Notify accepted trusted verifiers
@@ -105,7 +115,7 @@ export async function submitEmergencyAccessRequest(
     (v) => v.status === "accepted" && v.user_id
   );
   for (const v of verifiers) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: v.user_id!,
       userEmail: v.email,
       estateId: estate.id,
@@ -140,66 +150,52 @@ export async function uploadVerificationEvidence(params: {
   mimeType: string;
   plaintextBuffer: Buffer;
 }): Promise<VerificationEvidence> {
+  requireVerifiedEmail(params.user);
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
-  const evCheck = validateEvidenceUpload({
-    request: req,
-    actorUserId: params.user.id,
-  });
-  if (!evCheck.allowed || !req) {
-    throw new Error(evCheck.allowed ? "Access request not found." : evCheck.reason);
+  if (!req) throw new NotFound("Access request not found.");
+  if (req.requester_user_id !== params.user.id) {
+    throw new Forbidden("Only the requesting beneficiary may upload supporting evidence.");
   }
 
+  const upload = validateEvidenceUpload({ request: req, actorUserId: params.user.id });
+  if (!upload.allowed) throw new Conflict(upload.reason);
+  if (params.description.length > 500) throw new Validation("Evidence description exceeds 500 characters.");
   const validation = validateUploadedFile(
     params.originalFilename,
     params.mimeType,
     params.plaintextBuffer
   );
   if (!validation.ok) {
-    throw new Error(validation.error);
+    throw new Validation(validation.error);
   }
 
+  await scanUpload(params.plaintextBuffer);
+  const evidenceId = crypto.randomUUID();
   const encrypted = encryptBuffer(
     params.plaintextBuffer,
-    `evidence:${req.estate_id}:${req.id}`
+    `evidence:${req.estate_id}:${req.id}`, evidenceId
   );
   const bucket = getStorageBuckets().evidence;
   const storagePath = `${req.estate_id}/${req.id}/${crypto.randomUUID()}-${validation.data.sanitizedFilename}.enc`;
 
-  await putEncryptedBlob(bucket, storagePath, encrypted.ciphertext);
-
-  const evidence = await repo.createVerificationEvidence({
+  const evidence = await storeReservedUpload(req.estate_id, bucket, storagePath, encrypted.ciphertext, () => repo.createVerificationEvidence({
+    id: evidenceId,
     access_request_id: req.id,
     estate_id: req.estate_id,
     uploaded_by: params.user.id,
     document_type: params.documentType,
     description: params.description,
-    original_filename: params.originalFilename.slice(0, 140),
+    original_filename: validation.data.sanitizedFilename,
     mime_type: validation.data.mimeType,
     file_size_bytes: params.plaintextBuffer.length,
-    sha256_checksum: encrypted.sha256Plaintext,
+    sha256_checksum: encrypted.checksum,
     storage_bucket: bucket,
     storage_path: storagePath,
     encryption_iv: encrypted.iv,
     encryption_auth_tag: encrypted.authTag,
     encryption_key_id: encrypted.keyId,
-  });
-
-  const estate = await repo.getEstateById(req.estate_id);
-  if (estate) {
-    const owner = await repo.getProfileById(estate.owner_id);
-    await dispatchNotification({
-      userId: estate.owner_id,
-      userEmail: owner?.email,
-      estateId: estate.id,
-      type: "emergency_access_request",
-      title: `Supporting evidence uploaded (${params.documentType.replaceAll("_", " ")})`,
-      message: `A beneficiary uploaded "${evidence.original_filename}" for an active emergency request on "${estate.name}".`,
-      actionUrl: "/dashboard/requests",
-      emailSubject: `[DigitalEstate] Evidence uploaded on "${estate.name}"`,
-      emailBody: `Supporting evidence (${params.documentType.replaceAll("_", " ")}) was uploaded for an emergency access request. Review or cancel at /dashboard/requests.`,
-    });
-  }
+  }), () => repo.getVerificationEvidenceById(evidenceId));
 
   await recordAuditEvent({
     estateId: req.estate_id,
@@ -213,6 +209,18 @@ export async function uploadVerificationEvidence(params: {
     metadata: { requestId: req.id, documentType: params.documentType },
   });
 
+  const estate = await repo.getEstateById(req.estate_id);
+  if (estate) {
+    await safeDispatch({
+      userId: estate.owner_id,
+      emailProfile: true,
+      estateId: estate.id,
+      type: "emergency_access_request",
+      title: "New evidence uploaded",
+      message: "A beneficiary added evidence to an emergency access request. Sign in to review it.",
+      actionUrl: "/dashboard/requests",
+    });
+  }
   return evidence;
 }
 
@@ -222,18 +230,18 @@ export async function decryptAuthorizedEvidence(params: {
 }): Promise<{ evidence: VerificationEvidence; plaintext: Buffer }> {
   const repo = getDbRepo();
   const ev = await repo.getVerificationEvidenceById(params.evidenceId);
-  if (!ev) throw new Error("Evidence record not found.");
+  if (!ev) throw new NotFound("Evidence record not found.");
   const estate = await repo.getEstateById(ev.estate_id);
-  if (!estate) throw new Error("Estate not found.");
+  if (!estate) throw new NotFound("Estate not found.");
 
   const isOwner = estate.owner_id === params.user.id;
-  const isUploader = ev.uploaded_by === params.user.id;
+  const isUploader = params.user.email_verified && ev.uploaded_by === params.user.id;
   const isVerifier = Boolean(
     await getAcceptedVerifierForEstate(ev.estate_id, params.user)
   );
 
   if (!isOwner && !isUploader && !isVerifier) {
-    await recordAuditEvent({
+    await recordAuditEventStrict({
       estateId: ev.estate_id,
       actorId: params.user.id,
       actorEmail: params.user.email,
@@ -243,7 +251,7 @@ export async function decryptAuthorizedEvidence(params: {
       resourceId: ev.id,
       status: "denied",
     });
-    throw new Error("Unauthorized: Only estate reviewers may inspect private evidence.");
+    throw new Forbidden("Unauthorized: Only estate reviewers may inspect private evidence.");
   }
 
   const ciphertext = await getEncryptedBlob(ev.storage_bucket, ev.storage_path);
@@ -251,11 +259,10 @@ export async function decryptAuthorizedEvidence(params: {
     ciphertext,
     ev.encryption_iv,
     ev.encryption_auth_tag,
-    `evidence:${ev.estate_id}:${ev.access_request_id}`,
-    ev.encryption_key_id
+    `evidence:${ev.estate_id}:${ev.access_request_id}`, ev.encryption_key_id, ev.id
   );
 
-  await recordAuditEvent({
+  await recordAuditEventStrict({
     estateId: ev.estate_id,
     actorId: params.user.id,
     actorEmail: params.user.email,
@@ -275,7 +282,23 @@ export async function submitVerifierDecision(params: {
   decision: VerificationDecision;
   comment: string;
 }): Promise<{ request: AccessRequest; approveCount: number; rejectCount: number }> {
+  requireVerifiedEmail(params.verifierUser);
   const repo = getDbRepo();
+  await recordAuditEventStrict({
+    actorId: params.verifierUser.id, actorEmail: params.verifierUser.email, actorRole: params.verifierUser.platform_role,
+    action: "access_request.vote_attempt", resourceType: "access_request", resourceId: params.requestId, status: "success",
+  });
+  const request = await repo.getAccessRequestById(params.requestId);
+  if (!request) throw new NotFound("Access request not found.");
+  const verifier = await getAcceptedVerifierForEstate(request.estate_id, params.verifierUser);
+  if (!verifier) throw new Forbidden("Only accepted verifiers may vote.");
+  const eligibility = evaluateVerificationVote({
+    request, verifier, verifierUserId: params.verifierUser.id,
+    existingVotes: await repo.listVerificationVotesByRequest(request.id),
+    decision: params.decision,
+  });
+  if (!eligibility.allowed) throw new Conflict(eligibility.reason);
+  // Count current, accepted voters and commit the outcome in one database transaction.
   const res = await repo.castVerificationVoteAtomic({
     requestId: params.requestId,
     verifierUserId: params.verifierUser.id,
@@ -287,39 +310,26 @@ export async function submitVerifierDecision(params: {
   const requester = await repo.getProfileById(res.request.requester_user_id);
 
   if (estate) {
-    const owner = await repo.getProfileById(estate.owner_id);
-    await dispatchNotification({
+    const deadline = res.request.status === "approved" && res.request.waiting_period_ends_at;
+    await safeDispatch({
       userId: estate.owner_id,
-      userEmail: owner?.email,
+      emailProfile: true,
+      emailSubject: deadline ? "DigitalEstate — Emergency access approved. Review now" : undefined,
       estateId: estate.id,
       type:
         params.decision === "reject"
           ? "verification_rejection"
           : "verification_approval",
       title: `Verifier decision recorded: ${params.decision.replaceAll("_", " ")}`,
-      message: `${params.verifierUser.full_name} voted '${params.decision}' on an emergency request (${res.approveCount}/${res.request.required_approvals_snapshot} approvals).`,
+      message: deadline
+        ? `Access can be released from ${deadline}. Cancel the request before release if unauthorized.`
+        : `${params.verifierUser.full_name} voted '${params.decision}' on an emergency request (${res.approveCount}/${res.request.required_approvals_snapshot} approvals).`,
       actionUrl: "/dashboard/requests",
-      emailSubject: `[DigitalEstate] Verifier voted '${params.decision}' on "${estate.name}"`,
-      emailBody: `${params.verifierUser.full_name} (${params.decision}) reviewed an emergency request (${res.approveCount}/${res.request.required_approvals_snapshot} approvals). Status: ${res.request.status}.`,
     });
-
-    if (res.request.status === "approved") {
-      await dispatchNotification({
-        userId: estate.owner_id,
-        userEmail: owner?.email,
-        estateId: estate.id,
-        type: "emergency_access_request",
-        title: "Waiting period started — Cancel request to veto release",
-        message: `Quorum approvals met for "${estate.name}". Waiting period ends ${res.request.waiting_period_ends_at ?? "soon"}. Click "Cancel request" to block release if you are safe.`,
-        actionUrl: "/dashboard/requests",
-        emailSubject: `[URGENT] Waiting period active on "${estate.name}" — Cancel request if safe`,
-        emailBody: `Multi-person verifier quorum was reached. Assets will become eligible for release after ${res.request.waiting_period_ends_at}. Open /dashboard/requests and click "Cancel request" to veto.`,
-      });
-    }
   }
 
   if (requester) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: requester.id,
       userEmail: requester.email,
       estateId: res.request.estate_id,
@@ -333,7 +343,7 @@ export async function submitVerifierDecision(params: {
     });
   }
 
-  await recordAuditEvent({
+  await recordAuditEventStrict({
     estateId: res.request.estate_id,
     actorId: params.verifierUser.id,
     actorEmail: params.verifierUser.email,
@@ -359,44 +369,20 @@ export async function ownerCancelAccessRequest(params: {
 }): Promise<AccessRequest> {
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
-  if (!req) throw new Error("Access request not found.");
+  if (!req) throw new NotFound("Access request not found.");
   const estate = await requireEstateOwner(req.estate_id, params.owner);
+  const veto = evaluateOwnerVeto({ estate, request: req, actorUserId: params.owner.id, reason: params.reason });
+  if (!veto.allowed) throw new Conflict(veto.reason);
 
-  const veto = evaluateOwnerVeto({
-    estate,
-    request: req,
-    actorUserId: params.owner.id,
-    reason: params.reason,
-  });
-  if (!veto.allowed) {
-    throw new Error(veto.reason);
-  }
+  const updated = await repo.cancelAccessRequestAtomic(req.id, params.owner.id, veto.data.cancellationReason);
 
-  const updated = (await repo.updateAccessRequest(req.id, {
-    status: veto.data.status,
-    cancelled_by_owner_at: veto.data.cancelledByOwnerAt,
-    cancellation_reason: veto.data.cancellationReason,
-  }))!;
-
-  const requester = await repo.getProfileById(req.requester_user_id);
-  await dispatchNotification({
+  await safeDispatch({
     userId: req.requester_user_id,
-    userEmail: requester?.email,
     estateId: req.estate_id,
     type: "verification_rejection",
     title: "Emergency access request cancelled by estate owner",
     message: `The estate owner cancelled this request. Reason: ${params.reason}`,
     actionUrl: "/beneficiary",
-  });
-
-  await dispatchNotification({
-    userId: params.owner.id,
-    userEmail: params.owner.email,
-    estateId: req.estate_id,
-    type: "verification_rejection",
-    title: "Emergency access request vetoed",
-    message: `You cancelled the emergency request on "${estate.name}". Access release is permanently blocked.`,
-    actionUrl: "/dashboard/requests",
   });
 
   await recordAuditEvent({
@@ -416,11 +402,10 @@ export async function ownerCancelAccessRequest(params: {
 export async function releaseApprovedAccessRequest(params: {
   actor: Profile;
   requestId: string;
-  forceExpireWaitingPeriodForDemo?: boolean;
 }): Promise<{ request: AccessRequest; grantedCount: number }> {
   const repo = getDbRepo();
   const req = await repo.getAccessRequestById(params.requestId);
-  if (!req) throw new Error("Access request not found.");
+  if (!req) throw new NotFound("Access request not found.");
 
   // Verify caller is authorized (either requester, estate owner, or accepted verifier)
   const estate = await repo.getEstateById(req.estate_id);
@@ -429,24 +414,33 @@ export async function releaseApprovedAccessRequest(params: {
   const isVerifier = Boolean(
     await getAcceptedVerifierForEstate(req.estate_id, params.actor)
   );
-  if (!isOwner && !isRequester && !isVerifier && !params.forceExpireWaitingPeriodForDemo) {
-    throw new Error("Forbidden: Unauthorized to finalize access release.");
+  if (!isOwner && !isRequester && !isVerifier) {
+    throw new Forbidden("Forbidden: Unauthorized to finalize access release.");
   }
 
-  if (params.forceExpireWaitingPeriodForDemo) {
-    await repo.updateAccessRequest(req.id, {
-      waiting_period_ends_at: new Date(Date.now() - 1000).toISOString(),
-    });
-  }
-
+  await recordAuditEventStrict({
+    actorId: params.actor.id, actorEmail: params.actor.email, actorRole: params.actor.platform_role,
+    action: "access_request.release_attempt", resourceType: "access_request", resourceId: req.id, status: "success",
+  });
+  const [beneficiary, requestAssetIds, beneficiaryPermissions] = await Promise.all([
+    repo.getBeneficiaryById(req.beneficiary_id),
+    repo.listRequestAssetIds(req.id),
+    repo.listAssetPermissionsByBeneficiary(req.beneficiary_id),
+  ]);
+  const release = evaluateWaitingPeriodRelease({
+    request: req, beneficiary, requestAssetIds, beneficiaryPermissions,
+    // A configured wait can itself last 30 days. Exclude it from the open request lifetime.
+    maxRequestTtlMs: DEFAULT_REQUEST_TTL_MS + req.waiting_period_hours_snapshot * 3600000,
+  });
+  if (!release.allowed) throw new Conflict(release.reason);
   const result = await repo.finalizeWaitingPeriodReleaseAtomic({
     requestId: req.id,
-    grantDurationDays: 30,
+    grantDurationDays: DEFAULT_GRANT_DURATION_DAYS,
   });
 
   const requester = await repo.getProfileById(req.requester_user_id);
   if (requester) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: requester.id,
       userEmail: requester.email,
       estateId: req.estate_id,
@@ -457,27 +451,12 @@ export async function releaseApprovedAccessRequest(params: {
     });
   }
 
-  if (estate) {
-    const owner = await repo.getProfileById(estate.owner_id);
-    await dispatchNotification({
-      userId: estate.owner_id,
-      userEmail: owner?.email,
-      estateId: estate.id,
-      type: "access_granted",
-      title: "Emergency access released to beneficiary",
-      message: `Waiting period completed for "${estate.name}". ${result.grantedCount} authorized asset(s) were granted to ${requester?.full_name ?? "the beneficiary"}.`,
-      actionUrl: "/dashboard/requests",
-    });
-  }
-
-  await recordAuditEvent({
+  await recordAuditEventStrict({
     estateId: req.estate_id,
     actorId: params.actor.id,
     actorEmail: params.actor.email,
     actorRole: params.actor.platform_role,
-    action: params.forceExpireWaitingPeriodForDemo
-      ? "demo.simulate_waiting_period_and_release"
-      : "access_request.release_granted",
+    action: "access_request.release_granted",
     resourceType: "access_request",
     resourceId: req.id,
     status: "success",
@@ -489,12 +468,9 @@ export async function releaseApprovedAccessRequest(params: {
 
 export async function revokeActiveAccessGrant(owner: Profile, grantId: string) {
   const repo = getDbRepo();
-  const grants = await repo.listAccessGrantsByEstate(
-    (await repo.listEstatesByOwner(owner.id))[0]?.id ?? ""
-  );
-  const grant = grants.find((g) => g.id === grantId);
+  const grant = await repo.getAccessGrantById(grantId);
   if (!grant) {
-    throw new Error("Access grant not found in your estate.");
+    throw new NotFound("Access grant not found in your estate.");
   }
   await requireEstateOwner(grant.estate_id, owner);
 
@@ -506,7 +482,7 @@ export async function revokeActiveAccessGrant(owner: Profile, grantId: string) {
 
   const ben = await repo.getBeneficiaryById(grant.beneficiary_id);
   if (ben?.user_id) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: ben.user_id,
       userEmail: ben.email,
       estateId: grant.estate_id,
@@ -527,102 +503,4 @@ export async function revokeActiveAccessGrant(owner: Profile, grantId: string) {
     resourceId: grant.id,
     status: "success",
   });
-}
-
-/**
- * Checks open emergency requests for unresponsive accepted verifiers and
- * dispatches a deduplicated in-app + email-stub alert to the estate owner.
- */
-export async function checkAndAlertUnresponsiveVerifiers(
-  estateId: string,
-  options?: { unresponsiveHours?: number; nowMs?: number }
-): Promise<
-  Array<{
-    requestId: string;
-    unresponsiveVerifiers: Array<{
-      id: string;
-      full_name: string;
-      email: string;
-      relationship: string;
-    }>;
-  }>
-> {
-  const repo = getDbRepo();
-  const estate = await repo.getEstateById(estateId);
-  if (!estate) return [];
-
-  const [requests, verifiers, existingNotifications, owner] = await Promise.all([
-    repo.listAccessRequestsByEstate(estateId),
-    repo.listVerifiersByEstate(estateId),
-    repo.listNotificationsByUser(estate.owner_id),
-    repo.getProfileById(estate.owner_id),
-  ]);
-
-  const findings: Array<{
-    requestId: string;
-    unresponsiveVerifiers: Array<{
-      id: string;
-      full_name: string;
-      email: string;
-      relationship: string;
-    }>;
-  }> = [];
-
-  for (const req of requests) {
-    const votes = await repo.listVerificationVotesByRequest(req.id);
-    const unresponsive = detectUnresponsiveVerifiers({
-      request: req,
-      verifiers,
-      votes,
-      unresponsiveHours: options?.unresponsiveHours ?? DEFAULT_VERIFIER_UNRESPONSIVE_HOURS,
-      nowMs: options?.nowMs,
-    });
-    if (unresponsive.length === 0) continue;
-
-    findings.push({
-      requestId: req.id,
-      unresponsiveVerifiers: unresponsive.map((v) => ({
-        id: v.id,
-        full_name: v.full_name,
-        email: v.email,
-        relationship: v.relationship,
-      })),
-    });
-
-    const alertMarker = `request:${req.id}`;
-    const alreadyAlerted = existingNotifications.some(
-      (n) =>
-        n.estate_id === estateId &&
-        n.title.startsWith("Verifier unresponsive alert") &&
-        n.message.includes(alertMarker)
-    );
-    if (!alreadyAlerted) {
-      const names = unresponsive.map((v) => `${v.full_name} (${v.relationship})`).join(", ");
-      await dispatchNotification({
-        userId: estate.owner_id,
-        userEmail: owner?.email,
-        estateId: estate.id,
-        type: "suspicious_activity",
-        title: "Verifier unresponsive alert",
-        message: `No verification vote recorded after ${options?.unresponsiveHours ?? DEFAULT_VERIFIER_UNRESPONSIVE_HOURS}h for ${alertMarker}. Pending verifiers: ${names}.`,
-        actionUrl: "/dashboard/verifiers",
-        emailSubject: `[DigitalEstate] Unresponsive verifier alert for "${estate.name}"`,
-        emailBody: `An emergency request (${alertMarker}) has not received responses from: ${names}. Consider appointing an additional trusted verifier or following up.`,
-      });
-
-      await recordAuditEvent({
-        estateId: estate.id,
-        actorId: estate.owner_id,
-        actorEmail: owner?.email ?? "system",
-        actorRole: "system",
-        action: "verifier.unresponsive_alert",
-        resourceType: "access_request",
-        resourceId: req.id,
-        status: "success",
-        metadata: { unresponsiveCount: unresponsive.length },
-      });
-    }
-  }
-
-  return findings;
 }

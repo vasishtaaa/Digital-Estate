@@ -1,15 +1,17 @@
+import { Forbidden, NotFound, Validation } from "@/lib/errors";
+import { scanUpload } from "@/lib/security/scan-upload";
+import { storeReservedUpload } from "@/lib/storage/reserved-upload";
 import crypto from "node:crypto";
 import { getStorageBuckets } from "@/lib/config";
 import { getDbRepo } from "@/lib/db/repository";
 import { decryptBuffer, encryptBuffer } from "@/lib/security/crypto";
 import { validateUploadedFile } from "@/lib/security/file-validation";
 import {
-  deleteEncryptedBlob,
+  cleanupEncryptedBlob,
   getEncryptedBlob,
-  putEncryptedBlob,
 } from "@/lib/storage/private-storage";
 import { hasDisallowedCredentialWarning } from "@/lib/validation/schemas";
-import { recordAuditEvent } from "./audit";
+import { recordAuditEvent, recordAuditEventStrict } from "./audit";
 import { authorizeAssetFileAccess, requireEstateOwner } from "./access-control";
 import type { Asset, AssetFile, Profile } from "@/types/database";
 
@@ -32,10 +34,10 @@ export async function createVaultAsset(
   await requireEstateOwner(input.estateId, user);
 
   const warning = hasDisallowedCredentialWarning(
-    `${input.name} ${input.description} ${input.maskedReference} ${input.accessConditions}`
+    Object.values(input).filter((value) => typeof value === "string").join(" ")
   );
   if (warning) {
-    throw new Error(warning);
+    throw new Validation(warning);
   }
 
   const asset = await getDbRepo().createAsset({
@@ -77,7 +79,7 @@ export async function uploadEncryptedAssetFile(params: {
 }): Promise<AssetFile> {
   const repo = getDbRepo();
   const asset = await repo.getAssetById(params.assetId);
-  if (!asset) throw new Error("Asset not found.");
+  if (!asset) throw new NotFound("Asset not found.");
   const estate = await requireEstateOwner(asset.estate_id, params.user);
 
   const validation = validateUploadedFile(
@@ -97,35 +99,29 @@ export async function uploadEncryptedAssetFile(params: {
       status: "denied",
       metadata: { reason: validation.error },
     });
-    throw new Error(validation.error);
+    throw new Validation(validation.error);
   }
 
-  if (
-    estate.storage_used_bytes + params.plaintextBuffer.length >
-    estate.storage_quota_bytes
-  ) {
-    throw new Error("Estate encrypted storage quota exceeded.");
-  }
-
+  await scanUpload(params.plaintextBuffer);
+  const fileId = crypto.randomUUID();
   const encrypted = encryptBuffer(
     params.plaintextBuffer,
-    `vault:${estate.id}:${asset.id}`
+    `vault:${estate.id}:${asset.id}`, fileId
   );
   const bucket = getStorageBuckets().vault;
   const storagePath = `${estate.id}/${asset.id}/${crypto.randomUUID()}-${validation.data.sanitizedFilename}.enc`;
 
-  await putEncryptedBlob(bucket, storagePath, encrypted.ciphertext);
-
-  const fileRecord = await repo.createAssetFile({
+  const fileRecord = await storeReservedUpload(estate.id, bucket, storagePath, encrypted.ciphertext, () => repo.createAssetFile({
+    id: fileId,
     asset_id: asset.id,
     estate_id: estate.id,
     uploaded_by: params.user.id,
-    original_filename: params.originalFilename.slice(0, 140),
+    original_filename: validation.data.sanitizedFilename,
     sanitized_filename: validation.data.sanitizedFilename,
     mime_type: validation.data.mimeType,
     file_extension: validation.data.extension,
     file_size_bytes: params.plaintextBuffer.length,
-    sha256_checksum: encrypted.sha256Plaintext,
+    sha256_checksum: encrypted.checksum,
     storage_bucket: bucket,
     storage_path: storagePath,
     encryption_alg: "aes-256-gcm",
@@ -133,11 +129,7 @@ export async function uploadEncryptedAssetFile(params: {
     encryption_auth_tag: encrypted.authTag,
     encryption_key_id: encrypted.keyId,
     preview_safe: validation.data.previewSafe,
-  });
-
-  await repo.updateEstate(estate.id, {
-    storage_used_bytes: estate.storage_used_bytes + params.plaintextBuffer.length,
-  });
+  }), () => repo.getAssetFileById(fileId));
 
   await recordAuditEvent({
     estateId: estate.id,
@@ -171,7 +163,7 @@ export async function decryptAuthorizedAssetFile(params: {
   const file = await repo.getAssetFileById(params.fileId);
 
   if (!authz.allowed || !file || !authz.asset) {
-    await recordAuditEvent({
+    await recordAuditEventStrict({
       estateId: file?.estate_id ?? null,
       actorId: params.user.id,
       actorEmail: params.user.email,
@@ -182,13 +174,11 @@ export async function decryptAuthorizedAssetFile(params: {
       status: "denied",
       metadata: { reason: authz.reason ?? "Unauthorized" },
     });
-    throw new Error(authz.reason ?? "Unauthorized document access.");
+    throw new Forbidden(authz.reason ?? "Unauthorized document access.");
   }
 
   if (params.mode === "preview" && !file.preview_safe) {
-    throw new Error(
-      "Inline preview is disabled for this file type to prevent unsafe execution. Use secure download."
-    );
+    throw new Forbidden("Inline preview is disabled for this file type to prevent unsafe execution. Use secure download.");
   }
 
   const ciphertext = await getEncryptedBlob(file.storage_bucket, file.storage_path);
@@ -196,11 +186,10 @@ export async function decryptAuthorizedAssetFile(params: {
     ciphertext,
     file.encryption_iv,
     file.encryption_auth_tag,
-    `vault:${file.estate_id}:${file.asset_id}`,
-    file.encryption_key_id
+    `vault:${file.estate_id}:${file.asset_id}`, file.encryption_key_id, file.id
   );
 
-  await recordAuditEvent({
+  await recordAuditEventStrict({
     estateId: file.estate_id,
     actorId: params.user.id,
     actorEmail: params.user.email,
@@ -218,20 +207,12 @@ export async function decryptAuthorizedAssetFile(params: {
 export async function deleteVaultAsset(user: Profile, assetId: string): Promise<void> {
   const repo = getDbRepo();
   const asset = await repo.getAssetById(assetId);
-  if (!asset) throw new Error("Asset not found.");
+  if (!asset) throw new NotFound("Asset not found.");
   const estate = await requireEstateOwner(asset.estate_id, user);
 
   const files = await repo.listAssetFilesByAsset(assetId);
-  let freedBytes = 0;
-  for (const f of files) {
-    await deleteEncryptedBlob(f.storage_bucket, f.storage_path);
-    freedBytes += f.file_size_bytes;
-  }
-
   await repo.deleteAsset(assetId);
-  await repo.updateEstate(estate.id, {
-    storage_used_bytes: Math.max(0, estate.storage_used_bytes - freedBytes),
-  });
+  for (const file of files) await cleanupEncryptedBlob(file.storage_bucket, file.storage_path);
 
   await recordAuditEvent({
     estateId: estate.id,

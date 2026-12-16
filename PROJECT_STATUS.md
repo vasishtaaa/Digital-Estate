@@ -3,7 +3,7 @@
 > Status: **Complete & Verified**
 
 ## Active Runtime Architecture
-- **Production / Cloud Target:** Supabase (`supabase/migrations/001_schema.sql`, `002_storage_and_rls.sql`, `003_verification_engine.sql`) + Next.js App Router + Vercel.
+- **Production / Cloud Target:** Supabase (all required migrations below) + Next.js App Router + Vercel.
 - **Zero-Config Evaluation Mode:** Automatically uses Node.js `node:sqlite` (`.digitalestate/digitalestate.db`), `scrypt` salted authentication, HMAC-SHA256 signed HTTP-only cookies, and AES-256-GCM encrypted private disk storage (`.digitalestate/storage/`) when Supabase environment variables are unset.
 
 ## Completed Phases
@@ -24,3 +24,48 @@
 ## Known Constraints & Operational Notes
 - Demonstration Mode (`/demo`, `/api/demo`) is explicitly blocked whenever `NODE_ENV === "production"` (`ENABLE_DEMO_MODE` evaluated strictly in non-production).
 - Email delivery uses a clearly labeled Development Notification Simulator unless `EMAIL_PROVIDER` (`resend` / `smtp`) credentials are configured.
+
+### Automated safety checks
+Hourly sweeps remind owners three days and one day before a deadline and daily during grace, capped at 32 reminders per cycle. An overdue check-in starts grace. Expiry alerts accepted verifiers without releasing documents. Production requires CRON_SECRET. See README for setup.
+
+### Verified estate roles
+Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires SMTP or Resend delivery credentials. Only development registration responses include a verification preview.
+
+### Authenticator security
+Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply migration 006 before using this version with Supabase.
+
+## Required Supabase migrations
+
+Apply in order from `supabase/migrations/`. Never skip the service-role restrictions in 004.
+
+1. `001_schema.sql`
+2. `002_storage_and_rls.sql`
+3. `003_verification_engine.sql`
+4. `004_secure_workflow.sql`
+5. `005_scoped_demo.sql`
+6. `006_security_hardening.sql`
+7. `007_reuse_deleted_email.sql`
+8. `008_phase_five_features.sql`
+
+Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.
+
+### Emergency access decisions
+A rejection ends review only if the remaining eligible verifiers cannot meet the required approval count. Approval closes voting and starts the waiting period once. Release requires a current quorum and active permissions. Messages restricted to incapacity or death remain sealed for other emergencies. Cancellation and release are mutually exclusive.
+
+Local password hashes upgrade on successful login. Vault records carry a key ID and new encrypted files authenticate their record ID. Operators can migrate existing encrypted data with the key rotation utility.
+
+Asset metadata encryption and removal of direct authenticated asset reads require migration 006 in Supabase.
+
+Uploads now enforce byte limits while reading the request and reserve estate storage before saving encrypted files. Evidence uploads accept up to ten files per open request.
+
+Public API error handling distinguishes access denials, missing records, validation errors and workflow conflicts. Estate permission revocation checks the owning estate in the database update.
+
+Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
+
+Editing the check-in schedule preserves the current deadline, reminders and grace period. Confirming a check-in starts the next interval.
+
+Registration creates the primary estate. Dashboard reads leave accounts without one empty. Migration 006 designates the earliest existing estate per owner as primary, using the estate ID to break timestamp ties. All other estates are preserved.
+
+The beneficiary overview lists released letter titles. Opening a letter checks access again and decrypts its body on demand.
+
+Local email verification links expire 24 hours after issue. Opening the link shows a confirmation button. Submitting it verifies the email address once.

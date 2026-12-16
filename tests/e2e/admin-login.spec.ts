@@ -12,7 +12,7 @@ test("administrator sign-in is separate and rejects a regular estate owner", asy
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in as administrator" }).click();
-  await expect(page.getByRole("alert")).toContainText("Invalid credentials for this sign-in portal.");
+  await expect(page.getByRole("alert").filter({hasText: "Invalid credentials"})).toContainText("Invalid credentials for this sign-in portal.");
   await page.getByRole("link", { name: "Return to personal sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
 });

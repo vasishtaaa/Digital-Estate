@@ -1,80 +1,42 @@
-
+import { PHASE_PRODUCTION_SERVER } from "next/constants";
+import { assertSecurityConfig } from "./src/lib/security/env-validation";
 import type { NextConfig } from "next";
-
-const allowedDevOrigins =
-  process.env.NEXT_ALLOWED_DEV_ORIGINS?.split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean) ?? [];
-const openerPolicyHeaders =
-  process.env.NODE_ENV === "production"
-    ? [{ key: "Cross-Origin-Opener-Policy", value: "same-origin" }]
-    : [];
-
-function connectionPolicy() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  if (!url || !url.startsWith("https://")) return "connect-src 'self'";
-  const { host } = new URL(url);
-  return `connect-src 'self' https://${host} wss://${host}`;
-}
 
 const nextConfig: NextConfig = {
   distDir: process.env.DIGITALESTATE_NEXT_DIST || ".next",
-  allowedDevOrigins,
-
+  devIndicators: false,
+  serverExternalPackages: ["pdfjs-dist"],
+  allowedDevOrigins: process.env.NEXT_ALLOWED_DEV_ORIGINS?.split(",").map(value => value.trim()).filter(Boolean),
   turbopack: {
     root: process.cwd(),
   },
-
   images: {
     unoptimized: true,
   },
-
   async headers() {
-    const baseCsp = [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
-      "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ];
-
     return [
       {
-        source: "/((?!api/vault/files/).*)",
+        source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-DNS-Prefetch-Control", value: "off" },
-          ...openerPolicyHeaders,
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
-          {
-            key: "Content-Security-Policy",
-            value: [...baseCsp, "frame-ancestors 'none'"].join("; "),
-          },
-        ],
-      },
-
-      {
-        source: "/api/vault/files/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          {
-            key: "Content-Security-Policy",
-            value: "sandbox; default-src 'none'; frame-ancestors 'self';",
-          },
+          ...(process.env.NODE_ENV === "production" ? [
+            { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+            { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+            { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+          ] : []),
         ],
       },
     ];
   },
 };
 
-export default nextConfig;
+export default function configure(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_SERVER) assertSecurityConfig();
+  return nextConfig;
+}

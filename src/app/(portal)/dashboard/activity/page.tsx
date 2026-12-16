@@ -1,97 +1,49 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Activity } from "lucide-react";
-import { Badge, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
-import { formatDateTime } from "@/lib/utils";
-import { useAccessibility } from "@/components/providers/accessibility-provider";
+import { useEffect, useState } from "react";
+import { AuditTimeline } from "@/components/estate/audit-timeline";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { AuditLogEntry } from "@/types/database";
 
 export default function ActivityLogsPage() {
-  const { t } = useAccessibility();
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
-  const [chainValid, setChainValid] = useState<boolean | null>(null);
-  const [chainedCount, setChainedCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(0);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    fetch("/api/audit-logs")
-      .then((r) => (r.ok ? r.json() : { logs: [] }))
-      .then((d) => {
-        setLogs(d.logs || []);
-        if (d.chainStatus) {
-          setChainValid(Boolean(d.chainStatus.valid));
-          setChainedCount(Number(d.chainStatus.chainedEntries ?? 0));
-        }
+    const controller = new AbortController();
+    const params = new URLSearchParams({ limit: "30" });
+    if (cursor) params.set("cursor", cursor);
+    fetch("/api/audit-logs?" + params, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const page: { logs: AuditLogEntry[]; nextCursor: string | null } = await response.json();
+        if (controller.signal.aborted) return;
+        setLogs((previous) => cursor ? [...previous, ...page.logs] : page.logs);
+        setNow(Date.now());
+        setNext(page.nextCursor);
+        setFailed(false);
       })
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <Skeleton className="h-96 w-full" />;
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [cursor, retry]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("securityAuditLogs")}</h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            {t("auditLogDescription")}
-          </p>
-        </div>
-        {chainValid !== null && (
-          <Badge tone={chainValid ? "emerald" : "rose"}>
-            {chainValid
-              ? `${t("hashChainVerified")} (${chainedCount})`
-              : t("hashChainTamperingDetected")}
-          </Badge>
-        )}
-      </div>
-
-      {logs.length === 0 ? (
-        <EmptyState
-          icon={<Activity className="w-5 h-5" />}
-          title={t("noAuditEvents")}
-          description={t("noAuditEventsDescription")}
-        />
-      ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
-                <th className="py-2.5 pr-4">{t("timestamp")}</th>
-                <th className="py-2.5 pr-4">{t("actor")}</th>
-                <th className="py-2.5 pr-4">{t("action")}</th>
-                <th className="py-2.5 pr-4">{t("resource")}</th>
-                <th className="py-2.5">{t("status")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border)]">
-              {logs.map((l) => (
-                <tr key={l.id}>
-                  <td className="py-2.5 pr-4 text-[var(--text-secondary)] whitespace-nowrap">
-                    {formatDateTime(l.created_at)}
-                  </td>
-                  <td className="py-2.5 pr-4">
-                    <span className="font-medium">{l.actor_email}</span>
-                    <span className="text-[var(--text-secondary)] ml-1">
-                      ({l.actor_role})
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-4 font-mono">{l.action}</td>
-                  <td className="py-2.5 pr-4 text-[var(--text-secondary)]">
-                    {l.resource_type}: {l.resource_id.slice(0, 14)}
-                  </td>
-                  <td className="py-2.5">
-                    <Badge tone={l.status === "success" ? "emerald" : "rose"}>
-                      {l.status}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
+    <div className="space-y-5">
+      <PageHeader heading="Security & Audit Logs" description="Review recorded activity for files, people, and access requests." />
+      {failed && <Callout tone="danger" role="alert" heading="Could not load activity">
+        <Button type="button" variant="secondary" onClick={() => { setLoading(true); setRetry((value) => value + 1); }}>Try again</Button>
+      </Callout>}
+      {loading && !logs.length ? <Skeleton className="h-80" /> : <AuditTimeline now={now} logs={logs} sticky="top-16" />}
+      {next && !failed && <Button type="button" variant="secondary" loading={loading} onClick={() => { setLoading(true); setCursor(next); }}>Load older events</Button>}
     </div>
   );
 }

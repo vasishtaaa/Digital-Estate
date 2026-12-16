@@ -1,11 +1,5 @@
+import { jsonError, jsonOk, parseBodyWithSchema, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import {
-  jsonError,
-  jsonOk,
-  mapServiceErrorToStatus,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import {
   authorizeAssetFileAccess,
@@ -19,14 +13,14 @@ import {
 } from "@/lib/validation/schemas";
 import { recordAuditEvent } from "@/lib/services/audit";
 
-export async function GET(
+export const GET = withRateLimit("default.read", async (
+  auth,
   _req: NextRequest,
   context: { params: Promise<{ assetId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { assetId } = await context.params;
+  const invalidId = parseUuidParam(assetId);
+  if (invalidId) return invalidId;
   const repo = getDbRepo();
   const asset = await repo.getAssetById(assetId);
   if (!asset) return jsonError("Asset not found.", 404);
@@ -84,16 +78,16 @@ export async function GET(
     files: authorizedFiles,
     permissions: permissions.filter((p) => p.asset_id === asset.id),
   });
-}
+});
 
-export async function PATCH(
+export const PATCH = withRateLimit("default.write", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ assetId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { assetId } = await context.params;
+  const invalidId = parseUuidParam(assetId);
+  if (invalidId) return invalidId;
   const repo = getDbRepo();
   const existing = await repo.getAssetById(assetId);
   if (!existing) return jsonError("Asset not found.", 404);
@@ -101,21 +95,18 @@ export async function PATCH(
   try {
     await requireEstateOwner(existing.estate_id, auth.user);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 
   const parsed = await parseBodyWithSchema(req, updateAssetSchema);
   if (!parsed.ok) return parsed.response;
 
   const warning = hasDisallowedCredentialWarning(
-    `${parsed.data.name ?? ""} ${parsed.data.description ?? ""} ${parsed.data.maskedReference ?? ""}`
+    Object.values(parsed.data).filter((value) => typeof value === "string").join(" ")
   );
   if (warning) return jsonError(warning, 400);
 
-  const updated = await repo.updateAsset(assetId, {
+  const fields = {
     name: parsed.data.name,
     category: parsed.data.category,
     description: parsed.data.description,
@@ -126,7 +117,9 @@ export async function PATCH(
     access_conditions: parsed.data.accessConditions,
     sensitivity_level: parsed.data.sensitivityLevel,
     is_essential: parsed.data.isEssential,
-  });
+  };
+  const patch = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+  const updated = await repo.updateAsset(assetId, patch);
 
   await recordAuditEvent({
     estateId: existing.estate_id,
@@ -140,23 +133,20 @@ export async function PATCH(
   });
 
   return jsonOk({ asset: updated });
-}
+});
 
-export async function DELETE(
+export const DELETE = withRateLimit("default.write", async (
+  auth,
   _req: NextRequest,
   context: { params: Promise<{ assetId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { assetId } = await context.params;
+  const invalidId = parseUuidParam(assetId);
+  if (invalidId) return invalidId;
   try {
     await deleteVaultAsset(auth.user, assetId);
     return jsonOk({ ok: true });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to delete asset.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
-}
+});

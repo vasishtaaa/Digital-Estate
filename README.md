@@ -82,7 +82,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
-   *(Optional)* Set `ENABLE_DEMO_MODE=true` and `NEXT_PUBLIC_ENABLE_DEMO_MODE=true` in `.env.local` if you want to explore `/demo` locally in development.
+   *(Optional)* Set `ENABLE_DEMO_MODE=true` in `.env.local` if you want to explore `/demo` locally in development.
 
 4. **Start the development server:**
    ```bash
@@ -98,13 +98,20 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 ## Connecting Supabase Cloud (Production)
 
 1. Create a Supabase project at [https://supabase.com](https://supabase.com).
-2. Run all four SQL migrations in order inside the Supabase SQL Editor:
+2. Run all eight required migrations in order inside the Supabase SQL Editor:
    1. `supabase/migrations/001_schema.sql` — 20 relational tables, constraints, and triggers
    2. `supabase/migrations/002_storage_and_rls.sql` — Private storage buckets (`vault-files`, `evidence-files`, `legacy-attachments`) and Row-Level Security policies
    3. `supabase/migrations/003_verification_engine.sql` — Transactional verification and waiting-period release RPC functions
    4. `supabase/migrations/004_secure_workflow.sql` — Restricts workflow RPCs to `service_role` and locks down direct table writes
+   5. `supabase/migrations/005_scoped_demo.sql` — Scoped hosted demo
+   6. `supabase/migrations/006_security_hardening.sql` — Server-only writes and workflow safeguards
+   7. `supabase/migrations/007_reuse_deleted_email.sql` — Allow fresh signup after Auth deletion while preserving the old vault
+   8. `supabase/migrations/008_phase_five_features.sql` — Emergency card preferences and estate feature records
+
+   On staging, follow `supabase/tests/rls-hardening.md` to check historical data and validate constraints. Run `supabase/verify_hardening.sql` and require every row to pass before deploying. Never skip 004, which restricts voting and release to the service role.
+
 3. Populate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAULT_ENCRYPTION_KEY`, and `AUTH_SESSION_SECRET` in `.env.local` (or Vercel Environment Variables).
-4. Ensure `ENABLE_DEMO_MODE=false` and `NEXT_PUBLIC_ENABLE_DEMO_MODE=false` in production environments.
+4. Ensure `ENABLE_DEMO_MODE=false` in production environments.
 
 ---
 
@@ -125,7 +132,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 │   │   └── validation/    # Zod request/input schemas
 │   ├── scripts/           # Local evaluation demo seed script
 │   └── types/             # TypeScript database and domain types
-├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–004)
+├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–008)
 └── tests/                 # Vitest unit/integration tests and Playwright E2E test suite
 ```
 
@@ -141,6 +148,7 @@ npm run typecheck    # Run TypeScript compiler checks (tsc --noEmit)
 npm run lint         # Run ESLint across the repository
 npm test             # Run Vitest unit & integration test suite
 npm run test:e2e     # Run Playwright end-to-end browser suite
+bash verify-fixes.sh # Check remediation markers and run focused regression tests
 npm run db:seed-demo # Seed local evaluation demonstration dataset
 ```
 
@@ -154,3 +162,51 @@ npm run db:seed-demo # Seed local evaluation demonstration dataset
 - [04 — Modules & Implementation Details](docs/04-modules-and-implementation.md)
 - [05 — Security, Testing, Limitations & References](docs/05-security-testing-and-conclusions.md)
 - [Project Status Summary](PROJECT_STATUS.md)
+
+## Hourly safety checks
+
+Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Generate a unique secret with `openssl rand -hex 32` and set it as `CRON_SECRET` in the Production server environment. Production uses an external scheduler by default. The Vercel deployment config leaves its cron registry empty for external scheduling and previews.
+
+For Supabase Cron, enable `pg_cron` and `pg_net`, save the canonical production HTTPS endpoint ending in `/api/cron/checkins` as `checkin_url`, and save the same production secret as `checkin_secret` in Supabase Vault. Register the hourly schedule below. Use a single scheduler per production environment. Monitor non-2xx responses and reconcile missing notifications before retrying. The hourly job retries recorded critical email failures up to five times.
+
+```sql
+select cron.schedule('estate-checkins', '0 * * * *', $job$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name='checkin_url'),
+    headers := jsonb_build_object('Authorization', 'Bearer ' ||
+      (select decrypted_secret from vault.decrypted_secrets where name='checkin_secret')),
+    body := '{}'::jsonb
+  );
+$job$);
+```
+
+On a Vercel plan that supports hourly jobs, set `CHECKIN_SCHEDULER=vercel` in Production to use the native hourly schedule. Turn off the external schedule when switching to the native scheduler.
+
+### Verified estate roles
+Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires SMTP or Resend delivery credentials. Only development registration responses include a verification preview.
+
+### Authenticator security
+Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply migration 006 before using this version with Supabase.
+
+### Emergency access decisions
+A rejection ends review only if the remaining eligible verifiers cannot meet the required approval count. Approval closes voting and starts the waiting period once. Release requires a current quorum and active permissions. Messages restricted to incapacity or death remain sealed for other emergencies. Cancellation and release are mutually exclusive.
+
+### Vault keys and local sessions
+
+The server can read historical key IDs from `VAULT_ENCRYPTION_KEYS` and uses `VAULT_ENCRYPTION_KEY_ID` for new writes. Single-key installations continue to work. See the [rotation procedure](docs/05-security-testing-and-conclusions.md#rotating-vault-keys) before changing keys. Local users sign in again after this upgrade and after 24 hours of inactivity. Local sessions expire seven days after sign-in.
+
+Asset descriptions, institutions and masked references are encrypted on write. Existing assets migrate when edited.
+
+Vault files, evidence and legacy attachments share the estate quota. Set `CLAMAV_HOST` and optionally `CLAMAV_PORT` to enable malware scanning before storage.
+
+Unexpected API errors include a request ID for support. Private storage and database error messages stay on the server.
+
+Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
+
+Editing the check-in schedule preserves the current deadline, reminders and grace period. Confirming a check-in starts the next interval.
+
+Registration creates the primary estate. Dashboard reads leave accounts without one empty. Migration 006 designates the earliest existing estate per owner as primary, using the estate ID to break timestamp ties. All other estates are preserved.
+
+The beneficiary overview lists released letter titles. Opening a letter checks access again and decrypts its body on demand.
+
+Local email verification links expire 24 hours after issue. Opening the link shows a confirmation button. Submitting it verifies the email address once.

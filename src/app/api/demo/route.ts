@@ -1,7 +1,7 @@
+import { jsonError, jsonOk, parseBodyWithSchema, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { isDemoModeEnabled } from "@/lib/config";
-import { jsonError, jsonOk, parseBodyWithSchema } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "@/lib/services/audit";
 import { createDirectSessionForUser, getCurrentSession } from "@/lib/services/auth";
@@ -14,7 +14,7 @@ import {
 import {
   authorizeAssetFileAccess,
 } from "@/lib/services/access-control";
-import { releaseApprovedAccessRequest } from "@/lib/services/verification";
+import { demoSimulateWaitingPeriodRelease } from "@/lib/services/demo-actions";
 
 const demoActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("seed") }),
@@ -34,7 +34,7 @@ const demoActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("simulate_grace_expired") }),
   z.object({
     action: z.literal("simulate_waiting_period_release"),
-    requestId: z.string().min(1),
+    requestId: z.uuid(),
   }),
   z.object({
     action: z.literal("test_unauthorized_access"),
@@ -51,7 +51,7 @@ function assertDemoAllowed() {
   return null;
 }
 
-export async function GET() {
+export const GET = withRateLimit("public.read", async () => {
   const blocked = assertDemoAllowed();
   if (blocked) return blocked;
 
@@ -77,9 +77,9 @@ export async function GET() {
     currentUserEmail: current?.user.email ?? null,
     recentLogs: logs,
   });
-}
+});
 
-export async function POST(req: NextRequest) {
+export const POST = withRateLimit("public.write", async (_session, req: NextRequest) => {
   const blocked = assertDemoAllowed();
   if (blocked) return blocked;
 
@@ -170,11 +170,8 @@ export async function POST(req: NextRequest) {
   if (parsed.data.action === "simulate_waiting_period_release") {
     const request = await repo.getAccessRequestById(parsed.data.requestId);
     if (request?.estate_id !== seeded.estateId) return jsonError("Demo request not found.", 404);
-    const result = await releaseApprovedAccessRequest({
-      actor,
-      requestId: parsed.data.requestId,
-      forceExpireWaitingPeriodForDemo: true,
-    });
+    if (!current?.user.is_demo_account) return jsonError("Demo sign-in required.", 403);
+    const result = await demoSimulateWaitingPeriodRelease(current.user, request.id);
     return jsonOk({
       ok: true,
       simulated: true,
@@ -217,4 +214,4 @@ export async function POST(req: NextRequest) {
     attemptedBy: seeded.accounts.beneficiary2.full_name,
     serverDecision: check.reason,
   });
-}
+});

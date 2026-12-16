@@ -1,38 +1,48 @@
 @import "tailwindcss";
-@import "@xyflow/react/dist/style.css";
+@import "../styles/tokens.css";
 
-@theme {
-  --color-black: #0B0B0C;
-  --color-white: #FFFFFF;
-  --color-zinc-950: #0B0B0C;
-  --color-zinc-900: var(--surface);
-  --color-zinc-700: var(--border);
-  --color-zinc-500: var(--text-secondary);
-  --color-emerald-400: var(--accent);
-  --color-emerald-500: var(--accent);
-  --color-amber-300: var(--accent);
-  --color-amber-400: var(--accent);
-  --color-amber-500: var(--accent);
-  --color-sky-400: var(--accent);
-  --color-sky-500: var(--accent);
-  --color-teal-400: var(--accent);
-  --color-teal-500: var(--accent);
-  --color-rose-400: var(--text-primary);
-  --color-rose-500: var(--text-primary);
-  --color-rose-600: #0B0B0C;
+@theme static inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-raised: var(--surface-raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-focus: var(--focus);
+  --font-sans: var(--de-sans);
+  --font-mono: var(--de-mono);
 }
 
-.easy-mode {
-  font-size: 112.5%;
-}
-
-.easy-mode :is(button, [role="button"], input, select, textarea) {
-  min-height: 2.75rem;
-  font-size: max(1rem, 1em);
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   html:has(#plan-heading) { scroll-behavior: smooth; }
+  ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: var(--dur-2);
+    animation-timing-function: ease-out;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -42,43 +52,21 @@
     transition-duration: .01ms !important;
   }
 }
-:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.de-glass {
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  background: linear-gradient(146deg, rgb(255 255 255 / .12), transparent 42%, rgb(255 255 255 / .035));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -1px 0 rgb(0 0 0 / .10), var(--shadow-1);
+  backdrop-filter: blur(13px) saturate(1.1);
+  backdrop-filter: url("#estate-glass-refraction") blur(13px) saturate(1.1);
+}
 
 @layer base {
-  :root {
-    --bg: #FFFFFF;
-    --surface: #FFFFFF;
-    --surface-muted: #FFFFFF;
-    --border: #D8D8D8;
-    --text-primary: #0B0B0C;
-    --text-secondary: #4B4B4B;
-    --accent: #EFCB7D;
-    --accent-hover: #EFCB7D;
-    --accent-text: #6C4B08;
-    --accent-soft: transparent;
-    --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-serif: "Newsreader", "Iowan Old Style", "Georgia", Cambria, "Times New Roman", serif;
-    color-scheme: light;
-  }
-
-  .dark {
-    --bg: #0B0B0C;
-    --surface: #0B0B0C;
-    --surface-muted: #0B0B0C;
-    --border: #343434;
-    --text-primary: #FFFFFF;
-    --text-secondary: #B7B7B7;
-    --accent: #EFCB7D;
-    --accent-hover: #EFCB7D;
-    --accent-text: #EFCB7D;
-    --accent-soft: transparent;
-    color-scheme: dark;
-  }
-
   html {
     background-color: var(--bg);
     color: var(--text-primary);
-    font-family: var(--font-sans);
+    font-family: var(--de-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -87,11 +75,24 @@
     background-color: var(--bg);
     color: var(--text-primary);
     min-height: 100vh;
+    font-size: var(--type-body);
+    line-height: 1.6;
   }
+
+  h1 {
+    font-family: var(--de-sans);
+    font-size: var(--type-h1);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  h2 { font-size: var(--type-h2); line-height: 1.3; }
+  h3 { font-size: var(--type-h3); line-height: 1.4; }
+  time, table { font-variant-numeric: tabular-nums; }
 }
 
 .font-editorial {
-  font-family: var(--font-serif);
+  font-family: var(--de-sans);
 }
 
 .de-card {
@@ -123,15 +124,16 @@
   fill: currentColor !important;
 }
 
-.react-flow__edge-path {
-  stroke: var(--border) !important;
+.estate-route-progress { display: none; }
+[data-navigating] .estate-route-progress {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 110;
+  pointer-events: none;
+  overflow: hidden;
 }
-
-.react-flow__background pattern circle {
-  fill: var(--border);
-}
-
-.estate-intro, .estate-route-progress { display: none; }
 .estate-track {
   height: 3px;
   width: 9rem;
@@ -148,170 +150,22 @@
   background: var(--accent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .estate-intro {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-    z-index: 100;
-    background: var(--bg);
-    animation: estate-intro-out 720ms ease-in-out forwards;
-  }
-  .estate-intro > span { animation: estate-reveal 450ms cubic-bezier(.2,.8,.3,1); }
-  .estate-loader svg, .estate-intro svg { animation: estate-breathe 1.6s ease-in-out infinite alternate; }
-  .estate-intro svg { animation-iteration-count: 1; }
-  .estate-loader svg path:nth-child(2), .estate-intro svg path:nth-child(2) {
-    stroke-dasharray: 148;
-    animation: estate-draw 620ms ease-out;
-  }
+  .estate-loader svg { animation: estate-breathe 1.6s ease-in-out infinite alternate; }
+  .estate-loader .estate-keystone { animation: estate-settle 420ms ease-out; }
   .estate-arrival { animation: estate-reveal 320ms ease-out; }
-  [data-navigating] .estate-route-progress {
-    display: block;
-    position: fixed;
-    inset: 0 0 auto;
-    height: 3px;
-    z-index: 110;
-    pointer-events: none;
-    overflow: hidden;
-  }
   .estate-track::after, .estate-route-progress::after {
     animation: estate-sweep 1.15s ease-in-out infinite;
   }
-}
-@keyframes estate-intro-out {
-  0%, 55% { opacity: 1; }
-  100% { opacity: 0; visibility: hidden; }
 }
 @keyframes estate-reveal {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes estate-breathe {
-  to { transform: scale(1.04); }
+  to { filter: drop-shadow(0 0 12px var(--accent-soft)); }
 }
-@keyframes estate-draw { from { stroke-dashoffset: 148; } to { stroke-dashoffset: 0; } }
+@keyframes estate-settle { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes estate-sweep { from { transform: translateX(-105%); } to { transform: translateX(255%); } }
 
-@media (prefers-reduced-motion: no-preference) {
-  html.theme-switching,
-  html.theme-switching body,
-  html.theme-switching #estate-content :where(*) {
-    transition-property: background-color, border-color, color, fill, stroke, box-shadow;
-    transition-duration: 280ms;
-    transition-timing-function: ease-in-out;
-  }
-}
-
-
-/* Shared motion for controls and changing screen states. Never delay an action. */
-@media (prefers-reduced-motion: no-preference) {
-  :where(button, [role="button"], a[href], input[type="submit"]):not(:disabled):not([aria-disabled="true"]) {
-    transition-property: background-color, color, border-color, box-shadow, opacity, scale;
-    transition-duration: 160ms;
-    transition-timing-function: cubic-bezier(.2,.75,.25,1);
-  }
-  :where(button, [role="button"], input[type="submit"]):not(:disabled):not([aria-disabled="true"]):active {
-    scale: .97;
-  }
-  :where(input, textarea, select) {
-    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
-  }
-  :where([role="alert"], [role="status"], [role="tabpanel"], [data-state="open"][role="menu"], [data-state="open"][role="dialog"], details[open] > :not(summary)) {
-    animation: estate-state-in 200ms cubic-bezier(.2,.75,.25,1);
-  }
-  dialog[open] { animation: estate-state-in 180ms ease-out; }
-  dialog[open] > div.relative { animation: estate-drawer-in 250ms cubic-bezier(.2,.75,.25,1); }
-  dialog::backdrop { animation: estate-state-in 180ms ease-out; }
-  .estate-loader { animation: estate-state-in 220ms ease-out; }
-  @media (hover: hover) {
-    :where(button, [role="button"]):not(:disabled):not([aria-disabled="true"]):hover {
-      filter: brightness(1.035);
-    }
-  }
-}
-@keyframes estate-state-in {
-  from { opacity: .4; }
-  to { opacity: 1; }
-}
-@keyframes estate-drawer-in {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
-}
-
-@layer utilities {
-  [class~="text-[var(--accent)]"],
-  [class~="text-[var(--accent-hover)]"] {
-    color: var(--accent-text) !important;
-  }
-
-  [class~="hover:text-[var(--accent)]"]:hover,
-  [class~="hover:text-[var(--accent-hover)]"]:hover,
-  [class~="hover:text-emerald-400"]:hover,
-  [class~="hover:text-emerald-500"]:hover,
-  [class~="hover:text-amber-400"]:hover,
-  [class~="hover:text-sky-400"]:hover,
-  [class~="hover:text-teal-400"]:hover {
-    color: var(--accent-text) !important;
-  }
-
-  [class~="text-emerald-400"],
-  [class~="text-emerald-500"],
-  [class~="text-amber-300"],
-  [class~="text-amber-400"],
-  [class~="text-amber-500"],
-  [class~="text-sky-400"],
-  [class~="text-teal-400"] {
-    color: var(--accent-text) !important;
-  }
-
-  [class~="bg-amber-500/10"],
-  [class~="bg-amber-500/12"],
-  [class~="bg-amber-500/15"],
-  [class~="bg-amber-500/5"],
-  [class~="bg-emerald-500/10"],
-  [class~="bg-emerald-500/12"],
-  [class~="bg-emerald-500/15"],
-  [class~="bg-emerald-500/20"],
-  [class~="bg-emerald-500/30"],
-  [class~="bg-emerald-500/5"],
-  [class~="bg-rose-500/10"],
-  [class~="bg-rose-500/12"],
-  [class~="bg-rose-500/15"],
-  [class~="bg-rose-500/5"],
-  [class~="bg-sky-500/12"],
-  [class~="bg-sky-500/15"],
-  [class~="bg-teal-500/15"],
-  [class~="bg-zinc-500/10"],
-  [class~="bg-zinc-500/12"],
-  [class~="bg-zinc-500/15"] {
-    background-color: var(--surface) !important;
-  }
-
-  [class*="bg-amber-"],
-  [class*="bg-rose-"],
-  [class*="bg-sky-"],
-  [class*="bg-teal-"] {
-    background-color: var(--surface) !important;
-  }
-
-  [class*="border-emerald-500/"] {
-    border-color: var(--accent) !important;
-  }
-
-  [class*="border-amber-"],
-  [class*="border-rose-"],
-  [class*="border-sky-"],
-  [class*="border-teal-"] {
-    border-color: var(--border) !important;
-  }
-
-  [class*="ring-emerald-500/"] {
-    --tw-ring-color: var(--accent) !important;
-  }
-
-  [class~="bg-black/60"],
-  [class~="bg-black/75"] {
-    background-color: #0B0B0C !important;
-  }
-}
+.easy-mode { font-size: 112.5%; }
+.easy-mode :is(button, [role="button"], input, select, textarea) { min-height: 2.75rem; font-size: max(1rem, 1em); }

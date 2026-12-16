@@ -2,7 +2,6 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
-import { DigitalEstateLogo } from "@/components/brand/logo";
 
 function NavigationMotion() {
   const pathname = usePathname();
@@ -91,13 +90,7 @@ export function PageMotion() {
       <Suspense fallback={null}>
         <NavigationMotion />
       </Suspense>
-      <div className="estate-intro" aria-hidden>
-        <DigitalEstateLogo size={48} />
-      </div>
       <div className="estate-route-progress" aria-hidden />
     </>
   );
 }
-
-
-

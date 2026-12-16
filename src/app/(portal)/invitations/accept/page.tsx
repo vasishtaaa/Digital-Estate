@@ -6,8 +6,6 @@ import { Check, MailOpen, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatDateTime } from "@/lib/utils";
-import { useAccessibility } from "@/components/providers/accessibility-provider";
-import { localeForLanguage } from "@/i18n/format";
 
 interface InvitationView {
   id: string;
@@ -21,10 +19,8 @@ interface InvitationView {
 function InvitationsContent() {
   const params = useSearchParams();
   const { toast } = useToast();
-  const { language } = useAccessibility();
   const tokenFromUrl = params.get("token");
   const [invitations, setInvitations] = useState<InvitationView[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [reloadKey, setReloadKey] = useState(0);
@@ -38,18 +34,11 @@ function InvitationsContent() {
         if (res.ok) {
           const data = await res.json();
           setInvitations(data.invitations || []);
-          setError(null);
-        } else {
-          const data = await res.json().catch(() => ({}));
-          setError(data.error || "Could not load invitations. Try again.");
         }
         setLoading(false);
       })
       .catch(() => {
-        if (!cancelled) {
-          setError("Could not load invitations. Check your connection and try again.");
-          setLoading(false);
-        }
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -59,29 +48,21 @@ function InvitationsContent() {
   const respond = async (
     payload: { invitationId?: string; token?: string; decision: "accept" | "decline" }
   ) => {
-    try {
-      const res = await fetch("/api/invitations/respond", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast({ kind: "error", title: "Could not process invitation", description: data.error });
-        return;
-      }
-      toast({
-        kind: "success",
-        title: `Invitation ${payload.decision}ed`,
-      });
-      await load();
-    } catch {
-      toast({
-        kind: "error",
-        title: "Could not process invitation",
-        description: "Check your connection and try again.",
-      });
+    const res = await fetch("/api/invitations/respond", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast({ kind: "error", title: "Could not process invitation", description: data.error });
+      return;
     }
+    toast({
+      kind: "success",
+      title: `Invitation ${payload.decision}ed`,
+    });
+    await load();
   };
 
   if (loading) return <Skeleton className="h-64 w-full" />;
@@ -95,12 +76,10 @@ function InvitationsContent() {
         </p>
       </div>
 
-      {error ? (
-        <Card role="alert" className="text-sm">{error}</Card>
-      ) : tokenFromUrl && (
-        <Card className="border-emerald-500/40 bg-emerald-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {tokenFromUrl && (
+        <Card className="border-accent/40 bg-accent-soft flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold">Direct Invitation Token Detected</p>
+            <p className="text-sm font-semibold">You have an estate invitation</p>
             <p className="text-xs text-[var(--text-secondary)]">
               Confirm whether you wish to accept or decline this estate role.
             </p>
@@ -123,13 +102,13 @@ function InvitationsContent() {
         </Card>
       )}
 
-      {!error && invitations.length === 0 ? (
+      {invitations.length === 0 ? (
         <EmptyState
           icon={<MailOpen className="w-5 h-5" />}
           title="No invitations found for your email"
           description="When an estate owner invites you as a beneficiary or trusted verifier, your pending invitation will appear here."
         />
-      ) : !error ? (
+      ) : (
         <div className="space-y-3">
           {invitations.map((inv) => (
             <Card
@@ -153,8 +132,12 @@ function InvitationsContent() {
                   </Badge>
                 </div>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
-                  Invited by {inv.ownerName} • Expires{" "}
-                  {formatDateTime(inv.expires_at, localeForLanguage(language))}
+                  Invited by {inv.ownerName} • Expires {formatDateTime(inv.expires_at)}
+                </p>
+                <p className="mt-2 max-w-[45ch] text-sm text-ink-muted">
+                  {inv.role_type === "beneficiary"
+                    ? "This role lets you see the records assigned to you. Their contents stay sealed until the estate grants access."
+                    : "This role lets you review access requests independently. Your workspace shows the request and supporting evidence."}
                 </p>
               </div>
               {inv.status === "pending" && (
@@ -173,7 +156,7 @@ function InvitationsContent() {
                     Decline
                   </Button>
                 </div>
-              ) : null}
+              )}
             </Card>
           ))}
         </div>

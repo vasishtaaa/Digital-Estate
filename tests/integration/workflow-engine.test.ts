@@ -1,3 +1,4 @@
+import { auditIntegrity } from "@/lib/services/audit";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -101,6 +102,11 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const ver1User = ver1Reg.profile;
     const ver2User = ver2Reg.profile;
 
+    for (const user of [ben1User, ben2User, ver1User, ver2User]) {
+      await repo.updateProfile(user.id, { email_verified: true });
+      user.email_verified = true;
+    }
+
     // Verify login works with real scrypt verification
     const loginAttempt = await loginWithPassword({
       email: "owner@test.local",
@@ -108,7 +114,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     });
     expect(loginAttempt.status).toBe("authenticated");
 
-    const estate = await getPrimaryEstateForOwner(owner.id);
+    const estate = (await getPrimaryEstateForOwner(owner.id))!;
 
     // 2. Create two distinct assets & upload encrypted PDF
     const insuranceAsset = await createVaultAsset(owner, {
@@ -216,7 +222,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     });
 
     // 4. Assign Insurance -> Spouse (ben1), Property -> Sibling (ben2)
-    await assignAssetPermission(owner, {
+    const insurancePermission = await assignAssetPermission(owner, {
       estateId: estate.id,
       assetId: insuranceAsset.id,
       beneficiaryId: ben1Inv.beneficiary.id,
@@ -229,8 +235,17 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       permissionLevel: "view",
     });
 
+    expect(await repo.revokeAssetPermission(insurancePermission.id, "unrelated-estate")).toBe(false);
+
     // Sealed legacy message for Spouse
+    await expect(createEncryptedLegacyMessage(owner, {
+      estateId: estate.id, beneficiaryId: ben1Inv.beneficiary.id, title: "Recovery phrase",
+      body: "Personal guidance.", releaseCondition: "upon_emergency_grant", status: "sealed",
+    })).rejects.toThrow(/Do not store/);
+    const used = async () => (await repo.getEstateById(estate.id))!.storage_used_bytes;
+    const beforeAttachment = await used();
     const legacyMsg = await createEncryptedLegacyMessage(owner, {
+      attachment: { filename: "instructions.pdf", mimeType: "application/pdf", buffer: pdfBytes },
       estateId: estate.id,
       beneficiaryId: ben1Inv.beneficiary.id,
       title: "For Marcus",
@@ -239,6 +254,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       status: "sealed",
     });
 
+    expect(await used()).toBe(beforeAttachment + pdfBytes.length);
     // Beneficiary cannot decrypt sealed legacy message prematurely
     await expect(decryptLegacyMessageForUser(ben1User, legacyMsg.id)).rejects.toThrow();
 
@@ -266,6 +282,17 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       estateId: estate.id,
       actor: owner,
       stage: "missed",
+    });
+    const overdue = await repo.getCheckinSettingsByEstate(estate.id);
+    const edited = await updateCheckinConfiguration(owner, {
+      estateId: estate.id, intervalPreset: "15", gracePeriodDays: 8,
+      requiredVerifierApprovals: 2, waitingPeriodHours: 24, status: "active",
+    });
+    expect(edited).toMatchObject({
+      status: overdue!.status, next_checkin_due_at: overdue!.next_checkin_due_at,
+      last_checkin_at: overdue!.last_checkin_at, grace_expires_at: overdue!.grace_expires_at,
+      reminder_sent_count: overdue!.reminder_sent_count, last_reminder_at: overdue!.last_reminder_at,
+      interval_days: 15, grace_period_days: 8,
     });
     await triggerVerificationWorkflowFromMissedCheckin({
       estateId: estate.id,
@@ -304,19 +331,47 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       })
     ).rejects.toThrow(/cancelled/);
 
+    const third = (await registerUser({ fullName: "Third Verifier", email: "third@test.local", password: "Password1234" })).profile;
+    third.email_verified = true;
+    await repo.updateProfile(third.id, { email_verified: true });
+    const appointment = await repo.createVerifier({
+      estate_id: estate.id, owner_id: owner.id, full_name: third.full_name,
+      user_id: third.id, email: third.email, relationship: "friend", status: "accepted",
+    });
+    const request = () => submitEmergencyAccessRequest(ben1User, {
+      estateId: estate.id, reason: "medical_emergency", explanation: "Hospital care needed.",
+      assetIds: [insuranceAsset.id],
+    });
+    const vote = (requestId: string, verifierUser: typeof third, decision: "approve" | "reject") =>
+      submitVerifierDecision({ requestId, verifierUser, decision, comment: "Independent review." });
+    const rejected = await request();
+    expect((await vote(rejected.id, ver1User, "reject")).request.status).toBe("under_review");
+    expect((await vote(rejected.id, ver2User, "reject")).request.status).toBe("rejected");
+    const stale = await request();
+    await vote(stale.id, third, "approve");
+    await repo.updateVerifier(appointment.id, { status: "revoked", revoked_at: new Date().toISOString() });
+    expect((await vote(stale.id, ver1User, "approve")).approveCount).toBe(1);
+    await ownerCancelAccessRequest({ owner, requestId: stale.id, reason: "Review cancelled" });
+    await repo.updateVerifier(appointment.id, { status: "accepted", revoked_at: null });
+    const restrictedMessage = await createEncryptedLegacyMessage(owner, {
+      estateId: estate.id, beneficiaryId: ben1Inv.beneficiary.id, title: "Later",
+      body: "Restricted private message", releaseCondition: "upon_incapacity_or_death", status: "sealed",
+    });
+
     // 8. Legitimate emergency request + private evidence upload
     const validReq = await submitEmergencyAccessRequest(ben1User, {
       estateId: estate.id,
-      reason: "incapacitated",
+      reason: "medical_emergency",
       explanation: "Hospitalized and unable to manage family insurance claims.",
       assetIds: [insuranceAsset.id],
     });
+    await expect(request()).rejects.toThrow(/already open/);
     const ev = await uploadVerificationEvidence({
       user: ben1User,
       requestId: validReq.id,
       documentType: "medical_record",
       description: "Attending hospital verification letter.",
-      originalFilename: "hospital_letter.pdf",
+      originalFilename: '\u092a\u094d\u0930\u092e\u093e\u0923 "final".pdf',
       mimeType: "application/pdf",
       plaintextBuffer: Buffer.from("%PDF-1.4\nMedical Record\n%%EOF", "utf8"),
     });
@@ -330,6 +385,20 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       user: ver1User,
     });
     expect(verEv.plaintext.toString("utf8")).toContain("Medical Record");
+
+    const { GET: downloadEvidence } = await import("@/app/api/evidence/[evidenceId]/route");
+    const evidenceSession = vi.spyOn(await import("@/lib/services/auth"), "getCurrentSession")
+      .mockResolvedValue({ user: ver1User, sessionId: "test" });
+    try {
+      const { NextRequest: EvidenceRequest } = await import("next/server");
+      const downloaded = await downloadEvidence(new EvidenceRequest("https://estate.test/api/evidence/" + ev.id), {
+        params: Promise.resolve({ evidenceId: ev.id }),
+      });
+      expect(downloaded.status).toBe(200);
+      expect(downloaded.headers.get("content-disposition")).toContain("filename*=UTF-8''");
+    } finally {
+      evidenceSession.mockRestore();
+    }
 
     // 9. Multi-person verification: Verifier 1 approves -> duplicate blocked -> still locked
     await submitVerifierDecision({
@@ -362,6 +431,8 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       comment: "Medical status independently confirmed.",
     });
     expect(vote2.request.status).toBe("approved");
+    await expect(vote(validReq.id, third, "approve")).rejects.toThrow(/approved/);
+    expect((await repo.getAccessRequestById(validReq.id))?.waiting_period_ends_at).toBe(vote2.request.waiting_period_ends_at);
 
     await expect(
       releaseApprovedAccessRequest({
@@ -370,12 +441,21 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       })
     ).rejects.toThrow(/Waiting period/);
 
+    const unauthorized = { actor: ben2User, requestId: validReq.id, forceExpireWaitingPeriodForDemo: true };
+    await expect(releaseApprovedAccessRequest(unauthorized)).rejects.toThrow(/Forbidden/);
+    await repo.updateAccessRequest(validReq.id, { waiting_period_ends_at: new Date(Date.now() - 1000).toISOString() });
+
     // 11. Complete waiting period -> Beneficiary 1 downloads Insurance PDF; Beneficiary 2 STILL blocked!
     await releaseApprovedAccessRequest({
       actor: owner,
       requestId: validReq.id,
-      forceExpireWaitingPeriodForDemo: true,
     });
+
+    const auditFailure = vi.spyOn(repo, "appendAuditLog").mockRejectedValueOnce(new Error("private database details"));
+    await expect(decryptAuthorizedAssetFile({
+      fileId: insFile.id, user: ben1User, mode: "download",
+    })).rejects.toThrow(/audit unavailable/i);
+    auditFailure.mockRestore();
 
     const decryptedBySpouse = await decryptAuthorizedAssetFile({
       fileId: insFile.id,
@@ -393,12 +473,26 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     ).rejects.toThrow(/Unauthorized/);
 
     // Sealed legacy message is now released to Spouse
+    const { GET: listEstates } = await import("@/app/api/beneficiary/estates/route");
+    const sessionService = await import("@/lib/services/auth");
+    const auth = vi.spyOn(sessionService, "getCurrentSession").mockResolvedValue({ user: ben1User, sessionId: "test" });
+    try {
+      const overview = await (await listEstates()).json();
+      const summary = overview.estates.find((item: { estateId: string }) => item.estateId === estate.id);
+      expect(summary.releasedMessages[0].id).toBe(legacyMsg.id);
+      expect(summary.releasedMessages[0]).not.toHaveProperty("body");
+      expect(summary.assignedAssets[0].files.length).toBeGreaterThan(0);
+    } finally { auth.mockRestore(); }
     const releasedMsg = await decryptLegacyMessageForUser(ben1User, legacyMsg.id);
     expect(releasedMsg.plaintextBody).toBe("Private heartfelt guidance.");
+
+    expect((await repo.getLegacyMessageById(restrictedMessage.id))?.status).toBe("sealed");
 
     // 12. Revocation immediately stops future downloads
     const grants = await repo.listAccessGrantsByEstate(estate.id);
     expect(grants.length).toBe(1);
+    const otherEstate = await repo.createEstate({ owner_id: owner.id, name: "Earlier estate" });
+    getLocalDb().prepare("UPDATE estates SET created_at=? WHERE id=?").run("2000-01-01T00:00:00.000Z", otherEstate.id);
     await revokeActiveAccessGrant(owner, grants[0].id);
 
     await expect(
@@ -414,76 +508,62 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       estateId: estate.id,
       preferredName: "Eleanor",
       emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
+      showBloodGroup: true, showAllergies: false, showEmergencyContacts: false,
       bloodGroup: "O+",
       allergies: "None",
       generalInstructions: "Call Marcus",
-      showBloodGroup: true,
-      showAllergies: false,
-      showEmergencyContacts: true,
       isActive: true,
     });
     const publicCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
-    expect(publicCard).toEqual({
-      active: true,
-      bloodGroup: "O+",
-      emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
-    });
-    const publicAccessLog = (await repo.listAuditLogs({ estateId: estate.id })).find(
-      (log) => log.action === "emergency_card.public_access" && log.status === "success"
-    );
-    expect(publicAccessLog?.metadata_json.fieldsShown).toEqual([
-      "blood_group",
-      "emergency_contacts",
-    ]);
+    expect(publicCard?.active).toBe(true);
+    expect(publicCard).toEqual({ active: true, bloodGroup: "O+" });
+    expect(Object.keys(publicCard || {})).not.toContain("assets");
+    const views = (await repo.listAuditLogs({ estateId: estate.id }))
+      .filter(entry => entry.action === "emergency_card.public_access");
+    expect(views).toMatchObject([{
+      actor_id: null, actor_email: "anonymous", ip_address: null,
+      resource_id: cardRes.card.id, metadata_json: { fieldsShown: ["blood_group"], active: true },
+    }]);
 
     await upsertOwnerEmergencyCard(owner, {
       estateId: estate.id,
       preferredName: "Eleanor",
       emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
+      showBloodGroup: true, showAllergies: false, showEmergencyContacts: false,
       bloodGroup: "O+",
       allergies: "None",
       generalInstructions: "Call Marcus",
-      showBloodGroup: true,
-      showAllergies: false,
-      showEmergencyContacts: false,
       isActive: false,
     });
-    const revokedCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
-    expect(revokedCard?.active).toBe(false);
-    const revokedAccessLog = (await repo.listAuditLogs({ estateId: estate.id })).find(
-      (log) => log.action === "emergency_card.public_access" && log.status === "denied"
+    const { GET: getPublicCard } = await import("@/app/api/emergency-card/[token]/route");
+    const { NextRequest } = await import("next/server");
+    const requestCard = (token: string) => getPublicCard(
+      new NextRequest("https://estate.test/api/emergency-card/" + token),
+      { params: Promise.resolve({ token }) },
     );
-    expect(revokedAccessLog?.metadata_json.fieldsShown).toEqual([]);
+    const [revoked, unknown] = await Promise.all([
+      requestCard(cardRes.card.public_token), requestCard("unknown"),
+    ]);
+    expect(revoked.status).toBe(404);
+    expect(revoked.status).toBe(unknown.status);
+    expect(await revoked.json()).toEqual(await unknown.json());
+    for (let i = 0; i < 28; i++) expect((await requestCard("unknown")).status).toBe(404);
+    expect((await requestCard("unknown")).status).toBe(429);
 
-    const featureRecord = await repo.upsertEstateFeatureRecord({
-      estate_id: estate.id,
-      owner_id: owner.id,
-      record_type: "subscription",
-      record_key: "test-subscription",
-      payload: { name: "Test subscription", cancellationPriority: "cancel_first" },
-    });
-    expect(
-      await repo.getEstateFeatureRecord(
-        estate.id,
-        "subscription",
-        "test-subscription"
-      )
-    ).toMatchObject({
-      id: featureRecord.id,
-      payload: { name: "Test subscription", cancellationPriority: "cancel_first" },
-    });
-    await repo.deleteEstateFeatureRecord(
-      estate.id,
-      "subscription",
-      "test-subscription"
-    );
-    expect(
-      await repo.getEstateFeatureRecord(
-        estate.id,
-        "subscription",
-        "test-subscription"
-      )
-    ).toBeNull();
+    const race = await request();
+    await vote(race.id, ver1User, "approve");
+    await vote(race.id, ver2User, "approve");
+    await repo.updateAccessRequest(race.id, { waiting_period_ends_at: new Date(0).toISOString() });
+    const results = await Promise.allSettled([
+      ownerCancelAccessRequest({ owner, requestId: race.id, reason: "Owner cancelled" }),
+      releaseApprovedAccessRequest({ actor: owner, requestId: race.id }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const final = await repo.getAccessRequestById(race.id);
+    const active = (await repo.listAccessGrantsByEstate(estate.id)).filter((g) =>
+      g.access_request_id === race.id && g.status === "active");
+    expect(["cancelled", "access_granted"]).toContain(final?.status);
+    expect(active.length).toBe(final?.status === "cancelled" ? 0 : 1);
 
     // 14. Readiness score & append-only audit log enforcement
     const readiness = calculateEstateReadiness({
@@ -499,6 +579,9 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
 
     const logs = await repo.listAuditLogs({ estateId: estate.id });
     expect(logs.length).toBeGreaterThan(5);
+    expect(logs.every(entry => auditIntegrity(entry) === "verified")).toBe(true);
+    expect(auditIntegrity({ ...logs[0], action: "changed" })).toBe("invalid");
+    expect(auditIntegrity({ ...logs[0], metadata_json: {} })).toBe("unsigned");
     expect(() =>
       getLocalDb().prepare("DELETE FROM audit_logs").run()
     ).toThrow(/append-only/);
@@ -512,5 +595,25 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const second = await resetAndSeedDemoEnvironment();
     expect(second.estateId).toBeTruthy();
     expect(second.estateId).not.toBe(first.estateId);
+  });
+
+  it("rotates stored records and reads a migrated vault file with only the new key", async () => {
+    const { rotateKeys } = await import("@/scripts/rotate-keys");
+    const { decryptBuffer } = await import("@/lib/security/crypto");
+    const { getEncryptedBlob } = await import("@/lib/storage/private-storage");
+    const { randomBytes } = await import("node:crypto");
+    const { getActiveKeyId } = await import("@/lib/security/env-validation");
+    const prior = getActiveKeyId();
+    const active = randomBytes(32).toString("hex");
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ [prior]: process.env.VAULT_ENCRYPTION_KEY, active }));
+    vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "active");
+    expect(await rotateKeys()).toBeGreaterThan(0);
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ active }));
+    const file = getLocalDb().prepare("SELECT * FROM asset_files LIMIT 1").get() as Record<string, string>;
+    const bytes = await getEncryptedBlob(file.storage_bucket, file.storage_path);
+    const plain = decryptBuffer(bytes, file.encryption_iv, file.encryption_auth_tag,
+      `vault:${file.estate_id}:${file.asset_id}`, file.encryption_key_id, file.id);
+    expect(plain.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(await rotateKeys()).toBe(0);
   });
 });

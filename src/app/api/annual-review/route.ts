@@ -3,7 +3,7 @@ import {
   DEFAULT_VERIFIER_UNRESPONSIVE_HOURS,
   detectUnresponsiveVerifiers,
 } from "@/lib/services/access-engine";
-import { jsonError, jsonOk, mapServiceErrorToStatus, requireApiAuth } from "@/lib/api/http";
+import { jsonError, jsonOk, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { getUnresponsiveVerifierInvites } from "@/lib/services/feature-templates";
@@ -12,9 +12,7 @@ import { recordAuditEvent } from "@/lib/services/audit";
 const REVIEW_INTERVAL_MS = 365 * 86_400_000;
 const UNANSWERED_INVITE_DAYS = 14;
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
 
   try {
     const requestedEstateId = req.nextUrl.searchParams.get("estateId");
@@ -91,16 +89,11 @@ export async function GET(req: NextRequest) {
       verifierResponseWindowHours: DEFAULT_VERIFIER_UNRESPONSIVE_HOURS,
     });
   } catch (error) {
-    return jsonError(
-      error instanceof Error ? error.message : "Could not generate annual plan report.",
-      mapServiceErrorToStatus(error)
-    );
+    return toErrorResponse(error);
   }
-}
+});
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const POST = withRateLimit("default.write", async (auth, req: NextRequest) => {
   const body: unknown = await req.json().catch(() => null);
   if (
     !body ||
@@ -134,9 +127,6 @@ export async function POST(req: NextRequest) {
     });
     return jsonOk({ reviewedAt: now });
   } catch (error) {
-    return jsonError(
-      error instanceof Error ? error.message : "Could not record annual plan review.",
-      mapServiceErrorToStatus(error)
-    );
+    return toErrorResponse(error);
   }
-}
+});

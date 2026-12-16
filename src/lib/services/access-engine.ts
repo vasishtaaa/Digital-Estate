@@ -131,7 +131,7 @@ export function validateAccessRequestCreation(params: {
 
   const uniqueRequested = Array.from(new Set(params.requestedAssetIds));
   const unauthorizedAsset = uniqueRequested.find((id) => !allowedAssetIds.has(id));
-  if (unauthorizedAsset) {
+  if (unauthorizedAsset !== undefined) {
     return {
       allowed: false,
       reason:
@@ -167,7 +167,7 @@ export function validateEvidenceUpload(params: {
       reason: "Access request has expired and can no longer accept evidence.",
     };
   }
-  if (TERMINAL_REQUEST_STATUSES.has(params.request.status)) {
+  if (params.request.status === "approved" || TERMINAL_REQUEST_STATUSES.has(params.request.status)) {
     return {
       allowed: false,
       reason: `Cannot upload evidence to a request in '${params.request.status}' state.`,
@@ -242,6 +242,7 @@ export function evaluateVerificationVote(params: {
   }
   if (
     !params.verifier ||
+    params.verifier.user_id !== params.verifierUserId ||
     params.verifier.estate_id !== params.request.estate_id ||
     params.verifier.status !== "accepted"
   ) {
@@ -416,7 +417,8 @@ export function evaluateWaitingPeriodRelease(params: {
     };
   }
   if (
-    params.request.waiting_period_ends_at &&
+    !params.request.waiting_period_ends_at ||
+    !Number.isFinite(Date.parse(params.request.waiting_period_ends_at)) ||
     new Date(params.request.waiting_period_ends_at).getTime() > nowMs
   ) {
     return { allowed: false, reason: "Waiting period has not expired yet." };
@@ -551,7 +553,7 @@ export function evaluateAssetFileAuthorization(params: {
   if (!params.file) {
     return { allowed: false, reason: "Document not found." };
   }
-  if (!params.asset || params.asset.id !== params.file.asset_id) {
+  if (!params.asset || params.asset.id !== params.file.asset_id || params.asset.estate_id !== params.file.estate_id) {
     return { allowed: false, reason: "Parent asset not found." };
   }
 
@@ -570,6 +572,7 @@ export function evaluateAssetFileAuthorization(params: {
   // Administrators and verifiers NEVER bypass asset encryption via role
   if (
     !params.beneficiary ||
+    params.beneficiary.user_id !== params.user.id ||
     params.beneficiary.estate_id !== params.file.estate_id ||
     params.beneficiary.status !== "accepted"
   ) {
@@ -675,6 +678,7 @@ export function detectUnresponsiveVerifiers(params: {
     .filter(
       (v) =>
         v.status === "accepted" &&
+        v.user_id !== null &&
         v.user_id !== params.request.requester_user_id &&
         !votedIds.has(v.id)
     )

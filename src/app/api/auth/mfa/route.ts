@@ -1,35 +1,22 @@
+import { jsonError, jsonOk, parseBodyWithSchema, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  enforceRateLimit,
-  jsonError,
-  jsonOk,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
-import { beginTotpEnrollment, confirmTotpEnrollment } from "@/lib/services/auth";
-import { recordAuditEvent } from "@/lib/services/audit";
-import { getDbRepo } from "@/lib/db/repository";
+import { beginTotpEnrollment, confirmTotpEnrollment, disableMfa } from "@/lib/services/auth";
+
 
 const mfaActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("begin") }),
   z.object({ action: z.literal("confirm"), code: z.string().regex(/^\d{6}$/) }),
-  z.object({ action: z.literal("disable") }),
+  z.object({ action: z.literal("disable"), password: z.string().max(128).optional(), code: z.string().max(6).optional() }),
 ]);
 
-export async function POST(req: NextRequest) {
-  const limited = enforceRateLimit(req, "auth:mfa", 15, 60_000);
-  if (limited) return limited;
-
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const POST = withRateLimit("mfa", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, mfaActionSchema);
   if (!parsed.ok) return parsed.response;
 
   if (parsed.data.action === "begin") {
-    const res = await beginTotpEnrollment(auth.user);
-    return jsonOk(res);
+    if (auth.user.mfa_enabled) return jsonError("MFA already enabled.", 409);
+    return jsonOk(await beginTotpEnrollment(auth.user));
   }
 
   if (parsed.data.action === "confirm") {
@@ -40,18 +27,9 @@ export async function POST(req: NextRequest) {
     return jsonOk({ mfaEnabled: true });
   }
 
-  await getDbRepo().updateProfile(auth.user.id, {
-    mfa_enabled: false,
-    mfa_secret_encrypted: null,
-  });
-  await recordAuditEvent({
-    actorId: auth.user.id,
-    actorEmail: auth.user.email,
-    actorRole: auth.user.platform_role,
-    action: "auth.mfa_disabled",
-    resourceType: "profile",
-    resourceId: auth.user.id,
-    status: "success",
-  });
+  const { password, code } = parsed.data;
+  if (!password || !code || !await disableMfa(auth.user, auth.sessionId, password, code)) {
+    return jsonError("Current password and a fresh authenticator code are required.", 403);
+  }
   return jsonOk({ mfaEnabled: false });
-}
+});

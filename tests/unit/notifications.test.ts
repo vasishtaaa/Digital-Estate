@@ -16,8 +16,8 @@ vi.mock("@/lib/db/repository", () => ({
 
 import {
   dispatchNotification,
-  isEmailDeliveryConfigured,
 } from "@/lib/services/notifications";
+import { isEmailDeliveryConfigured } from "@/lib/email-config";
 
 const notification = {
   userId: "user-1",
@@ -58,6 +58,7 @@ describe("SMTP notification delivery", () => {
       port: 587,
       secure: false,
       requireTLS: true,
+      connectionTimeout: 10000, socketTimeout: 15000,
       auth: { user: "mailer@example.com", pass: "test-password" },
     });
     expect(mocks.sendMail).toHaveBeenCalledWith({
@@ -81,7 +82,7 @@ describe("SMTP notification delivery", () => {
     );
   });
 
-  it("records a simulator notification and logs a safe error code when SMTP fails", async () => {
+  it("records a failed notification and logs a safe error code when SMTP fails", async () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     mocks.sendMail.mockRejectedValue(
       Object.assign(new Error("SMTP authentication failed"), {
@@ -97,7 +98,7 @@ describe("SMTP notification delivery", () => {
       responseCode: 535,
     });
     expect(mocks.createNotification).toHaveBeenCalledWith(
-      expect.objectContaining({ delivery_channel: "dev_simulator" })
+      expect.objectContaining({ delivery_channel: "email_failed" })
     );
   });
 

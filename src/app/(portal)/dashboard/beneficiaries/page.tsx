@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Copy, KeyRound, Trash2, UserPlus, Users } from "lucide-react";
+import { KeyRound, UserPlus, Users } from "lucide-react";
 import {
   Badge,
   Button,
@@ -13,12 +13,14 @@ import {
   Skeleton,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
+import { PersonCard } from "@/components/estate/person-card";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { Callout } from "@/components/ui/callout";
+import { CopyButton } from "@/components/ui/copy-button";
 import type { Asset, AssetPermission, Beneficiary, PermissionLevel } from "@/types/database";
-import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 export default function BeneficiariesPage() {
   const { toast } = useToast();
-  const { t } = useAccessibility();
   const [estateId, setEstateId] = useState("");
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -45,7 +47,7 @@ export default function BeneficiariesPage() {
         if (bRes.ok && aRes.ok) {
           const bData = await bRes.json();
           const aData = await aRes.json();
-          setEstateId(bData.estate.id);
+          setEstateId(bData.estate?.id ?? "");
           setBeneficiaries(bData.beneficiaries);
           setPermissions(bData.permissions);
           setAssets(aData.assets);
@@ -74,16 +76,16 @@ export default function BeneficiariesPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: t("invitationFailed"), description: data.error });
+      toast({ kind: "error", title: "Invitation failed", description: data.error });
       return;
     }
-    setLatestInviteUrl(data.invitationUrl);
+    setLatestInviteUrl(data.invitationUrl ? new URL(data.invitationUrl, window.location.origin).href : null);
     setFullName("");
     setEmail("");
     toast({
       kind: "success",
-      title: t("beneficiaryInvitationCreated"),
-      description: t("beneficiaryInvitationDescription"),
+      title: "Beneficiary invitation created",
+      description: "Share the invitation link or let them accept in Notifications.",
     });
     await load();
   };
@@ -103,10 +105,10 @@ export default function BeneficiariesPage() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast({ kind: "error", title: t("assignmentFailed"), description: data.error });
+      toast({ kind: "error", title: "Assignment failed", description: data.error });
       return;
     }
-    toast({ kind: "success", title: t("assetPermissionSaved") });
+    toast({ kind: "success", title: "Asset permission saved" });
     await load();
   };
 
@@ -114,10 +116,9 @@ export default function BeneficiariesPage() {
     const res = await fetch(`/api/beneficiaries?beneficiaryId=${id}`, {
       method: "DELETE",
     });
-    if (res.ok) {
-      toast({ kind: "success", title: t("beneficiaryRevoked") });
-      await load();
-    }
+    if (!res.ok) throw new Error();
+    toast({ kind: "success", title: "Beneficiary revoked & access removed" });
+    await load();
   };
 
   const handleRevokePermission = async (permissionId: string) => {
@@ -126,7 +127,7 @@ export default function BeneficiariesPage() {
       { method: "DELETE" }
     );
     if (res.ok) {
-      toast({ kind: "success", title: t("assetPermissionRevoked") });
+      toast({ kind: "success", title: "Asset permission revoked" });
       await load();
     }
   };
@@ -140,88 +141,72 @@ export default function BeneficiariesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {t("beneficiariesAssetPermissions")}
+          Beneficiaries &amp; Asset Permissions
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          {t("beneficiariesDescription")}
+          Nominate trusted beneficiaries and configure per-asset View or Download rules.
+          Beneficiaries never gain access to assets assigned to someone else.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card>
-          <form onSubmit={handleInvite} className="space-y-4">
+          <form id="invite-beneficiary" onSubmit={handleInvite} className="scroll-mt-24 space-y-4">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-emerald-500" />
-              {t("inviteBeneficiary")}
+              <UserPlus className="w-4 h-4 text-accent" />
+              Invite Beneficiary
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <FieldLabel htmlFor="bName">{t("fullName")}</FieldLabel>
+                <FieldLabel htmlFor="bName">Full Name</FieldLabel>
                 <Input
                   id="bName"
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder={t("beneficiaryNamePlaceholder")}
+                  placeholder="Marcus Vance"
                 />
               </div>
               <div>
-                <FieldLabel htmlFor="bRel">{t("relationship")}</FieldLabel>
+                <FieldLabel htmlFor="bRel">Relationship</FieldLabel>
                 <Input
                   id="bRel"
                   required
                   value={relationship}
                   onChange={(e) => setRelationship(e.target.value)}
-                  placeholder={t("relationshipPlaceholder")}
+                  placeholder="Spouse, Sibling, Child"
                 />
               </div>
             </div>
             <div>
-              <FieldLabel htmlFor="bEmail">{t("emailAddress")}</FieldLabel>
+              <FieldLabel htmlFor="bEmail">Email Address</FieldLabel>
               <Input
                 id="bEmail"
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={t("emailPlaceholder")}
+                placeholder="marcus@example.com"
               />
             </div>
             <Button type="submit" className="w-full">
-              {t("sendBeneficiaryInvitation")}
+              Send Beneficiary Invitation
             </Button>
           </form>
 
           {latestInviteUrl && (
-            <div className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs space-y-1.5">
-              <p className="font-medium text-emerald-400">
-                {t("invitationLinkGenerated")}
-              </p>
-              <div className="flex items-center gap-2">
-                <code className="truncate flex-1">{latestInviteUrl}</code>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    navigator.clipboard.writeText(
-                      `${window.location.origin}${latestInviteUrl}`
-                    );
-                    toast({ kind: "info", title: t("invitationLinkCopied") });
-                  }}
-                >
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="sr-only">{t("copyInviteLink")}</span>
-                </Button>
-              </div>
-            </div>
-          )}
+          <Callout className="mt-4" tone="success" heading="Beneficiary invitation ready">
+            <p>This personal link is for the person you just invited.</p>
+            <CopyButton text={latestInviteUrl} label="Copy invitation link" />
+          </Callout>
+        )}
         </Card>
 
         <Card>
           <form onSubmit={handleAssignPermission} className="space-y-4">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-emerald-500" />
-              {t("assignAssetPermission")}
+              <KeyRound className="w-4 h-4 text-accent" />
+              Assign Asset-Specific Permission
             </h2>
             <div>
               <FieldLabel htmlFor="pAsset">Vault Asset</FieldLabel>
@@ -230,7 +215,7 @@ export default function BeneficiariesPage() {
                 value={permAssetId}
                 onChange={(e) => setPermAssetId(e.target.value)}
               >
-                {assets.length === 0 && <option value="">{t("addAssetFirst")}</option>}
+                {assets.length === 0 && <option value="">Add an asset first</option>}
                 {assets.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -247,7 +232,7 @@ export default function BeneficiariesPage() {
                   onChange={(e) => setPermBenId(e.target.value)}
                 >
                   {beneficiaries.filter((b) => b.status !== "revoked").length === 0 && (
-                    <option value="">{t("inviteBeneficiaryFirst")}</option>
+                    <option value="">Invite a beneficiary first</option>
                   )}
                   {beneficiaries
                     .filter((b) => b.status !== "revoked")
@@ -259,15 +244,15 @@ export default function BeneficiariesPage() {
                 </Select>
               </div>
               <div>
-                <FieldLabel htmlFor="pLvl">{t("permissionLevel")}</FieldLabel>
+                <FieldLabel htmlFor="pLvl">Permission Level</FieldLabel>
                 <Select
                   id="pLvl"
                   value={permLevel}
                   onChange={(e) => setPermLevel(e.target.value as PermissionLevel)}
                 >
-                  <option value="view">{t("viewOnly")}</option>
-                  <option value="download">{t("downloadOnly")}</option>
-                  <option value="view_and_download">{t("viewDownload")}</option>
+                  <option value="view">View Only</option>
+                  <option value="download">Download Only</option>
+                  <option value="view_and_download">View &amp; Download</option>
                 </Select>
               </div>
             </div>
@@ -277,7 +262,7 @@ export default function BeneficiariesPage() {
               className="w-full"
               disabled={!permAssetId || !permBenId}
             >
-              {t("saveGranularPermission")}
+              Save Granular Permission
             </Button>
           </form>
         </Card>
@@ -285,50 +270,25 @@ export default function BeneficiariesPage() {
 
       {/* Beneficiaries list */}
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold">{t("nominatedBeneficiaries")}</h2>
+        <h2 className="text-base font-semibold">Nominated Beneficiaries</h2>
         {beneficiaries.length === 0 ? (
           <EmptyState
             icon={<Users className="w-5 h-5" />}
-            title={t("noBeneficiariesNominated")}
-            description={t("noBeneficiariesDescription")}
+            title="No beneficiaries nominated"
+            description="Invite trusted family members or dependents to designate future emergency access."
           />
         ) : (
           <div className="divide-y divide-[var(--border)]">
             {beneficiaries.map((b) => (
-              <div
-                key={b.id}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium">{b.full_name}</p>
-                    <Badge
-                      tone={
-                        b.status === "accepted"
-                          ? "emerald"
-                          : b.status === "invited"
-                            ? "amber"
-                            : "rose"
-                      }
-                    >
-                      {b.status}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {b.email} • {b.relationship}
-                  </p>
-                </div>
-                {b.status !== "revoked" && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleRevokeBeneficiary(b.id)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    {t("revoke")}
-                  </Button>
-                )}
-              </div>
+              <PersonCard key={b.id} name={b.full_name} relationship={b.relationship} status={b.status}
+                detail={`${permissions.filter((permission) => permission.beneficiary_id === b.id).length} assigned assets`}
+                actions={b.status !== "revoked" && <ConfirmedAction
+                  trigger={<Button size="sm" variant="danger" type="button">Revoke</Button>}
+                  heading={`Revoke access for ${b.full_name}?`}
+                  consequence="Their future access and current grants for this estate will be revoked."
+                  confirmLabel={`Revoke access for ${b.full_name}`} onConfirm={() => handleRevokeBeneficiary(b.id)}
+                />}
+              />
             ))}
           </div>
         )}
@@ -336,20 +296,20 @@ export default function BeneficiariesPage() {
 
       {/* Active Permissions Matrix */}
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold">{t("assetAssignmentMatrix")}</h2>
+        <h2 className="text-base font-semibold">Asset Assignment Matrix</h2>
         {permissions.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)]">
-            {t("noAssetPermissions")}
+            No asset permissions configured yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-[var(--border)] text-left text-[var(--text-secondary)]">
-                  <th className="py-2 pr-4">{t("asset")}</th>
-                  <th className="py-2 pr-4">{t("beneficiary")}</th>
-                  <th className="py-2 pr-4">{t("permission")}</th>
-                  <th className="py-2 text-right">{t("action")}</th>
+                  <th className="py-2 pr-4">Asset</th>
+                  <th className="py-2 pr-4">Beneficiary</th>
+                  <th className="py-2 pr-4">Permission</th>
+                  <th className="py-2 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
@@ -370,9 +330,9 @@ export default function BeneficiariesPage() {
                       <button
                         type="button"
                         onClick={() => handleRevokePermission(p.id)}
-                        className="text-rose-400 hover:underline"
+                        className="text-danger hover:underline"
                       >
-                        {t("revoke")}
+                        Revoke
                       </button>
                     </td>
                   </tr>

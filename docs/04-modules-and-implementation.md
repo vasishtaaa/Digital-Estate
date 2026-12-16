@@ -58,4 +58,16 @@
 
 ## 2. Original Non-Copyright Brand Logo
 
-DigitalEstate includes bespoke mathematical vector branding crafted from original geometric primitives (`public/brand/digitalestate-mark.svg`, `public/brand/digitalestate-wordmark.svg`, `src/app/icon.svg`, and `src/components/brand/logo.tsx`), combining a chamfered octagon vault seal with a tri-node Trust Graph keystone in the platform's `#10B981` emerald palette.
+DigitalEstate uses the Crownstone arch and keyhole for its wordmark, favicon, and loading view. Shield icons distinguish sealed, pending, and released states in the estate interface.
+
+### Automated safety checks
+Hourly sweeps remind owners three days and one day before a deadline and daily during grace, capped at 32 reminders per cycle. An overdue check-in starts grace. Expiry alerts accepted verifiers without releasing documents. Production requires CRON_SECRET. See README for setup.
+
+### Verified estate roles
+Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires SMTP or Resend delivery credentials. Only development registration responses include a verification preview.
+
+### Authenticator security
+Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply migration 006 before using this version with Supabase.
+
+### Emergency access decisions
+A rejection ends review only if the remaining eligible verifiers cannot meet the required approval count. Approval closes voting and starts the waiting period once. Release requires a current quorum and active permissions. Messages restricted to incapacity or death remain sealed for other emergencies. Cancellation and release are mutually exclusive.

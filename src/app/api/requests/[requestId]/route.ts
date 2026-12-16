@@ -1,12 +1,6 @@
+import { jsonOk, parseBodyWithSchema, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  jsonError,
-  jsonOk,
-  mapServiceErrorToStatus,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import {
   ownerCancelAccessRequest,
   releaseApprovedAccessRequest,
@@ -22,14 +16,14 @@ const requestActionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-export async function POST(
+export const POST = withRateLimit("default.write", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ requestId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { requestId } = await context.params;
+  const invalidId = parseUuidParam(requestId);
+  if (invalidId) return invalidId;
   const parsed = await parseBodyWithSchema(req, requestActionSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -49,9 +43,6 @@ export async function POST(
     });
     return jsonOk(result);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Action failed.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
-}
+});

@@ -23,20 +23,19 @@ export function DigitalEstateLogo({
         aria-hidden="true"
         className="shrink-0"
       >
-        <path
-          d="M12 58V29a20 20 0 0 1 40 0v29"
-          stroke="#EFCB7D"
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-        <path d="M32 20v-8" stroke="#EFCB7D" strokeWidth="5" strokeLinecap="round" />
-        <circle cx="32" cy="29" r="4" fill="#EFCB7D" />
-        <path d="M30 32h4l2 11h-8l2-11Z" fill="#EFCB7D" />
+        <g className="fill-accent">
+          <path d="M5 62V31A27 27 0 0 1 22.5 5.73L25 15.5A17 17 0 0 0 15 31V62ZM59 62V31A27 27 0 0 0 41.5 5.73L39 15.5A17 17 0 0 1 49 31V62Z" />
+          <path d="M25 2H39L35.8 13.5H28.2Z" className="estate-keystone" />
+          <path d="M30 39.03a4.5 4.5 0 1 1 4 0V46H30Z" />
+        </g>
       </svg>
       {showWordmark && (
         <span className="flex flex-col leading-none">
-          <span className="text-[18px] font-semibold tracking-tight text-[var(--text-primary)]">
+          <span className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
             DigitalEstate
+          </span>
+          <span className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.14em] text-accent">
+            Legacy Vault
           </span>
         </span>
       )}

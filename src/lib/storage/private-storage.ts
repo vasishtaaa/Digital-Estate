@@ -76,7 +76,8 @@ export async function deleteEncryptedBlob(
 
   if (isSupabaseConfigured()) {
     const admin = createSupabaseAdminClient();
-    await admin.storage.from(bucket).remove([safePath]);
+    const { error } = await admin.storage.from(bucket).remove([safePath]);
+    if (error) throw error;
     return;
   }
 
@@ -85,4 +86,9 @@ export async function deleteEncryptedBlob(
   if (fs.existsSync(fullPath)) {
     fs.unlinkSync(fullPath);
   }
+}
+
+export async function cleanupEncryptedBlob(bucket: string, storagePath: string) {
+  try { await deleteEncryptedBlob(bucket, storagePath); }
+  catch { console.error("Private storage cleanup required", { bucket, storagePath }); }
 }

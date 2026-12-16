@@ -1,30 +1,20 @@
+import { jsonError, jsonOk, toErrorResponse, withRateLimit } from "@/lib/api/http";
+import { readUploadForm } from "@/lib/api/upload";
 import { NextRequest } from "next/server";
-import {
-  enforceRateLimit,
-  jsonError,
-  jsonOk,
-  mapServiceErrorToStatus,
-  requireApiAuth,
-  verifyCsrfOrigin,
-} from "@/lib/api/http";
-import { MAX_UPLOAD_SIZE_BYTES } from "@/lib/security/file-validation";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import {
   createEncryptedLegacyMessage,
-  decryptLegacyMessageForUser,
 } from "@/lib/services/legacy";
 import { createLegacyMessageSchema } from "@/lib/validation/schemas";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const estateId = req.nextUrl.searchParams.get("estateId");
   const estate = estateId
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
     : await getPrimaryEstateForOwner(auth.user.id);
 
+  if (!estate && !estateId) return jsonOk({ estate: null, messages: [], beneficiaries: [] });
   if (!estate) return jsonError("Forbidden.", 403);
 
   const repo = getDbRepo();
@@ -34,45 +24,29 @@ export async function GET(req: NextRequest) {
   ]);
 
   const benMap = new Map(beneficiaries.map((b) => [b.id, b]));
-  const decrypted = await Promise.all(
-    messages.map(async (m) => {
-      const { plaintextBody } = await decryptLegacyMessageForUser(auth.user, m.id);
-      return {
-        id: m.id,
-        estate_id: m.estate_id,
-        beneficiary_id: m.beneficiary_id,
-        beneficiary_name: benMap.get(m.beneficiary_id)?.full_name ?? "Beneficiary",
-        title: m.title,
-        body: plaintextBody,
-        release_condition: m.release_condition,
-        status: m.status,
-        attachment_filename: m.attachment_filename,
-        attachment_size_bytes: m.attachment_size_bytes,
-        created_at: m.created_at,
-        updated_at: m.updated_at,
-      };
-    })
-  );
+  return jsonOk({
+    estate: { id: estate.id },
+    messages: messages.map(m => ({
+      id: m.id,
+      beneficiary_name: benMap.get(m.beneficiary_id)?.full_name ?? "Beneficiary",
+      title: m.title,
+      status: m.status,
+      attachment_filename: m.attachment_filename,
+      created_at: m.created_at,
+      updated_at: m.updated_at,
+    })),
+    beneficiaries: beneficiaries.map(({ id, full_name, relationship, status }) => ({ id, full_name, relationship, status })),
+  });
+});
 
-  return jsonOk({ estate, messages: decrypted, beneficiaries });
-}
-
-export async function POST(req: NextRequest) {
-  const csrfBlocked = verifyCsrfOrigin(req);
-  if (csrfBlocked) return csrfBlocked;
-
-  const limited = enforceRateLimit(req, "legacy:create", 20, 60_000);
-  if (limited) return limited;
-
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const POST = withRateLimit("upload", async (auth, req: NextRequest) => {
   const contentType = req.headers.get("content-type") || "";
   let bodyInput: Record<string, unknown> = {};
   let attachment: { filename: string; mimeType: string; buffer: Buffer } | null = null;
 
   if (contentType.includes("multipart/form-data")) {
-    const formData = await req.formData();
+    const formData = await readUploadForm(req);
+    if (formData instanceof Response) return formData;
     bodyInput = {
       estateId: String(formData.get("estateId") || ""),
       beneficiaryId: String(formData.get("beneficiaryId") || ""),
@@ -83,9 +57,6 @@ export async function POST(req: NextRequest) {
     };
     const file = formData.get("attachment");
     if (file instanceof File && file.size > 0) {
-      if (file.size > MAX_UPLOAD_SIZE_BYTES) {
-        return jsonError("Attachment exceeds the 20 MB maximum size limit.", 400);
-      }
       attachment = {
         filename: file.name,
         mimeType: file.type,
@@ -106,11 +77,8 @@ export async function POST(req: NextRequest) {
       ...parsed.data,
       attachment,
     });
-    return jsonOk({ message }, 201);
+    return jsonOk({ message: { id: message.id, status: message.status } }, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to save legacy message.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
-}
+});

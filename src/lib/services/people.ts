@@ -1,8 +1,9 @@
+import { Conflict, Forbidden, NotFound, Validation } from "@/lib/errors";
 import { getDbRepo } from "@/lib/db/repository";
 import { generateRandomToken, hashToken } from "@/lib/security/crypto";
 import { recordAuditEvent } from "./audit";
-import { dispatchNotification } from "./notifications";
-import { requireEstateOwner } from "./access-control";
+import { safeDispatch, sendInvitationEmail } from "./notifications";
+import { ForbiddenError, requireEstateOwner, requireVerifiedEmail } from "./access-control";
 import type {
   AssetPermission,
   Beneficiary,
@@ -26,27 +27,32 @@ export async function inviteBeneficiary(
   const estate = await requireEstateOwner(input.estateId, owner);
   const email = input.email.toLowerCase();
   if (email === owner.email.toLowerCase()) {
-    throw new Error("You cannot nominate yourself as a beneficiary of your own estate.");
+    throw new Validation("You cannot nominate yourself as a beneficiary of your own estate.");
   }
 
   const repo = getDbRepo();
   const existing = (await repo.listBeneficiariesByEstate(estate.id)).find(
-    (b) => b.email.toLowerCase() === email && b.status !== "revoked"
+    (b) => b.email.toLowerCase() === email
   );
-  if (existing) {
-    throw new Error("This person is already listed as a beneficiary on this estate.");
+  if (existing && existing.status !== "revoked" && existing.status !== "declined") {
+    throw new Conflict("This person is already listed as a beneficiary on this estate.");
   }
 
   const matchingProfile = await repo.getProfileByEmail(email);
-  const beneficiary = await repo.createBeneficiary({
+  const details = {
     estate_id: estate.id,
     owner_id: owner.id,
-    user_id: matchingProfile?.id ?? null,
+    user_id: matchingProfile?.email_verified ? matchingProfile.id : null,
     full_name: input.fullName,
     email,
     relationship: input.relationship,
-    status: "invited",
-  });
+    status: "invited" as const,
+  };
+  if (existing) await repo.cancelPendingInvitationsForTarget(existing.id);
+  const beneficiary = existing
+    ? await repo.reinviteRole("beneficiaries", existing.id, details)
+    : await repo.createBeneficiary(details);
+  if (!beneficiary) throw new Conflict("Invitation status changed. Refresh and try again.");
 
   const rawToken = generateRandomToken(24);
   const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 86400 * 1000).toISOString();
@@ -63,8 +69,8 @@ export async function inviteBeneficiary(
   });
 
   const invitationUrl = `/invitations/accept?token=${encodeURIComponent(rawToken)}`;
-  if (matchingProfile) {
-    await dispatchNotification({
+  if (matchingProfile?.email_verified) {
+    await safeDispatch({
       userId: matchingProfile.id,
       userEmail: email,
       estateId: estate.id,
@@ -72,7 +78,10 @@ export async function inviteBeneficiary(
       title: `Beneficiary invitation from ${owner.full_name}`,
       message: `You have been nominated as a beneficiary (${input.relationship}) for "${estate.name}".`,
       actionUrl: invitationUrl,
+      sensitive: true,
     });
+  } else {
+    await sendInvitationEmail(email, input.fullName, "beneficiary", invitationUrl);
   }
 
   await recordAuditEvent({
@@ -102,27 +111,32 @@ export async function inviteTrustedVerifier(
   const estate = await requireEstateOwner(input.estateId, owner);
   const email = input.email.toLowerCase();
   if (email === owner.email.toLowerCase()) {
-    throw new Error("You cannot appoint yourself as a trusted verifier.");
+    throw new Validation("You cannot appoint yourself as a trusted verifier.");
   }
 
   const repo = getDbRepo();
   const existing = (await repo.listVerifiersByEstate(estate.id)).find(
-    (v) => v.email.toLowerCase() === email && v.status !== "revoked"
+    (v) => v.email.toLowerCase() === email
   );
-  if (existing) {
-    throw new Error("This person is already appointed as a trusted verifier.");
+  if (existing && existing.status !== "revoked" && existing.status !== "declined") {
+    throw new Conflict("This person is already appointed as a trusted verifier.");
   }
 
   const matchingProfile = await repo.getProfileByEmail(email);
-  const verifier = await repo.createVerifier({
+  const details = {
     estate_id: estate.id,
     owner_id: owner.id,
-    user_id: matchingProfile?.id ?? null,
+    user_id: matchingProfile?.email_verified ? matchingProfile.id : null,
     full_name: input.fullName,
     email,
     relationship: input.relationship,
-    status: "invited",
-  });
+    status: "invited" as const,
+  };
+  if (existing) await repo.cancelPendingInvitationsForTarget(existing.id);
+  const verifier = existing
+    ? await repo.reinviteRole("trusted_verifiers", existing.id, details)
+    : await repo.createVerifier(details);
+  if (!verifier) throw new Conflict("Invitation status changed. Refresh and try again.");
 
   const rawToken = generateRandomToken(24);
   const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 86400 * 1000).toISOString();
@@ -139,8 +153,8 @@ export async function inviteTrustedVerifier(
   });
 
   const invitationUrl = `/invitations/accept?token=${encodeURIComponent(rawToken)}`;
-  if (matchingProfile) {
-    await dispatchNotification({
+  if (matchingProfile?.email_verified) {
+    await safeDispatch({
       userId: matchingProfile.id,
       userEmail: email,
       estateId: estate.id,
@@ -148,7 +162,10 @@ export async function inviteTrustedVerifier(
       title: `Trusted Verifier appointment from ${owner.full_name}`,
       message: `You have been invited to serve as an independent Trusted Verifier for "${estate.name}".`,
       actionUrl: invitationUrl,
+      sensitive: true,
     });
+  } else {
+    await sendInvitationEmail(email, input.fullName, "verifier", invitationUrl);
   }
 
   await recordAuditEvent({
@@ -173,6 +190,7 @@ export async function respondToInvitation(params: {
   decision: "accept" | "decline";
 }): Promise<Invitation> {
   const repo = getDbRepo();
+  requireVerifiedEmail(params.user);
   const inv = params.rawToken
     ? await repo.getInvitationByTokenHash(hashToken(params.rawToken))
     : params.invitationId
@@ -180,46 +198,34 @@ export async function respondToInvitation(params: {
       : null;
 
   if (!inv) {
-    throw new Error("Invitation not found or invalid token.");
+    throw new NotFound("Invitation not found or invalid token.");
   }
   if (inv.invitee_email.toLowerCase() !== params.user.email.toLowerCase()) {
-    throw new Error("Forbidden: This invitation belongs to a different email address.");
+    throw new Forbidden("Forbidden: This invitation belongs to a different email address.");
   }
-  if (inv.status !== "pending") {
-    throw new Error(`Invitation has already been ${inv.status}.`);
+  const target = inv.role_type === "beneficiary"
+    ? await repo.getBeneficiaryById(inv.target_record_id)
+    : await repo.getVerifierById(inv.target_record_id);
+  if (inv.status === "revoked" || !target || target.status === "revoked" ||
+      target.estate_id !== inv.estate_id || target.email.toLowerCase() !== params.user.email.toLowerCase()) {
+    throw new ForbiddenError("Forbidden: This invitation is no longer valid.");
+  }
+  if (inv.status !== "pending" || target.status !== "invited") {
+    throw new Conflict(`Invitation has already been ${inv.status}.`);
   }
   if (new Date(inv.expires_at).getTime() <= Date.now()) {
-    await repo.updateInvitation(inv.id, { status: "expired" });
-    throw new Error("This invitation has expired.");
+    await repo.updateInvitationIfPending(inv.id, "expired", params.user.id);
+    throw new Conflict("This invitation has expired.");
   }
 
-  const now = new Date().toISOString();
   const nextStatus = params.decision === "accept" ? "accepted" : "declined";
-  const updated = (await repo.updateInvitation(inv.id, {
-    status: nextStatus,
-    responded_at: now,
-  }))!;
-
-  if (inv.role_type === "beneficiary") {
-    await repo.updateBeneficiary(inv.target_record_id, {
-      user_id: params.user.id,
-      status: nextStatus,
-      accepted_at: params.decision === "accept" ? now : null,
-    });
-  } else {
-    await repo.updateVerifier(inv.target_record_id, {
-      user_id: params.user.id,
-      status: nextStatus,
-      accepted_at: params.decision === "accept" ? now : null,
-    });
-  }
+  const updated = await repo.updateInvitationIfPending(inv.id, nextStatus, params.user.id);
+  if (!updated) throw new Conflict("Invitation has already been answered or expired.");
 
   const estate = await repo.getEstateById(inv.estate_id);
   if (estate) {
-    const owner = await repo.getProfileById(estate.owner_id);
-    await dispatchNotification({
+    await safeDispatch({
       userId: estate.owner_id,
-      userEmail: owner?.email,
       estateId: estate.id,
       type:
         inv.role_type === "beneficiary"
@@ -261,11 +267,11 @@ export async function assignAssetPermission(
   const repo = getDbRepo();
   const asset = await repo.getAssetById(input.assetId);
   if (!asset || asset.estate_id !== estate.id) {
-    throw new Error("Asset does not belong to this estate.");
+    throw new Forbidden("Asset does not belong to this estate.");
   }
   const ben = await repo.getBeneficiaryById(input.beneficiaryId);
   if (!ben || ben.estate_id !== estate.id || ben.status === "revoked") {
-    throw new Error("Beneficiary is invalid or revoked.");
+    throw new Validation("Beneficiary is invalid or revoked.");
   }
 
   const perm = await repo.upsertAssetPermission({
@@ -277,7 +283,7 @@ export async function assignAssetPermission(
   });
 
   if (ben.user_id) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: ben.user_id,
       userEmail: ben.email,
       estateId: estate.id,
@@ -310,16 +316,19 @@ export async function assignAssetPermission(
 export async function revokeBeneficiaryRole(owner: Profile, beneficiaryId: string) {
   const repo = getDbRepo();
   const ben = await repo.getBeneficiaryById(beneficiaryId);
-  if (!ben) throw new Error("Beneficiary not found.");
+  if (!ben) throw new NotFound("Beneficiary not found.");
   await requireEstateOwner(ben.estate_id, owner);
 
   const now = new Date().toISOString();
-  await repo.updateBeneficiary(ben.id, { status: "revoked", revoked_at: now });
+  if (!await repo.updateBeneficiaryIfStatus(ben.id, ben.status, { status: "revoked", revoked_at: now })) {
+    throw new Error("Unable to revoke beneficiary.");
+  }
+  await repo.cancelPendingInvitationsForTarget(ben.id);
 
   // Revoke all active asset permissions & access grants for this beneficiary
   const perms = await repo.listAssetPermissionsByBeneficiary(ben.id);
   for (const p of perms) {
-    await repo.revokeAssetPermission(p.id);
+    await repo.revokeAssetPermission(p.id, ben.estate_id);
   }
   const grants = await repo.listAccessGrantsByBeneficiary(ben.id);
   for (const g of grants) {
@@ -347,13 +356,14 @@ export async function revokeBeneficiaryRole(owner: Profile, beneficiaryId: strin
 export async function revokeVerifierRole(owner: Profile, verifierId: string) {
   const repo = getDbRepo();
   const verifier = await repo.getVerifierById(verifierId);
-  if (!verifier) throw new Error("Trusted verifier not found.");
+  if (!verifier) throw new NotFound("Trusted verifier not found.");
   await requireEstateOwner(verifier.estate_id, owner);
 
-  await repo.updateVerifier(verifier.id, {
+  if (!await repo.updateVerifierIfStatus(verifier.id, verifier.status, {
     status: "revoked",
     revoked_at: new Date().toISOString(),
-  });
+  })) throw new Error("Unable to revoke verifier.");
+  await repo.cancelPendingInvitationsForTarget(verifier.id);
 
   await recordAuditEvent({
     estateId: verifier.estate_id,

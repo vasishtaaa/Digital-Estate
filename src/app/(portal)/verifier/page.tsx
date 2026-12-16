@@ -1,364 +1,117 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, FileSearch, ShieldCheck, XCircle } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  FieldLabel,
-  Skeleton,
-  Textarea,
-} from "@/components/ui/primitives";
-import { useToast } from "@/components/providers/toast-provider";
 import { useAccessibility } from "@/components/providers/accessibility-provider";
-import {
-  localeForLanguage,
-  localizeDocumentType,
-  localizeReason,
-  localizeStatus,
-} from "@/i18n/format";
-import { formatDateTime } from "@/lib/utils";
-import type { VerificationDecision } from "@/types/database";
+import { useEffect, useState } from "react";
+import { useEstateSelection } from "@/components/layout/estate-context";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { EstateStatusRail } from "@/components/estate/estate-status-rail";
+import { EvidenceList } from "@/components/estate/evidence-list";
+import { RequestCard } from "@/components/estate/request-card";
+import { useToast } from "@/components/providers/toast-provider";
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FieldLabel } from "@/components/ui/field-label";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Textarea } from "@/components/ui/textarea";
+import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
+import type { AccessRequest, EstateStatus, VerificationDecision } from "@/types/database";
 
-interface VerifierRequestItem {
-  id: string;
+type VerifierRequest = AccessRequest & {
   estateName: string;
-  estateStatus: string;
+  estateStatus: EstateStatus;
   beneficiaryName: string;
-  reason: string;
-  explanation: string;
-  status: string;
-  required_approvals_snapshot: number;
+  viewerHasVoted: boolean;
   requestedAssetCount: number;
-  submitted_at: string;
-  votes: Array<{
-    id: string;
-    verifier_user_id: string;
-    decision: string;
-    comment: string;
-    voted_at: string;
-  }>;
-  evidence: Array<{
-    id: string;
-    original_filename: string;
-    document_type: string;
-    description: string;
-  }>;
-}
+  votes: RequestVoteSummary[];
+  evidence: RequestEvidenceSummary[];
+};
 
-interface PendingVerifierInvite {
-  id: string;
-  estateName: string;
-  ownerName: string;
-  role_type: "beneficiary" | "verifier";
-  status: string;
-  expires_at: string;
-}
+const pending = new Set(["submitted", "awaiting_verification", "under_review", "additional_evidence_required"]);
+const decisions = [
+  { value: "approve", label: "Approve Request", confirm: "Confirm approval", detail: "Your approval counts toward the required total. Any release is subject to the estate’s waiting period.", fallback: "Approved after reviewing the submitted request." },
+  { value: "request_more_evidence", label: "Request Additional Evidence", confirm: "Request more evidence", detail: "The requester will be asked to add supporting information before review can continue.", fallback: "Additional supporting documentation is required." },
+  { value: "reject", label: "Reject Request", confirm: "Confirm rejection", detail: "Your rejection is recorded as your independent decision for this request.", fallback: "The evidence did not support the request." },
+] as const;
 
 export default function VerifierConsolePage() {
+  const { t } = useAccessibility();
+  const scope = useEstateSelection("verifier");
   const { toast } = useToast();
-  const { language, t } = useAccessibility();
-  const [requests, setRequests] = useState<VerifierRequestItem[]>([]);
-  const [pendingInvites, setPendingInvites] = useState<PendingVerifierInvite[]>([]);
-  const [currentUserId, setCurrentUserId] = useState("");
+  const [data, setData] = useState<{ requests: VerifierRequest[]; now: number } | null>(null);
   const [comments, setComments] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-
-  const [reloadKey, setReloadKey] = useState(0);
-  const load = useCallback(() => setReloadKey((k) => k + 1), []);
+  const [error, setError] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      fetch("/api/requests?scope=verifier"),
-      fetch("/api/auth/me"),
-      fetch("/api/invitations/respond"),
-    ])
-      .then(async ([rRes, meRes, invRes]) => {
-        if (cancelled) return;
-        if (rRes.ok) {
-          const data = await rRes.json();
-          setRequests(data.requests || []);
-        }
-        if (meRes.ok) {
-          const me = await meRes.json();
-          setCurrentUserId(me.user?.id || "");
-        }
-        if (invRes.ok) {
-          const invData = await invRes.json();
-          setPendingInvites(
-            (invData.invitations || []).filter(
-              (i: PendingVerifierInvite) =>
-                i.role_type === "verifier" && i.status === "pending"
-            )
-          );
-        }
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
+    const controller = new AbortController();
+    fetch("/api/requests?scope=verifier", { signal: controller.signal }).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const payload: { requests: VerifierRequest[] } = await response.json();
+      if (!controller.signal.aborted) {
+        setData({ requests: scope ? payload.requests.filter((request) => request.estate_id === scope) : payload.requests, now: Date.now() });
+        setError(false);
+      }
+    }).catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [reload, scope]);
 
-  const respondToAppointment = async (
-    invitationId: string,
-    decision: "accept" | "decline"
-  ) => {
-    const res = await fetch("/api/invitations/respond", {
+  async function vote(id: string, decision: VerificationDecision, fallback: string) {
+    const response = await fetch(`/api/requests/${id}/vote`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ invitationId, decision }),
+      body: JSON.stringify({ decision, comment: comments[id]?.trim() || fallback }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast({ kind: "error", title: t("couldNotUpdateAppointment"), description: data.error });
-      return;
-    }
-    toast({
-      kind: "success",
-      title: decision === "accept" ? t("appointmentAccepted") : t("appointmentDeclined"),
-    });
-    await load();
-  };
+    if (!response.ok) throw new Error();
+    toast({ kind: "success", title: "Verification decision recorded" });
+    setReload((value) => value + 1);
+  }
 
-  const castVote = async (requestId: string, decision: VerificationDecision) => {
-    const comment =
-      comments[requestId]?.trim() ||
-      (decision === "approve"
-        ? t("approveDecision")
-        : decision === "reject"
-          ? t("insufficientEvidenceDecision")
-          : t("evidenceDecision"));
-
-    const res = await fetch(`/api/requests/${requestId}/vote`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ decision, comment }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast({ kind: "error", title: t("voteRejected"), description: data.error });
-      return;
-    }
-    toast({
-      kind: "success",
-      title: t("verificationDecisionRecorded"),
-    });
-    await load();
-  };
-
-  if (loading) return <Skeleton className="h-96 w-full" />;
-
-  const pending = requests.filter((r) =>
-    ["submitted", "awaiting_verification", "under_review", "additional_evidence_required"].includes(
-      r.status
-    )
-  );
-  const history = requests.filter((r) => !pending.includes(r));
+  const queue = data?.requests.filter((request) => pending.has(request.status)) ?? [];
+  const history = data?.requests.filter((request) => !pending.has(request.status)) ?? [];
+  const focused = data?.requests[0];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("verifierTitle")}
-        </h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          {t("verifierDescription")}
-        </p>
-      </div>
-
-      {pendingInvites.length > 0 && (
-        <div className="space-y-3">
-          {pendingInvites.map((inv) => (
-            <Card key={inv.id} className="border-emerald-500/40 bg-emerald-500/5 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone="amber">{t("verifierInvite")}</Badge>
-                    <h2 className="text-base font-semibold">{inv.estateName}</h2>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)] mt-1">
-                    {inv.ownerName}: {t("appointedAsVerifier")}
-                  </p>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  <Button
-                    size="sm"
-                    onClick={() => respondToAppointment(inv.id, "accept")}
-                  >
-                    <CheckCircle2 className="w-4 h-4" /> {t("acceptAppointment")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => respondToAppointment(inv.id, "decline")}
-                  >
-                    <XCircle className="w-4 h-4" /> {t("decline")}
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+    <div className="space-y-5">
+      <PageHeader heading={t("verifierTitle")} description="Review the evidence and record your independent decision." />
+      {error && <Callout tone="danger" role="alert" heading="Could not load verification requests">
+        <Button type="button" variant="secondary" onClick={() => { setError(false); setReload((value) => value + 1); }}>Try again</Button>
+      </Callout>}
+      {!data && !error && <Skeleton className="h-64" />}
+      {data && focused && (scope || data.requests.every((request) => request.estate_id === focused.estate_id)) && (
+        <EstateStatusRail status={focused.estateStatus} waitingEndsAt={data.requests.find((request) => request.status === "approved")?.waiting_period_ends_at}
+          now={data.now} perspective="verifier" />
       )}
-
-      {requests.length === 0 ? (
-        <EmptyState
-          headingLevel="h2"
-          icon={<ShieldCheck className="w-5 h-5" />}
-          title={t("noVerificationRequests")}
-          description={t("noVerificationRequestsDescription")}
-        />
-      ) : (
-        <>
-          <div className="space-y-4">
-            <h2 className="text-base font-semibold">{t("pendingCases")}</h2>
-            {pending.length === 0 ? (
-              <Card className="text-xs text-[var(--text-secondary)]">
-                {t("noPendingCases")}
-              </Card>
-            ) : (
-              pending.map((r) => {
-                const alreadyVoted = r.votes.some(
-                  (v) => v.verifier_user_id === currentUserId
-                );
-                const approvals = r.votes.filter((v) => v.decision === "approve").length;
-                return (
-                  <Card key={r.id} className="space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-base font-semibold">{r.estateName}</h3>
-                          <Badge tone="amber">{localizeStatus(r.status, t)}</Badge>
-                        </div>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                          {t("requester")}: {r.beneficiaryName} • {t("reason")}:{" "}
-                          {localizeReason(r.reason, t)} • {t("requestCount")}:{" "}
-                          {r.requestedAssetCount} ({t("namesHidden")})
-                        </p>
-                      </div>
-                      <Badge tone="emerald">
-                        {approvals} / {r.required_approvals_snapshot} {t("approvalsCount")}
-                      </Badge>
-                    </div>
-
-                    <p className="text-sm rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3">
-                      {r.explanation}
-                    </p>
-
-                    <div className="space-y-1.5 text-xs">
-                      <p className="font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <FileSearch className="w-3.5 h-3.5 text-emerald-500" />
-                        {t("privateSupportingEvidence")} ({r.evidence.length})
-                      </p>
-                      {r.evidence.length === 0 ? (
-                        <p className="text-[var(--text-secondary)]">
-                          {t("noEvidenceUploaded")}
-                        </p>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          {r.evidence.map((ev) => (
-                            <a
-                              key={ev.id}
-                              href={`/api/evidence/${ev.id}`}
-                              className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-emerald-400 hover:underline"
-                            >
-                              {ev.original_filename} ({localizeDocumentType(ev.document_type, t)})
-                            </a>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {alreadyVoted ? (
-                      <Badge tone="emerald">
-                        {t("voteRecorded")}
-                      </Badge>
-                    ) : (
-                      <div className="space-y-3 border-t border-[var(--border)] pt-3">
-                        <div>
-                          <FieldLabel htmlFor={`c-${r.id}`}>
-                            {t("verificationComment")}
-                          </FieldLabel>
-                          <Textarea
-                            id={`c-${r.id}`}
-                            rows={2}
-                            value={comments[r.id] ?? ""}
-                            onChange={(e) =>
-                              setComments((p) => ({ ...p, [r.id]: e.target.value }))
-                            }
-                            placeholder={t("verificationCommentPlaceholder")}
-                          />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            onClick={() => castVote(r.id, "approve")}
-                          >
-                            <CheckCircle2 className="w-4 h-4" /> {t("approveRequest")}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => castVote(r.id, "request_more_evidence")}
-                          >
-                            {t("requestMoreEvidence")}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => castVote(r.id, "reject")}
-                          >
-                            <XCircle className="w-4 h-4" /> {t("rejectRequest")}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </Card>
-                );
-              })
-            )}
-          </div>
-
-          {history.length > 0 && (
-            <Card className="space-y-3">
-              <h2 className="text-base font-semibold">{t("verificationHistory")}</h2>
-              <div className="divide-y divide-[var(--border)]">
-                {history.map((r) => (
-                  <div
-                    key={r.id}
-                    className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-medium">{r.estateName}</span> —{" "}
-                      {r.beneficiaryName} ({localizeReason(r.reason, t)})
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        tone={
-                          r.status === "access_granted" || r.status === "approved"
-                            ? "emerald"
-                            : "rose"
-                        }
-                      >
-                        {localizeStatus(r.status, t)}
-                      </Badge>
-                      <span className="text-[var(--text-secondary)]">
-                        {formatDateTime(r.submitted_at, localeForLanguage(language))}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-        </>
-      )}
+      {data && queue.length === 0 && <EmptyState title="No requests waiting for your vote" description="New cases for estates you verify will appear here." />}
+      {queue.map((request) => (
+        <RequestCard key={request.id} heading={request.estateName} status={request.status} submitted={request.submitted_at} now={data!.now}
+          approvals={request.votes.filter((item) => item.decision === "approve").length} required={request.required_approvals_snapshot}
+          actions={request.viewerHasVoted
+            ? <Callout tone="success" heading="Your independent vote has already been recorded." />
+            : <>
+                <FieldLabel htmlFor={`comment-${request.id}`}>Verification review comment</FieldLabel>
+                <Textarea id={`comment-${request.id}`} rows={3} value={comments[request.id] ?? ""}
+                  onChange={(event) => setComments((current) => ({ ...current, [request.id]: event.target.value }))} />
+                <div className="grid gap-2 sm:grid-cols-3">{decisions.map((decision) => (
+                  <ConfirmedAction key={decision.value} heading={`${decision.label} for ${request.estateName}?`}
+                    consequence={decision.detail} confirmLabel={decision.confirm} onConfirm={() => vote(request.id, decision.value, decision.fallback)}
+                    trigger={<Button type="button" variant="secondary">{decision.label}</Button>} />
+                ))}</div>
+              </>}
+        >
+          <p className="text-sm text-ink-muted">{request.beneficiaryName} requested {request.requestedAssetCount} {request.requestedAssetCount === 1 ? "asset" : "assets"} · {request.reason.replaceAll("_", " ")}</p>
+          <p className="whitespace-pre-line break-words">{request.explanation}</p>
+          <EvidenceList items={request.evidence.map((item) => ({ id: item.id, type: item.document_type, filename: item.original_filename, bytes: item.file_size_bytes, href: `/api/evidence/${item.id}` }))} />
+        </RequestCard>
+      ))}
+      {history.length > 0 && <section className="space-y-3" aria-label="Verification history">
+        <h2 className="font-sans text-2xl font-semibold">Verification history</h2>
+        <ul className="divide-y divide-line">{history.map((request) => <li key={request.id} className="flex items-center justify-between gap-2 py-2">
+          <span>{request.estateName}</span><StatusPill tone={request.status === "approved" || request.status === "access_granted" ? "emerald" : "rose"}>{request.status.replaceAll("_", " ")}</StatusPill>
+        </li>)}</ul>
+      </section>}
     </div>
   );
 }

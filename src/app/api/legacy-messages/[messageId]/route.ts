@@ -1,17 +1,8 @@
+import { jsonError, jsonOk, parseBodyWithSchema, parseUuidParam, toErrorResponse, withRateLimit } from "@/lib/api/http";
+import { downloadDisposition } from "@/lib/api/upload";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  enforceRateLimit,
-  jsonError,
-  jsonOk,
-  mapServiceErrorToStatus,
-  parseBodyWithSchema,
-  requireApiAuth,
-  verifyCsrfOrigin,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
-import { verifyDownloadToken } from "@/lib/security/crypto";
-import { sanitizeFilename } from "@/lib/security/file-validation";
 import { requireEstateOwner } from "@/lib/services/access-control";
 import {
   decryptLegacyMessageForUser,
@@ -23,42 +14,24 @@ const patchSchema = z.object({
   status: z.enum(["draft", "sealed", "revoked"]),
 });
 
-export async function GET(
+export const GET = withRateLimit("download", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ messageId: string }> }
-) {
-  const limited = enforceRateLimit(req, "legacy:get", 40, 60_000);
-  if (limited) return limited;
-
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { messageId } = await context.params;
+  const invalidId = parseUuidParam(messageId);
+  if (invalidId) return invalidId;
   const download = req.nextUrl.searchParams.get("attachment") === "1";
-
-  const signedToken = req.nextUrl.searchParams.get("dl");
-  if (download && signedToken) {
-    const verified = verifyDownloadToken(signedToken, {
-      rt: "legacy_attachment",
-      rid: messageId,
-      uid: auth.user.id,
-      mode: "download",
-    });
-    if (!verified) {
-      return jsonError("Attachment download link is invalid or has expired.", 403);
-    }
-  }
 
   try {
     if (download) {
       const att = await downloadLegacyAttachment(auth.user, messageId);
-      const safeName = sanitizeFilename(att.filename);
       return new NextResponse(new Uint8Array(att.buffer), {
         status: 200,
         headers: {
           "Content-Type": att.mimeType,
-          "Content-Disposition": `attachment; filename="${safeName}"`,
-          "Cache-Control": "no-store, private",
+          "Content-Disposition": downloadDisposition(att.filename),
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "sandbox; default-src 'none';",
         },
@@ -72,31 +45,25 @@ export async function GET(
       status: res.message.status,
     });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
-}
+});
 
-export async function PATCH(
+export const PATCH = withRateLimit("default.write", async (
+  auth,
   req: NextRequest,
   context: { params: Promise<{ messageId: string }> }
-) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { messageId } = await context.params;
+  const invalidId = parseUuidParam(messageId);
+  if (invalidId) return invalidId;
   const msg = await getDbRepo().getLegacyMessageById(messageId);
   if (!msg) return jsonError("Legacy message not found.", 404);
 
   try {
     await requireEstateOwner(msg.estate_id, auth.user);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 
   const parsed = await parseBodyWithSchema(req, patchSchema);
@@ -106,27 +73,22 @@ export async function PATCH(
     messageId,
     parsed.data.status
   );
-  return jsonOk({ message: updated });
-}
+  if (!updated) return jsonError("Legacy message not found.", 404);
+  return jsonOk({ message: { id: updated.id, status: updated.status } });
+});
 
-export async function DELETE(
-  req: NextRequest,
+export const DELETE = withRateLimit("default.write", async (
+  auth,
+  _req: NextRequest,
   context: { params: Promise<{ messageId: string }> }
-) {
-  const csrfBlocked = verifyCsrfOrigin(req);
-  if (csrfBlocked) return csrfBlocked;
-
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+) => {
   const { messageId } = await context.params;
+  const invalidId = parseUuidParam(messageId);
+  if (invalidId) return invalidId;
   try {
     await deleteLegacyMessageForOwner(auth.user, messageId);
     return jsonOk({ ok: true });
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Delete failed.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
-}
+});

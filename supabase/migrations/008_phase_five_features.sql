@@ -25,7 +25,7 @@ alter table public.estate_feature_records enable row level security;
 revoke all on public.estate_feature_records from public, anon, authenticated;
 grant all on public.estate_feature_records to service_role;
 
-create trigger trg_estate_feature_records_updated_at
+create or replace trigger trg_estate_feature_records_updated_at
   before update on public.estate_feature_records
   for each row execute function public.set_updated_at();
 

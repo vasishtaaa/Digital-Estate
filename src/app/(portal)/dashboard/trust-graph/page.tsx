@@ -136,7 +136,7 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
                     <li key={asset.id} className="flex flex-wrap justify-between gap-2">
                       <span>{asset.name}</span>
                       <span className="text-[var(--text-secondary)]">
-                        {t(asset.permission === "view" ? "viewOnly" : asset.permission === "download" ? "downloadOnly" : "viewDownload")}
+                        {t(asset.permission === "view" ? "viewOnly" : asset.permission === "download" ? "permissionDownload" : "permissionViewAndDownload")}
                       </span>
                     </li>
                   ))}
@@ -195,7 +195,7 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
                   <li key={asset.id} className="flex flex-wrap justify-between gap-2">
                     <span>{asset.name}</span>
                     <span className="text-[var(--text-secondary)]">
-                      {t(asset.permission === "view" ? "viewOnly" : asset.permission === "download" ? "downloadOnly" : "viewDownload")}
+                      {t(asset.permission === "view" ? "viewOnly" : asset.permission === "download" ? "permissionDownload" : "permissionViewAndDownload")}
                     </span>
                   </li>
                 ))}
@@ -248,7 +248,7 @@ export default function TrustGraphPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   const graphWithIssues = useMemo(() => {
     if (!graph || !intelligence) return graph;

@@ -33,7 +33,7 @@ function NotificationStack() {
       if (!("type" in item) || item.delete) continue;
       const kind = item.type;
       if (kind === "success" || kind === "error" || kind === "info" || kind === "warning") {
-        notify[kind](item.title, { id: item.id, duration: active ? Infinity : 4500 });
+        notify[kind](item.title, { id: item.id, duration: active ? Infinity : 4000 });
       }
     }
   }
@@ -56,7 +56,7 @@ function NotificationStack() {
         visibleToasts={3}
         gap={12}
         expand={focused}
-        duration={focused ? Infinity : 4500}
+        duration={focused ? Infinity : 4000}
         closeButton
         toastOptions={{ closeButtonAriaLabel: "Dismiss notification" }}
       />

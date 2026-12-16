@@ -1,6 +1,6 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { NextRequest } from "next/server";
-import { jsonError, jsonOk, requireApiAuth } from "@/lib/api/http";
+import { jsonError, jsonOk, withRateLimit } from "@/lib/api/http";
 import { extractAssetDiscoveryCandidate } from "@/lib/services/feature-templates";
 import { recordAuditEvent } from "@/lib/services/audit";
 
@@ -10,9 +10,7 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_PAGES = 20;
 const MAX_TEXT_CHARS = 250_000;
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const POST = withRateLimit("upload", async (auth, req: NextRequest) => {
 
   let formData: FormData;
   try {
@@ -73,12 +71,9 @@ export async function POST(req: NextRequest) {
       truncated: document.numPages > pageCount || text.length >= MAX_TEXT_CHARS,
       rawTextPersisted: false,
     });
-  } catch (error) {
-    return jsonError(
-      error instanceof Error ? `Could not read this PDF: ${error.message}` : "Could not read this PDF.",
-      400
-    );
+  } catch {
+    return jsonError("Could not read this PDF.", 400);
   } finally {
     await destroyDocument?.();
   }
-}
+});

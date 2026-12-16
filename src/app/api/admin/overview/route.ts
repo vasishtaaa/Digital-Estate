@@ -1,12 +1,6 @@
+import { jsonError, jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  jsonError,
-  jsonOk,
-  mapServiceErrorToStatus,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getAdminOverviewData, requireAdmin } from "@/lib/services/admin";
 import { recordAuditEvent } from "@/lib/services/audit";
@@ -14,44 +8,32 @@ import { recordAuditEvent } from "@/lib/services/audit";
 const adminActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set_account_status"),
-    userId: z.string().min(1),
+    userId: z.uuid(),
     accountStatus: z.enum(["active", "suspended", "locked"]),
   }),
   z.object({
     action: z.literal("update_misuse_report"),
-    reportId: z.string().min(1),
+    reportId: z.uuid(),
     status: z.enum(["open", "investigating", "resolved", "dismissed"]),
     adminNotes: z.string().max(1000).default(""),
   }),
 ]);
 
-export async function GET() {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth) => {
   try {
     const data = await getAdminOverviewData(auth.user);
     return jsonOk(data);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
-}
+});
 
-export async function PATCH(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const PATCH = withRateLimit("default.write", async (auth, req: NextRequest) => {
   try {
     await requireAdmin(auth.user);
     if (auth.user.is_demo_account) return jsonError("Demo administration is read-only.", 403);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Forbidden.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
 
   const parsed = await parseBodyWithSchema(req, adminActionSchema);
@@ -94,4 +76,4 @@ export async function PATCH(req: NextRequest) {
     metadata: { status: parsed.data.status },
   });
   return jsonOk({ report: updatedReport });
-}
+});

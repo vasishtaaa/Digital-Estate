@@ -1,3 +1,4 @@
+import { decryptMetadata, metadataFields } from "../security/asset-metadata";
 import type {
   AccessGrant,
   AccessRequest,
@@ -43,6 +44,8 @@ export function mapProfile(row: Row): Profile {
     email_verified: toBool(row.email_verified),
     mfa_enabled: toBool(row.mfa_enabled),
     mfa_secret_encrypted: toNullableStr(row.mfa_secret_encrypted),
+    mfa_pending_secret_encrypted: toNullableStr(row.mfa_pending_secret_encrypted),
+    mfa_last_used_step: row.mfa_last_used_step == null ? null : toNum(row.mfa_last_used_step),
     is_demo_account: toBool(row.is_demo_account),
     failed_login_attempts: toNum(row.failed_login_attempts),
     locked_until: toNullableStr(row.locked_until),
@@ -67,15 +70,19 @@ export function mapEstate(row: Row): Estate {
 }
 
 export function mapAsset(row: Row): Asset {
+  const fields = { description: toStr(row.description), institution_name: toStr(row.institution_name), masked_reference: toStr(row.masked_reference) };
+  if (toBool(row.metadata_encrypted)) {
+    for (const field of metadataFields) {
+      fields[field] = decryptMetadata(toStr(row.estate_id), toStr(row.id), field, fields[field]);
+    }
+  }
   return {
     id: toStr(row.id),
     estate_id: toStr(row.estate_id),
     owner_id: toStr(row.owner_id),
     name: toStr(row.name),
     category: row.category as Asset["category"],
-    description: toStr(row.description),
-    institution_name: toStr(row.institution_name),
-    masked_reference: toStr(row.masked_reference),
+    ...fields,
     estimated_value: row.estimated_value == null ? null : Number(row.estimated_value),
     currency: toStr(row.currency, "USD"),
     access_conditions: toStr(row.access_conditions),
@@ -191,6 +198,7 @@ export function mapCheckinSettings(row: Row): CheckinSettings {
     next_checkin_due_at: toStr(row.next_checkin_due_at),
     last_checkin_at: toNullableStr(row.last_checkin_at),
     grace_expires_at: toNullableStr(row.grace_expires_at),
+    last_reminder_at: toNullableStr(row.last_reminder_at),
     reminder_sent_count: toNum(row.reminder_sent_count, 0),
     status: row.status as CheckinSettings["status"],
     created_at: toStr(row.created_at),
@@ -298,6 +306,9 @@ export function mapNotification(row: Row): NotificationItem {
       (row.delivery_channel as NotificationItem["delivery_channel"]) || "in_app",
     email_subject: toNullableStr(row.email_subject),
     email_preview: toNullableStr(row.email_preview),
+    delivery_error: toNullableStr(row.delivery_error),
+    retry_count: toNum(row.retry_count, 0),
+    last_retry_at: toNullableStr(row.last_retry_at),
     is_read: toBool(row.is_read),
     read_at: toNullableStr(row.read_at),
     created_at: toStr(row.created_at),

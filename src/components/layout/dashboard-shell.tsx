@@ -1,338 +1,356 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
+import type { MessageKey } from "@/i18n/messages";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
-  Bell,
-  Clock,
-  FileHeart,
-  FlaskConical,
-  LayoutDashboard,
-  Lock,
-  LogOut,
-  Menu,
-  Moon,
-  Network,
-  PanelLeftClose,
-  PanelLeftOpen,
-  QrCode,
-  Settings,
-  ShieldAlert,
-  ShieldCheck,
-  Sun,
-  UserCheck,
-  Users,
-  Vault,
-  X,
-  FolderKey,
-  SlidersHorizontal,
-  FileSearch,
-  BadgeCheck,
-  CreditCard,
-  ClipboardCheck,
-  HandHeart,
-  CalendarCheck,
+  Activity, HandHeart, Bell, ChevronDown, Clock, Ellipsis, FileHeart, FlaskConical, LayoutDashboard,
+  Lock, LogOut, Network, PanelLeftClose, PanelLeftOpen, QrCode, Search, Settings,
+  ShieldAlert, ShieldCheck, SlidersHorizontal, UserCheck, Users, Vault,
 } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
+import { OfflineNotice } from "@/components/layout/offline-notice";
+import { EstateSelection, type EstateContext, type EstateScope } from "@/components/layout/estate-context";
+import { PortalNotices, type PortalNotice } from "@/components/layout/portal-notices";
+import { ThemeControl } from "@/components/layout/theme-control";
 import { useTheme } from "@/components/providers/theme-provider";
-import { useAccessibility } from "@/components/providers/accessibility-provider";
-import { AccessibilityControls } from "@/components/ui/accessibility-controls";
-import { Badge, Button } from "@/components/ui/primitives";
+import { useToast } from "@/components/providers/toast-provider";
+import { Badge } from "@/components/ui/badge";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { THEMES } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import type { MessageKey } from "@/i18n/messages";
+
+const CommandPalette = dynamic(() => import("./command-palette"), { ssr: false });
 
 export interface ShellUser {
-  id: string;
-  email: string;
   full_name: string;
   platform_role: "user" | "admin";
   is_demo_account: boolean;
 }
 
-const NAV_GROUPS = [
-  { label: "myEstate", links: [
-    { href: "/dashboard", label: "overview", icon: LayoutDashboard },
-    { href: "/dashboard/vault", label: "digitalVault", icon: Vault },
-    { href: "/dashboard/legacy-messages", label: "legacyMessages", icon: FileHeart },
+const navigationLabels: Record<string, MessageKey> = {
+  "/dashboard": "overview",
+  "/dashboard/vault": "digitalVault",
+  "/dashboard/legacy-messages": "legacyMessages",
+  "/dashboard/beneficiaries": "beneficiaries",
+  "/dashboard/verifiers": "trustedVerifiers",
+  "/dashboard/trust-graph": "trustGraph",
+  "/delegated/tasks": "delegatedTasks",
+  "/dashboard/checkins": "safetyCheckins",
+  "/dashboard/requests": "emergencyRequests",
+  "/dashboard/emergency-card": "emergencyCard",
+  "/dashboard/notifications": "notifications",
+  "/dashboard/activity": "activityLogs",
+  "/dashboard/settings": "securitySettings",
+  "/beneficiary": "beneficiaryPortal",
+  "/verifier": "verifierConsole",
+};
+
+const ownerGroups = [
+  { label: "Overview", links: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }] },
+  { label: "Vault", links: [
+    { href: "/dashboard/vault", label: "Digital Vault", icon: Vault },
+    { href: "/dashboard/legacy-messages", label: "Legacy Messages", icon: FileHeart },
   ] },
-  { label: "peopleAccess", links: [
-    { href: "/dashboard/beneficiaries", label: "beneficiaries", icon: Users },
-    { href: "/dashboard/verifiers", label: "trustedVerifiers", icon: UserCheck },
-    { href: "/dashboard/trust-graph", label: "trustGraph", icon: Network },
+  { label: "People", links: [
+    { href: "/dashboard/beneficiaries", label: "Beneficiaries", icon: Users },
+    { href: "/dashboard/verifiers", label: "Trusted Verifiers", icon: UserCheck },
+    { href: "/dashboard/trust-graph", label: "Trust Graph", icon: Network },
   ] },
-  { label: "safety", links: [
-    { href: "/dashboard/checkins", label: "safetyCheckins", icon: Clock },
-    { href: "/dashboard/requests", label: "emergencyRequests", icon: ShieldAlert },
-    { href: "/dashboard/emergency-card", label: "emergencyCard", icon: QrCode },
-    { href: "/dashboard/incapacity", label: "incapacityDelegates", icon: HandHeart },
+  { label: "Planning", links: [
+    { href: "/delegated/tasks", label: "Delegated tasks", icon: HandHeart },
   ] },
-  { label: "planningReview", links: [
-    { href: "/dashboard/asset-discovery", label: "assetDiscovery", icon: FileSearch },
-    { href: "/dashboard/nominees", label: "nomineeChecker", icon: BadgeCheck },
-    { href: "/dashboard/subscriptions", label: "subscriptions", icon: CreditCard },
-    { href: "/dashboard/claim-checklists", label: "claimChecklists", icon: ClipboardCheck },
-    { href: "/dashboard/annual-review", label: "annualPlanReview", icon: CalendarCheck },
+  { label: "Safety", links: [
+    { href: "/dashboard/checkins", label: "Safety Check-ins", icon: Clock },
+    { href: "/dashboard/requests", label: "Access Requests", icon: ShieldAlert },
+    { href: "/dashboard/emergency-card", label: "Emergency Card", icon: QrCode },
   ] },
-  { label: "account", links: [
-    { href: "/dashboard/notifications", label: "notifications", icon: Bell },
-    { href: "/dashboard/activity", label: "activityLogs", icon: Activity },
-    { href: "/dashboard/settings", label: "securitySettings", icon: Settings },
+  { label: "Account", links: [
+    { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
+    { href: "/dashboard/activity", label: "Activity", icon: Activity },
+    { href: "/dashboard/settings", label: "Security Settings", icon: Settings },
   ] },
-  { label: "otherEstates", links: [
-    { href: "/beneficiary", label: "beneficiaryPortal", icon: FolderKey },
-    { href: "/verifier", label: "verifierConsole", icon: ShieldCheck },
-    { href: "/delegated/tasks", label: "delegatedTasks", icon: HandHeart },
-    { href: "/invitations/accept", label: "invitations", icon: Lock },
-  ] },
-] as const satisfies ReadonlyArray<{
-  label: MessageKey;
-  links: ReadonlyArray<{ href: string; label: MessageKey; icon: typeof LayoutDashboard }>;
-}>;
+];
+
+const roleLinks = {
+  beneficiary: { href: "/beneficiary", label: "Beneficiary Portal", icon: Vault },
+  verifier: { href: "/verifier", label: "Verifier Console", icon: ShieldCheck },
+};
+
+const invitations = { href: "/invitations/accept", label: "Invitations", icon: Lock };
+const adminLink = { href: "/admin", label: "System Admin", icon: SlidersHorizontal };
+const demoLink = { href: "/demo", label: "Demo Control Panel", icon: FlaskConical };
+
+const mobileLinks = [
+  { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { href: "/dashboard/vault", label: "Vault", icon: Vault },
+  { href: "/dashboard/beneficiaries", label: "People", icon: Users },
+  { href: "/dashboard/checkins", label: "Safety", icon: Clock },
+];
+const mobileRouteGroups = {
+  Vault: ["/dashboard/vault", "/dashboard/legacy-messages"],
+  People: ["/dashboard/beneficiaries", "/dashboard/verifiers", "/dashboard/trust-graph"],
+  Safety: ["/dashboard/checkins", "/dashboard/requests", "/dashboard/emergency-card"],
+};
+
+function isCurrent(pathname: string, href: string) {
+  return pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
+}
 
 export function DashboardShell({
-  user,
-  unreadCount = 0,
-  demoEnabled = false,
-  children,
+  user, estateContexts, notices, unreadCount, demoEnabled, children,
 }: {
   user: ShellUser;
-  unreadCount?: number;
-  demoEnabled?: boolean;
-  children: React.ReactNode;
+  estateContexts: readonly EstateContext[];
+  notices: readonly PortalNotice[];
+  unreadCount: number;
+  demoEnabled: boolean;
+  children: ReactNode;
 }) {
+  const { language, t } = useAccessibility();
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, toggleTheme } = useTheme();
-  const { t } = useAccessibility();
+  const { toast } = useToast();
+  const { setTheme } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [selectedContext, setSelectedContext] = useState<EstateContext | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const paletteTrigger = useRef<HTMLButtonElement>(null);
+  const paletteFocus = useRef<HTMLElement>(null);
+
+  const scope: EstateScope = pathname === "/beneficiary" ? "beneficiary" : pathname === "/verifier" ? "verifier" : "owner";
+  const roleContexts = estateContexts.filter((item) => item.scope === scope);
+  const selection = selectedContext?.scope === scope && roleContexts.some((item) => item.estateId === selectedContext.estateId) ? selectedContext : null;
+  const activeContext = selection ?? (roleContexts.length === 1 ? roleContexts[0] : null);
+  const roleLabel = scope === "owner" ? "My estate" : scope === "beneficiary" ? "Beneficiary" : "Verifier";
+  const contextLabel = scope === "owner" ? roleLabel
+    : activeContext ? scope === "beneficiary" ? `Beneficiary of ${activeContext.ownerName}` : `Verifier for ${activeContext.ownerName}`
+    : `${roleLabel} workspace`;
+
+  const groups = scope === "owner" ? [...ownerGroups] : [
+    { label: roleLabel, links: [roleLinks[scope], invitations] },
+    { label: "Account", links: ownerGroups[4].links },
+  ];
+  if (scope === "owner") groups.push({ label: "Invitations", links: [invitations] });
+  if (user.platform_role === "admin") groups.push({ label: "Admin", links: [adminLink] });
+  if (demoEnabled) groups.push({ label: "Simulation", links: [demoLink] });
+  const links = groups.flatMap((group) => group.links);
+  const currentLink = links.find((link) => isCurrent(pathname, link.href));
+  const leaf = pathname === "/dashboard/vault/new" ? "Add asset" : pathname.startsWith("/dashboard/vault/") ? "Asset details" : null;
+  const crumbs = scope !== "owner" || pathname === "/dashboard"
+    ? [{ label: contextLabel }]
+    : [{ label: "My estate", href: "/dashboard" }, { label: currentLink?.label ?? "Workspace", href: leaf ? currentLink?.href : undefined },
+      ...(leaf ? [{ label: leaf }] : [])];
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      paletteFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : paletteTrigger.current;
+      setPaletteOpen(true);
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
 
   useEffect(() => {
     if (!mobileOpen) return;
     const desktop = window.matchMedia("(min-width: 64rem)");
-    const closeOnDesktop = () => { if (desktop.matches) setMobileOpen(false); };
+    const closeOnDesktop = (event: MediaQueryListEvent) => { if (event.matches) setMobileOpen(false); };
     desktop.addEventListener("change", closeOnDesktop);
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, [mobileOpen]);
 
-  const handleLogout = async () => {
+  async function signOut() {
+    if (signingOut) return;
     setSigningOut(true);
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-    router.refresh();
-  };
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error();
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      toast({ kind: "error", title: "Could not sign out", description: "Try again." });
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
-  const navContent = (
-    <div className="flex flex-col h-full">
-      <div className="h-16 px-4 pr-12 lg:pr-14 flex items-center justify-between border-b border-[var(--border)] shrink-0">
-        <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
-          <DigitalEstateLogo size={28} />
-        </Link>
-        {user.is_demo_account && (
-          <Badge tone="amber" className="text-[10px] px-2">
-            DEMO
-          </Badge>
-        )}
-      </div>
+  function selectContext(next: EstateScope, context?: EstateContext) {
+    setSelectedContext(context ?? null);
+    setMobileOpen(false);
+    router.push(next === "owner" ? "/dashboard" : roleLinks[next].href);
+  }
 
-      <div className="flex-1 overflow-y-auto px-3 py-5 space-y-5">
-        {NAV_GROUPS.map((group) => (
-          <nav key={group.label} aria-label={t(group.label)} className="space-y-1">
-            <p className="px-3 mb-2 text-xs font-semibold text-[var(--text-secondary)]">
-              {t(group.label)}
-            </p>
-            {group.links.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.href === "/dashboard"
-                  ? pathname === "/dashboard"
-                  : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  aria-current={active ? "page" : undefined}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={cn(
-                    "flex items-center justify-between min-h-11 rounded-lg px-3 py-2 text-sm transition-colors",
-                    active
-                      ? "bg-[var(--accent-soft)] text-[var(--text-primary)] font-semibold border border-emerald-500/20"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-zinc-500/10"
-                  )}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4 shrink-0" />
-                    {t(item.label)}
-                  </span>
-                  {item.href === "/dashboard/notifications" && unreadCount > 0 && (
-                    <span className="rounded-full bg-emerald-500 text-zinc-950 px-1.5 py-0.5 text-[10px] font-semibold">
-                      {unreadCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-        ))}
-        <div>
-            {user.platform_role === "admin" && (
-              <Link
-                href="/admin"
-                aria-current={pathname.startsWith("/admin") ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
-                  pathname.startsWith("/admin")
-                    ? "bg-[var(--accent-soft)] text-[var(--text-primary)] font-semibold border border-emerald-500/20"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-zinc-500/10"
-                )}
-              >
-                <SlidersHorizontal className="w-4 h-4 shrink-0" />
-                {t("systemAdmin")}
-              </Link>
-            )}
-        </div>
+  const commands = [
+    ...links.map((link) => ({ label: link.label, run: () => router.push(link.href) })),
+    ...(scope === "owner" ? [
+      { label: "Add asset", keywords: "create file", run: () => router.push("/dashboard/vault/new") },
+      { label: "Invite beneficiary", run: () => router.push("/dashboard/beneficiaries#invite-beneficiary") },
+      { label: "Check in now", run: () => router.push("/dashboard#check-in") },
+    ] : []),
+    ...THEMES.map((theme) => ({ label: `Use ${theme} theme`, run: () => setTheme(theme) })),
+    { label: "Sign out", run: signOut },
+  ];
 
-        {demoEnabled && (
-          <div className="pt-2 border-t border-[var(--border)]">
+  function contextMenu(compact = false) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="secondary" className={cn("w-full justify-between", compact && "px-2")} aria-label={`Switch estate context. ${contextLabel}`}>
+            <FolderIcon scope={scope} />
+            {!compact && <span className="min-w-0 flex-1 truncate text-left">{contextLabel}</span>}
+            <ChevronDown aria-hidden className="size-3.5 shrink-0" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-56">
+          <DropdownMenuLabel>Estate context</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={() => selectContext("owner")}>My estate</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {(["beneficiary", "verifier"] as const).map((role) => {
+            const available = estateContexts.filter((item) => item.scope === role);
+            return available.length ? available.map((item) => (
+              <DropdownMenuItem key={`${role}-${item.estateId}`} onSelect={() => selectContext(role, item)}>
+                {role === "beneficiary" ? "Beneficiary of" : "Verifier for"} {item.ownerName}
+              </DropdownMenuItem>
+            )) : <DropdownMenuItem key={role} onSelect={() => selectContext(role)}>{roleLinks[role].label}</DropdownMenuItem>;
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  function groupLinks(compact = false, mobile = false) {
+    return groups.map((group, index) => (
+      <nav key={group.label} aria-label={scope === "owner" && index === 0 ? compact ? "Estate shortcuts" : "My estate" : group.label} className="space-y-0.5">
+        {!compact && <p aria-hidden className="px-2 pb-1 text-xs font-semibold text-ink-muted">{group.label}</p>}
+        {group.links.map(({ href, label: original, icon: Icon }) => {
+          const key = navigationLabels[href];
+          const label = key && language !== "en" ? t(key) : original;
+          const current = isCurrent(pathname, href);
+          return (
             <Link
-              href="/demo"
-              onClick={() => setMobileOpen(false)}
+              key={href} href={href} prefetch={href === "/dashboard" || href === "/dashboard/vault" ? undefined : false}
+              aria-current={current ? "page" : undefined} aria-label={compact ? label : undefined} title={compact ? label : undefined}
+              onClick={mobile ? () => setMobileOpen(false) : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm border transition-colors",
-                pathname.startsWith("/demo")
-                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300 font-medium"
-                  : "border-amber-500/25 bg-amber-500/5 text-amber-400 hover:bg-amber-500/10"
+                "flex min-h-11 items-center gap-2.5 rounded-lg border border-transparent px-2 text-sm text-ink-muted hover:bg-surface-muted hover:text-ink",
+                compact && "justify-center px-0", current && "border-accent bg-accent-soft font-semibold text-accent"
               )}
             >
-              <FlaskConical className="w-4 h-4 shrink-0" />
-              {t("demoControlPanel")}
+              <Icon aria-hidden className="size-4 shrink-0" />{!compact && <span>{label}</span>}
             </Link>
-          </div>
-        )}
-      </div>
+          );
+        })}
+      </nav>
+    ));
+  }
 
-      <div className="border-t border-[var(--border)] p-3 space-y-2.5 shrink-0">
-        <div className="px-1">
-          <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-            {user.full_name}
-          </p>
-          <p className="text-[11px] text-[var(--text-secondary)] truncate">{user.email}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={toggleTheme}
-            className="flex-1"
-            aria-label={`${t("switchColorMode")}: ${theme === "dark" ? t("light") : t("dark")}`}
-          >
-            {theme === "dark" ? (
-              <>
-                <Sun className="w-3.5 h-3.5" /> {t("light")}
-              </>
-            ) : (
-              <>
-                <Moon className="w-3.5 h-3.5" /> {t("dark")}
-              </>
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleLogout}
-            disabled={signingOut}
-            aria-label={t("logout")}
-          >
-            <LogOut className="w-3.5 h-3.5" />
-          </Button>
-        </div>
-        <AccessibilityControls className="border-t border-[var(--border)] pt-3" />
-      </div>
-    </div>
-  );
+  const compactMobileLinks = scope === "owner" ? mobileLinks : [
+    { href: roleLinks[scope].href, label: "Home", icon: roleLinks[scope].icon },
+    { href: invitations.href, label: "Invites", icon: Lock },
+    { href: "/dashboard/notifications", label: "Updates", icon: Bell },
+    { href: "/dashboard/settings", label: "Security", icon: Settings },
+  ];
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg)] text-[var(--text-primary)]">
-      <aside className={cn(
-        "hidden lg:block sticky top-0 h-dvh shrink-0 overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] motion-safe:transition-[width] motion-safe:duration-250",
-        collapsed ? "w-14" : "w-66"
-      )}>
-        <button
-          type="button"
-          aria-controls="dashboard-sidebar"
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? t("openSidebar") : t("closeSidebar")}
-          title={collapsed ? t("openSidebar") : t("closeSidebar")}
-          onClick={() => setCollapsed((value) => !value)}
-          className="absolute top-2.5 right-1.5 z-10 grid size-11 place-items-center rounded-lg bg-[var(--surface)] hover:bg-[var(--surface-muted)]"
-        >
-          {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
-        </button>
-        <div id="dashboard-sidebar" aria-hidden={collapsed} inert={collapsed} className={cn(
-          "h-full w-66 motion-safe:transition-opacity",
-          collapsed ? "opacity-0" : "opacity-100 motion-safe:delay-100"
-        )}>
-          {navContent}
-        </div>
-      </aside>
-
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="lg:hidden sticky top-0 z-30 h-14 px-4 border-b border-[var(--border)] bg-[var(--surface)] flex items-center justify-between">
-          <Link href="/dashboard">
-            <DigitalEstateLogo size={26} />
-          </Link>
-          <div className="flex items-center gap-2">
-            {demoEnabled && (
-              <Link href="/demo" aria-label="Demo control panel">
-                <Button variant="outline" size="sm">
-                  <FlaskConical className="w-3.5 h-3.5" />
-                </Button>
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="h-11 w-11 rounded-lg border border-[var(--border)] flex items-center justify-center"
-              aria-label={t("openMenu")}
-            >
-              <Menu className="w-4 h-4" />
-            </button>
+    <EstateSelection.Provider value={selection}>
+      <a href="#main" className="sr-only z-[90] focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:rounded-lg focus:bg-surface focus:p-3">
+        Skip to content
+      </a>
+      <div className="flex min-h-dvh bg-bg text-ink">
+        <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col self-start border-r border-line bg-surface motion-safe:transition-[width] motion-safe:duration-[var(--dur-2)] lg:flex", collapsed ? "w-[4.5rem]" : "w-60")}>
+          <div className={cn("flex min-h-16 items-center justify-between gap-1 border-b border-line px-3", collapsed && "justify-center px-1")}>
+            {!collapsed && <Link href="/dashboard"><DigitalEstateLogo size={27} /></Link>}
+            <IconButton type="button" aria-expanded={!collapsed} aria-controls="dashboard-sidebar" aria-label={collapsed ? "Open sidebar" : "Close sidebar"} onClick={() => setCollapsed((value) => !value)}>
+              {collapsed ? <PanelLeftOpen aria-hidden size={19} /> : <PanelLeftClose aria-hidden size={19} />}
+            </IconButton>
           </div>
-        </header>
+          <div className={cn("border-b border-line p-3", collapsed && "px-2")}>{contextMenu(collapsed)}</div>
+          <div id="dashboard-sidebar" className={cn("flex-1 space-y-3 overflow-x-hidden overflow-y-auto p-3", collapsed && "px-2")}>
+            {groupLinks(collapsed)}
+          </div>
+        </aside>
 
-        {mobileOpen && (
-          <dialog
-            ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal(); }}
-            aria-label={t("navigation")}
-            onCancel={() => setMobileOpen(false)}
-            className="fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none bg-transparent text-inherit lg:hidden"
-          >
-            <div
-              className="fixed inset-0 bg-black/60"
-              onClick={() => setMobileOpen(false)}
-            />
-            <div className="relative w-80 max-w-[85vw] bg-[var(--surface)] border-r border-[var(--border)] h-full z-10">
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                className="absolute top-2 right-1 h-11 w-11 rounded-lg flex items-center justify-center text-[var(--text-secondary)]"
-                aria-label={t("closeMenu")}
-              >
-                <X className="w-4 h-4" />
-              </button>
-              {navContent}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="de-glass sticky top-0 z-30 border-b">
+            <div className="mx-auto flex max-w-(--content-width) flex-wrap items-center justify-between gap-x-3 gap-y-1 px-(--gutter) py-2">
+              <Link href="/dashboard" aria-label="DigitalEstate home" className="lg:hidden"><DigitalEstateLogo size={26} showWordmark={false} /></Link>
+              <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
+                <Breadcrumbs items={crumbs} className="text-xs uppercase tracking-[.12em]" />
+                {user.is_demo_account && <Badge tone="amber">Demo</Badge>}
+              </div>
+              <div className="ml-auto flex items-center gap-1">
+                {scope === "owner" && <Link href="/dashboard#check-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "whitespace-nowrap")}>Check in now</Link>}
+                <Button type="button" ref={paletteTrigger} variant="ghost" aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K" className="h-11 px-2 sm:min-h-11"
+                  onClick={() => { paletteFocus.current = paletteTrigger.current; setPaletteOpen(true); }}>
+                  <Search aria-hidden className="size-4" />
+                  <kbd aria-hidden="true" className="hidden font-sans text-xs tracking-wide text-ink-muted lg:inline">Ctrl + K</kbd>
+                </Button>
+                <PortalNotices notices={notices} unread={unreadCount} />
+                <AccessibilityControls className="hidden xl:flex" />
+                <div className="hidden md:block"><ThemeControl /></div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild><IconButton type="button" aria-label="Account menu"><Users aria-hidden className="size-4" /></IconButton></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>{user.full_name}</DropdownMenuLabel>
+                    <DropdownMenuItem asChild><Link href="/dashboard/settings">Profile and security</Link></DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem disabled={signingOut} onSelect={() => { void signOut(); }}><LogOut aria-hidden className="size-4" />Sign out</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
-          </dialog>
-        )}
+          </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {children}
-        </main>
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-(--content-width) flex-1 px-(--gutter) pb-24 pt-5 lg:pb-8" key={selection?.estateId ?? "workspace"}>
+            <OfflineNotice />
+            {children}
+          </main>
+
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <nav aria-label="Mobile shortcuts" className="de-glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 gap-0.5 border-t px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
+              {compactMobileLinks.map(({ href, label, icon: Icon }) => {
+                const sections = scope === "owner" ? mobileRouteGroups[label as keyof typeof mobileRouteGroups] : undefined;
+                const current = sections ? sections.some((section) => isCurrent(pathname, section)) : isCurrent(pathname, href);
+                return (
+                  <Link key={href} href={href} aria-current={current ? "page" : undefined} className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-md text-[12px] text-ink-muted", current && "bg-accent-soft font-semibold text-accent")}>
+                    <Icon aria-hidden className="size-4" />{label}
+                  </Link>
+                );
+              })}
+              <SheetTrigger asChild>
+                <button type="button" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-md text-[12px] text-ink-muted" aria-label="Toggle navigation menu">
+                  <Ellipsis aria-hidden className="size-4" />Menu
+                </button>
+              </SheetTrigger>
+            </nav>
+            <SheetContent side="bottom" heading="Navigation" className="max-h-[85dvh] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden">
+              {user.is_demo_account && <Badge tone="amber">Demo</Badge>}
+              {contextMenu()}
+              <ThemeControl className="md:hidden" />
+              <div className="grid gap-4 sm:grid-cols-2">{groupLinks(false, true)}</div>
+            </SheetContent>
+          </Sheet>
+        </div>
       </div>
-    </div>
+
+      {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} focusTarget={paletteFocus} />}
+    </EstateSelection.Provider>
   );
+}
+
+function FolderIcon({ scope }: { scope: EstateScope }) {
+  const Icon = scope === "owner" ? Vault : scope === "beneficiary" ? Users : ShieldCheck;
+  return <Icon aria-hidden className="size-4 shrink-0" />;
 }

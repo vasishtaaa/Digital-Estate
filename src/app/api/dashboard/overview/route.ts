@@ -1,20 +1,23 @@
+import { jsonError, jsonOk, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
-import { jsonError, jsonOk, requireApiAuth } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { calculateEstateReadiness } from "@/lib/services/readiness";
-import { buildScopedTrustGraph } from "@/lib/services/trust-graph";
 import { ASSET_CATEGORY_LABELS } from "@/types/database";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+function overviewResponse(data: unknown) {
+  const response = jsonOk(data);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
 
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const estateId = req.nextUrl.searchParams.get("estateId");
   const estate = estateId
     ? await requireEstateOwner(estateId, auth.user).catch(() => null)
     : await getPrimaryEstateForOwner(auth.user.id);
 
+  if (!estate && !estateId) return overviewResponse({ estate: null });
   if (!estate) return jsonError("Forbidden.", 403);
 
   const repo = getDbRepo();
@@ -27,10 +30,7 @@ export async function GET(req: NextRequest) {
     checkinSettings,
     requests,
     emergencyCard,
-    notifications,
     auditLogs,
-    trustGraph,
-    annualReviewRecord,
   ] = await Promise.all([
     repo.listAssetsByEstate(estate.id),
     repo.listAssetFilesByEstate(estate.id),
@@ -40,10 +40,7 @@ export async function GET(req: NextRequest) {
     repo.getCheckinSettingsByEstate(estate.id),
     repo.listAccessRequestsByEstate(estate.id),
     repo.getEmergencyCardByEstate(estate.id),
-    repo.listNotificationsByUser(auth.user.id),
     repo.listAuditLogs({ estateId: estate.id, limit: 12 }),
-    buildScopedTrustGraph(estate.id, auth.user),
-    repo.getEstateFeatureRecord(estate.id, "annual_review", "annual"),
   ]);
 
   const readiness = calculateEstateReadiness({
@@ -101,20 +98,7 @@ export async function GET(req: NextRequest) {
       href: "/dashboard/verifiers",
     });
   }
-  const reviewedAt =
-    typeof annualReviewRecord?.payload.lastReviewedAt === "string"
-      ? Date.parse(annualReviewRecord.payload.lastReviewedAt)
-      : Date.parse(estate.created_at);
-  if (!Number.isFinite(reviewedAt) || Date.now() - reviewedAt >= 365 * 86_400_000) {
-    pendingActions.push({
-      id: "annual-review",
-      title: "Annual plan health review is due",
-      severity: "warning",
-      href: "/dashboard/annual-review",
-    });
-  }
-
-  return jsonOk({
+  return overviewResponse({
     user: {
       id: auth.user.id,
       full_name: auth.user.full_name,
@@ -133,16 +117,17 @@ export async function GET(req: NextRequest) {
       acceptedBeneficiaries: beneficiaries.filter((b) => b.status === "accepted").length,
       totalVerifiers: verifiers.filter((v) => v.status !== "revoked").length,
       acceptedVerifiers: verifiers.filter((v) => v.status === "accepted").length,
-      unreadNotifications: notifications.filter((n) => !n.is_read).length,
     },
     readiness,
     checkinSettings,
+    releaseWaitingUntil: requests
+      .flatMap((request) => request.status === "approved" && request.waiting_period_ends_at ? [request.waiting_period_ends_at] : [])
+      .sort((first, second) => Date.parse(first) - Date.parse(second))[0] ?? null,
     categoryDistribution: Array.from(categoryCounts.entries()).map(([name, count]) => ({
       name,
       count,
     })),
     pendingActions,
     recentActivity: auditLogs,
-    trustGraph,
   });
-}
+});

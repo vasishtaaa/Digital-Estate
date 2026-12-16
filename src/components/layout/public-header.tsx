@@ -1,13 +1,12 @@
 "use client";
 
+import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
-import { useTheme } from "@/components/providers/theme-provider";
-import { useAccessibility } from "@/components/providers/accessibility-provider";
-import { AccessibilityControls } from "@/components/ui/accessibility-controls";
-import type { MessageKey } from "@/i18n/messages";
+import { ThemeControl } from "@/components/layout/theme-control";
 
 
 const NAV_LINKS = [
@@ -15,15 +14,16 @@ const NAV_LINKS = [
   { href: "/how-it-works", label: "howItWorksLink" },
   { href: "/security", label: "securityPrivacyLink" },
 
-] as const satisfies ReadonlyArray<{ href: string; label: MessageKey }>;
+] as const;
 
-export function PublicHeader() {
-  const { theme, toggleTheme } = useTheme();
+export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
   const { t } = useAccessibility();
   const menuButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
   return (
+    <>
+    {showSkip && <a href="#main" className="sr-only z-[80] focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:rounded-lg focus:bg-surface focus:p-3">Skip to content</a>}
     <header
       onKeyDown={(event) => {
         if (open && event.key === "Escape") {
@@ -31,10 +31,10 @@ export function PublicHeader() {
           menuButton.current?.focus();
         }
       }}
-      className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]">
-      <div className="mx-auto flex h-[74px] max-w-6xl items-center justify-between px-4 sm:px-6 lg:h-16">
-        <Link href="/" aria-label="DigitalEstate home">
-          <DigitalEstateLogo size={40} className="max-[350px]:[&>span]:hidden" />
+      className="de-glass sticky top-0 z-40 border-b">
+      <div className="mx-auto flex h-[4.25rem] max-w-[84rem] items-center justify-between px-[clamp(1rem,4vw,4rem)]">
+        <Link href="/" className="shrink-0 whitespace-nowrap">
+          <DigitalEstateLogo className="max-[350px]:[&>span]:sr-only max-[420px]:[&>span>span:last-child]:sr-only" />
         </Link>
 
         <nav className="hidden xl:flex items-center gap-7">
@@ -42,7 +42,7 @@ export function PublicHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="text-sm text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
+              className="text-sm text-ink-muted hover:text-ink motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]"
             >
               {t(item.label)}
             </Link>
@@ -50,37 +50,23 @@ export function PublicHeader() {
         </nav>
 
         <div className="hidden xl:flex items-center gap-2.5">
-          <AccessibilityControls className="mr-2" />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="h-12 w-12 rounded-2xl border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent)]"
-            aria-label={t("switchColorMode")}
-          >
-            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded-lg border border-[var(--border)] text-sm font-semibold hover:border-[var(--accent)] hover:text-[var(--accent)]">{t("signIn")}</Link>
-          <Link href="/register" className="bg-[var(--accent)] text-[#0B0B0C] inline-flex px-4 min-h-11 items-center justify-center rounded-lg text-sm font-bold hover:bg-[var(--text-primary)] hover:text-[var(--bg)]">{t("createEstateButton")}</Link>
+          <AccessibilityControls />
+          <ThemeControl />
+          <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-semibold">{t("signIn")}</Link>
+          <Link href="/register" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]">{t("createYourVault")}</Link>
         </div>
 
-        <div className="flex xl:hidden items-center gap-2">
-          <Link href="/login" className="inline-flex min-h-12 items-center rounded-xl border border-[var(--border)] px-3.5 text-base font-semibold hover:border-[var(--accent)] hover:text-[var(--accent)]">{t("signIn")}</Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="h-12 w-12 rounded-2xl border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--accent)]"
-            aria-label={t("switchColorMode")}
-          >
-            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
+        <div className="flex xl:hidden items-center gap-1.5">
+          <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-[var(--border)] px-3 text-sm font-semibold hover:bg-[var(--surface-muted)]">{t("signIn")}</Link>
+          <ThemeControl />
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="h-12 w-12 rounded-xl border border-[var(--border)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            className="h-9 w-9 rounded-lg border border-[var(--border)] flex items-center justify-center text-[var(--text-primary)]"
             ref={menuButton}
             aria-controls="public-menu"
             aria-expanded={open}
-            aria-label={t("toggleNavigationMenu")}
+            aria-label="Toggle navigation menu"
           >
             <span className="relative size-4" aria-hidden>
               <Menu className={`absolute inset-0 size-4 motion-safe:transition-all ${open ? "rotate-90 opacity-0" : ""}`} />
@@ -92,30 +78,31 @@ export function PublicHeader() {
 
       <nav
         id="public-menu"
-        aria-label={t("navigation")}
+        aria-label="Mobile navigation"
         aria-hidden={!open}
         inert={!open}
         className={`grid xl:hidden motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-250 ease-out ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
       >
         <div className="overflow-hidden">
-          <div className="max-h-[calc(100dvh-4rem)] overflow-auto border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-            <AccessibilityControls className="border-b border-[var(--border)] pb-3" />
+          <div className="max-h-[calc(100dvh-4.25rem)] overflow-auto border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+            <AccessibilityControls />
             {NAV_LINKS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className="flex items-center min-h-11 text-sm text-[var(--text-primary)] hover:text-[var(--accent-text)]"
+                className="flex items-center min-h-11 text-sm text-[var(--text-primary)]"
               >
                 {t(item.label)}
               </Link>
             ))}
             <div className="pt-2 flex gap-2 border-t border-[var(--border)]">
-              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-[var(--accent)] text-[#0B0B0C] py-3 text-center font-bold">{t("createEstateButton")}</Link>
+              <Link href="/register" onClick={() => setOpen(false)} className="flex-1 rounded-lg bg-accent py-3 text-center font-semibold text-on-accent hover:bg-accent-hover">{t("createYourVault")}</Link>
             </div>
           </div>
         </div>
       </nav>
     </header>
+    </>
   );
 }

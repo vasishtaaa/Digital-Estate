@@ -1,13 +1,12 @@
 import crypto from "node:crypto";
-import { jsonError, jsonOk, mapServiceErrorToStatus, requireApiAuth } from "@/lib/api/http";
+import { jsonError, jsonOk, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { delegationRecordSchema } from "@/lib/validation/feature-schemas";
 
-export async function GET() {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const GET = withRateLimit("default.read", async (auth) => {
 
   try {
+    if (!auth.user.email_verified) return jsonError("Verify your email first.", 403);
     const email = auth.user.email.trim().toLowerCase();
     const emailKey = crypto.createHash("sha256").update(email).digest("hex");
     const repo = getDbRepo();
@@ -62,9 +61,6 @@ export async function GET() {
     tasks.sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
     return jsonOk({ tasks });
   } catch (error) {
-    return jsonError(
-      error instanceof Error ? error.message : "Failed to load delegated tasks.",
-      mapServiceErrorToStatus(error)
-    );
+    return toErrorResponse(error);
   }
-}
+});

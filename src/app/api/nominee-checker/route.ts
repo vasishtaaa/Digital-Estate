@@ -1,12 +1,10 @@
 import { NextRequest } from "next/server";
-import { jsonError, jsonOk, mapServiceErrorToStatus, requireApiAuth } from "@/lib/api/http";
+import { jsonError, jsonOk, toErrorResponse, withRateLimit } from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
 import { getPrimaryEstateForOwner, requireEstateOwner } from "@/lib/services/access-control";
 import { findNomineeMismatches } from "@/lib/services/feature-templates";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
 
   try {
     const estateId = req.nextUrl.searchParams.get("estateId");
@@ -48,9 +46,6 @@ export async function GET(req: NextRequest) {
       mismatches,
     });
   } catch (error) {
-    return jsonError(
-      error instanceof Error ? error.message : "Could not check nominees.",
-      mapServiceErrorToStatus(error)
-    );
+    return toErrorResponse(error);
   }
-}
+});

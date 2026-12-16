@@ -1,3 +1,7 @@
+import type { AuditPosition } from "../api/audit-page";
+import { summaryOrder, type SummaryRows, type SummaryRow } from "./beneficiary-summary";
+import { Conflict, Forbidden, NotFound, Validation } from "@/lib/errors";
+import { encryptMetadata } from "../security/asset-metadata";
 import crypto from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
@@ -31,6 +35,7 @@ import type {
   AuditLogEntry,
   Beneficiary,
   CheckinHistoryItem,
+  CheckinConfiguration,
   CheckinSettings,
   EmergencyCard,
   EstateFeatureRecord,
@@ -49,6 +54,17 @@ import type {
 
 const admin = () => createSupabaseAdminClient();
 
+function workflowError(error: { code?: string } | null) {
+  switch (error?.code) {
+    case "PT400": return new Validation("Invalid workflow input.");
+    case "PT403": return new Forbidden("Permission denied for this action.");
+    case "PT404": return new NotFound("Record not found.");
+    case "23505":
+    case "PT409": return new Conflict("The record no longer permits this action.");
+    default: return error ?? new Error("Missing workflow response.");
+  }
+}
+
 function unwrap<T>(data: T | null, error: { message: string } | null, msg: string): T {
   if (error || data == null) {
     throw new Error(`${msg}: ${error?.message ?? "No data returned"}`);
@@ -57,6 +73,24 @@ function unwrap<T>(data: T | null, error: { message: string } | null, msg: strin
 }
 
 export const supabaseRepo = {
+  async stageMfa(id: string, secret: string) {
+    const { data, error } = await admin().from("profiles").update({ mfa_pending_secret_encrypted: secret })
+      .eq("id", id).eq("mfa_enabled", false).select("id").maybeSingle();
+    if (error) throw error;
+    return !!data;
+  },
+  async consumeMfaStep(id: string, secret: string, step: number, action: "enable" | "login" | "disable") {
+    const enabling = action === "enable";
+    const { data, error } = await admin().from("profiles").update({
+      mfa_last_used_step: step, mfa_enabled: action !== "disable",
+      mfa_secret_encrypted: action === "disable" ? null : secret,
+      mfa_pending_secret_encrypted: null, failed_login_attempts: 0, locked_until: null,
+    }).eq("id", id).eq("mfa_enabled", !enabling)
+      .eq(enabling ? "mfa_pending_secret_encrypted" : "mfa_secret_encrypted", secret)
+      .or(`mfa_last_used_step.is.null,mfa_last_used_step.lt.${step}`).select("id").maybeSingle();
+    if (error) throw error;
+    return !!data;
+  },
   async getProfileById(id: string): Promise<Profile | null> {
     const { data } = await admin().from("profiles").select("*").eq("id", id).maybeSingle();
     return data ? mapProfile(data) : null;
@@ -65,7 +99,7 @@ export const supabaseRepo = {
     const { data } = await admin()
       .from("profiles")
       .select("*")
-      .ilike("email", email)
+      .eq("email", email.toLowerCase())
       .maybeSingle();
     return data ? mapProfile(data) : null;
   },
@@ -110,8 +144,6 @@ export const supabaseRepo = {
       phone: string | null;
       account_status: "active" | "suspended" | "locked";
       email_verified: boolean;
-      mfa_enabled: boolean;
-      mfa_secret_encrypted: string | null;
       failed_login_attempts: number;
       locked_until: string | null;
     }>
@@ -126,6 +158,12 @@ export const supabaseRepo = {
     return data ? mapProfile(data) : null;
   },
 
+  async getPrimaryEstateByOwner(ownerId: string): Promise<Estate | null> {
+    const { data, error } = await admin().from("estates").select("*")
+      .eq("owner_id", ownerId).eq("is_primary", true).maybeSingle();
+    if (error) throw error;
+    return data ? mapEstate(data) : null;
+  },
   async listEstatesByOwner(ownerId: string): Promise<Estate[]> {
     const { data } = await admin()
       .from("estates")
@@ -150,6 +188,7 @@ export const supabaseRepo = {
     owner_id: string;
     name: string;
     description?: string;
+    is_primary?: boolean;
     is_demo?: boolean;
   }): Promise<Estate> {
     const { data, error } = await admin()
@@ -159,11 +198,21 @@ export const supabaseRepo = {
         owner_id: input.owner_id,
         name: input.name,
         description: input.description ?? "",
+        is_primary: input.is_primary ?? false,
         is_demo: input.is_demo ?? false,
       })
       .select("*")
       .single();
     return mapEstate(unwrap(data, error, "Failed to create estate"));
+  },
+  async reserveStorage(id: string, bytes: number) {
+    const { data, error } = await admin().rpc("reserve_storage", { estate: id, bytes });
+    if (error) throw error;
+    return data === true;
+  },
+  async releaseStorage(id: string, bytes: number) {
+    const { error } = await admin().rpc("release_storage", { estate: id, bytes });
+    if (error) throw error;
   },
   async updateEstate(
     id: string,
@@ -199,9 +248,10 @@ export const supabaseRepo = {
   async createAsset(
     input: Omit<Asset, "id" | "created_at" | "updated_at"> & { id?: string }
   ): Promise<Asset> {
+    const id = input.id ?? crypto.randomUUID();
     const { data, error } = await admin()
       .from("assets")
-      .insert({ ...input, id: input.id ?? crypto.randomUUID() })
+      .insert({ ...input, ...encryptMetadata(input.estate_id, id, input), id, metadata_encrypted: true })
       .select("*")
       .single();
     return mapAsset(unwrap(data, error, "Failed to create asset"));
@@ -210,9 +260,21 @@ export const supabaseRepo = {
     id: string,
     patch: Partial<Omit<Asset, "id" | "estate_id" | "owner_id" | "created_at" | "updated_at">>
   ): Promise<Asset | null> {
+    const prior = await admin().from("assets").select("*").eq("id", id).maybeSingle();
+    if (prior.error) throw prior.error;
+    if (!prior.data) return null;
+    const estate = prior.data.estate_id;
+    if (!prior.data.metadata_encrypted) {
+      // The first concurrent writer migrates all legacy fields. Each writer then applies its own sparse patch.
+      const migration = await admin().from("assets")
+        .update({ ...encryptMetadata(estate, id, mapAsset(prior.data)), metadata_encrypted: true })
+        .eq("id", id).eq("metadata_encrypted", false);
+      if (migration.error) throw migration.error;
+    }
+    patch = { ...patch, ...encryptMetadata(estate, id, patch) };
     const { data, error } = await admin()
       .from("assets")
-      .update(patch)
+      .update(Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)))
       .eq("id", id)
       .select("*")
       .maybeSingle();
@@ -241,11 +303,12 @@ export const supabaseRepo = {
     return (data ?? []).map(mapAssetFile);
   },
   async getAssetFileById(id: string): Promise<AssetFile | null> {
-    const { data } = await admin()
+    const { data, error } = await admin()
       .from("asset_files")
       .select("*")
       .eq("id", id)
       .maybeSingle();
+    if (error) throw error;
     return data ? mapAssetFile(data) : null;
   },
   async createAssetFile(
@@ -259,7 +322,8 @@ export const supabaseRepo = {
     return mapAssetFile(unwrap(data, error, "Failed to save asset file metadata"));
   },
   async deleteAssetFile(id: string): Promise<void> {
-    await admin().from("asset_files").delete().eq("id", id);
+    const { error } = await admin().from("asset_files").delete().eq("id", id);
+    if (error) throw error;
   },
 
   async listBeneficiariesByEstate(estateId: string): Promise<Beneficiary[]> {
@@ -270,11 +334,21 @@ export const supabaseRepo = {
       .order("created_at", { ascending: true });
     return (data ?? []).map(mapBeneficiary);
   },
-  async listBeneficiariesByUser(userId: string, email: string): Promise<Beneficiary[]> {
+  async beneficiarySummary<K extends keyof SummaryRows>(view: K, userId: string): Promise<SummaryRow<K>[]> {
+    const rows: SummaryRow<K>[] = [];
+    for (;;) {
+      const { data, error } = await admin().from(view).select("*").eq("user_id", userId)
+        .order("beneficiary_id").order(summaryOrder[view]).range(rows.length, rows.length + 499);
+      if (error) throw error;
+      rows.push(...(data ?? []) as SummaryRow<K>[]);
+      if (!data || data.length < 500) return rows;
+    }
+  },
+  async listBeneficiariesByUser(userId: string): Promise<Beneficiary[]> {
     const { data } = await admin()
       .from("beneficiaries")
       .select("*")
-      .or(`user_id.eq.${userId},email.ilike.${email}`);
+      .eq("user_id", userId);
     return (data ?? []).map(mapBeneficiary);
   },
   async getBeneficiaryById(id: string): Promise<Beneficiary | null> {
@@ -302,6 +376,14 @@ export const supabaseRepo = {
       .single();
     return mapBeneficiary(unwrap(data, error, "Failed to create beneficiary"));
   },
+  async updateBeneficiaryIfStatus(id: string, expectedStatus: Beneficiary["status"], patch: Partial<{
+      user_id: string | null;
+      status: Beneficiary["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>) {
+    return this.updateBeneficiary(id, patch, expectedStatus);
+  },
   async updateBeneficiary(
     id: string,
     patch: Partial<{
@@ -309,14 +391,13 @@ export const supabaseRepo = {
       status: Beneficiary["status"];
       accepted_at: string | null;
       revoked_at: string | null;
-    }>
+    }>,
+    expectedStatus?: Beneficiary["status"]
   ): Promise<Beneficiary | null> {
-    const { data } = await admin()
-      .from("beneficiaries")
-      .update(patch)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+    let query = admin().from("beneficiaries").update(patch).eq("id", id);
+    if (expectedStatus !== undefined) query = query.eq("status", expectedStatus);
+    const { data, error } = await query.select("*").maybeSingle();
+    if (error) throw error;
     return data ? mapBeneficiary(data) : null;
   },
 
@@ -328,11 +409,11 @@ export const supabaseRepo = {
       .order("created_at", { ascending: true });
     return (data ?? []).map(mapVerifier);
   },
-  async listVerifiersByUser(userId: string, email: string): Promise<TrustedVerifier[]> {
+  async listVerifiersByUser(userId: string): Promise<TrustedVerifier[]> {
     const { data } = await admin()
       .from("trusted_verifiers")
       .select("*")
-      .or(`user_id.eq.${userId},email.ilike.${email}`);
+      .eq("user_id", userId);
     return (data ?? []).map(mapVerifier);
   },
   async getVerifierById(id: string): Promise<TrustedVerifier | null> {
@@ -360,6 +441,14 @@ export const supabaseRepo = {
       .single();
     return mapVerifier(unwrap(data, error, "Failed to appoint verifier"));
   },
+  async updateVerifierIfStatus(id: string, expectedStatus: TrustedVerifier["status"], patch: Partial<{
+      user_id: string | null;
+      status: TrustedVerifier["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>) {
+    return this.updateVerifier(id, patch, expectedStatus);
+  },
   async updateVerifier(
     id: string,
     patch: Partial<{
@@ -367,14 +456,13 @@ export const supabaseRepo = {
       status: TrustedVerifier["status"];
       accepted_at: string | null;
       revoked_at: string | null;
-    }>
+    }>,
+    expectedStatus?: TrustedVerifier["status"]
   ): Promise<TrustedVerifier | null> {
-    const { data } = await admin()
-      .from("trusted_verifiers")
-      .update(patch)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+    let query = admin().from("trusted_verifiers").update(patch).eq("id", id);
+    if (expectedStatus !== undefined) query = query.eq("status", expectedStatus);
+    const { data, error } = await query.select("*").maybeSingle();
+    if (error) throw error;
     return data ? mapVerifier(data) : null;
   },
 
@@ -382,7 +470,7 @@ export const supabaseRepo = {
     const { data } = await admin()
       .from("invitations")
       .select("*")
-      .ilike("invitee_email", email)
+      .eq("invitee_email", email.toLowerCase())
       .order("created_at", { ascending: false });
     return (data ?? []).map(mapInvitation);
   },
@@ -423,19 +511,36 @@ export const supabaseRepo = {
       .single();
     return mapInvitation(unwrap(data, error, "Failed to create invitation"));
   },
-  async updateInvitation(
-    id: string,
-    patch: Partial<{ status: Invitation["status"]; responded_at: string | null }>
-  ): Promise<Invitation | null> {
-    const { data } = await admin()
-      .from("invitations")
-      .update(patch)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+  async cancelPendingInvitationsForTarget(id: string) {
+    const { error } = await admin().from("invitations").update({ status: "revoked" })
+      .eq("target_record_id", id).eq("status", "pending");
+    if (error) throw error;
+  },
+  async reinviteRole(table: "beneficiaries" | "trusted_verifiers", id: string,
+    input: Pick<Beneficiary, "full_name" | "relationship" | "user_id" | "estate_id">) {
+    const now = new Date().toISOString();
+    const { data: row, error } = await admin().from(table).update({
+      status: "invited", accepted_at: null, revoked_at: null, invited_at: now,
+      full_name: input.full_name, relationship: input.relationship, user_id: input.user_id,
+    }).eq("id", id).eq("estate_id", input.estate_id).in("status", ["declined", "revoked"]).select("*").maybeSingle();
+    if (error) throw error;
+    if (!row) return null;
+    return table === "beneficiaries" ? mapBeneficiary(row) : mapVerifier(row);
+  },
+  async updateInvitationIfPending(id: string, status: "accepted" | "declined" | "expired", userId: string) {
+    const { data, error } = await admin().rpc("respond_pending_invitation", {
+      p_id: id, p_status: status, p_user: userId,
+    });
+    if (error) throw workflowError(error);
     return data ? mapInvitation(data) : null;
   },
 
+  async getAssetPermissionById(id: string) {
+    const { data, error } = await admin().from("asset_permissions").select("*")
+      .eq("id", id).is("revoked_at", null).maybeSingle();
+    if (error) throw error;
+    return data ? mapAssetPermission(data) : null;
+  },
   async listAssetPermissionsByEstate(estateId: string): Promise<AssetPermission[]> {
     const { data } = await admin()
       .from("asset_permissions")
@@ -474,11 +579,13 @@ export const supabaseRepo = {
       .single();
     return mapAssetPermission(unwrap(data, error, "Failed to update permission"));
   },
-  async revokeAssetPermission(id: string): Promise<void> {
-    await admin()
+  async revokeAssetPermission(id: string, estateId: string): Promise<boolean> {
+    const { data, error } = await admin()
       .from("asset_permissions")
       .update({ revoked_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id).eq("estate_id", estateId).is("revoked_at", null).select("id").maybeSingle();
+    if (error) throw error;
+    return Boolean(data);
   },
 
   async getCheckinSettingsByEstate(estateId: string): Promise<CheckinSettings | null> {
@@ -488,6 +595,31 @@ export const supabaseRepo = {
       .eq("estate_id", estateId)
       .maybeSingle();
     return data ? mapCheckinSettings(data) : null;
+  },
+  async listCheckinSettingsForSweep() {
+    const rows: CheckinSettings[] = [];
+    for (;;) {
+      let query = admin().from("checkin_settings").select("*").in("status", ["active", "overdue"])
+        .order("id").limit(500);
+      if (rows.length) query = query.gt("id", rows[rows.length - 1].id);
+      const { data, error } = await query;
+      if (error) throw error;
+      if (!data?.length) return rows;
+      rows.push(...data.map(mapCheckinSettings));
+    }
+  },
+  async claimCheckin(current: CheckinSettings, next: CheckinSettings) {
+    const { data, error } = await admin().rpc("claim_checkin", {
+      p_id: current.id, p_status: current.status, p_version: current.updated_at,
+      p_due: current.next_checkin_due_at, p_count: current.reminder_sent_count,
+      p_next: next.status, p_grace: next.grace_expires_at, p_last: next.last_reminder_at ?? null,
+    });
+    if (error) throw error;
+    return data === true;
+  },
+  async saveCheckinConfiguration(config: CheckinConfiguration): Promise<CheckinSettings> {
+    const { data, error } = await admin().rpc("save_checkin_configuration", { config });
+    return mapCheckinSettings(unwrap(data, error, "Failed to save check-in configuration"));
   },
   async upsertCheckinSettings(
     input: Omit<CheckinSettings, "id" | "created_at" | "updated_at">
@@ -559,18 +691,21 @@ export const supabaseRepo = {
     >,
     assetIds: string[]
   ): Promise<AccessRequest> {
-    const { data, error } = await admin()
-      .from("access_requests")
-      .insert(input)
-      .select("*")
-      .single();
-    const created = mapAccessRequest(unwrap(data, error, "Failed to submit access request"));
-    if (assetIds.length > 0) {
-      await admin()
-        .from("request_assets")
-        .insert(assetIds.map((assetId) => ({ access_request_id: created.id, asset_id: assetId })));
-    }
-    return created;
+    const { data, error } = await admin().rpc("submit_access_request", {
+      p_request: input, p_assets: assetIds,
+    });
+    if (error?.code === "23505") throw new Conflict("An access request is already open for this asset.");
+    return mapAccessRequest(unwrap(data, error, "Failed to submit access request"));
+  },
+  async updateAccessRequestIfStatus(id: string, expectedStatus: AccessRequest["status"], patch: Partial<{
+      status: AccessRequest["status"];
+      approved_at: string | null;
+      waiting_period_ends_at: string | null;
+      access_granted_at: string | null;
+      cancelled_by_owner_at: string | null;
+      cancellation_reason: string | null;
+    }>) {
+    return this.updateAccessRequest(id, patch, expectedStatus);
   },
   async updateAccessRequest(
     id: string,
@@ -581,14 +716,13 @@ export const supabaseRepo = {
       access_granted_at: string | null;
       cancelled_by_owner_at: string | null;
       cancellation_reason: string | null;
-    }>
+    }>,
+    expectedStatus?: AccessRequest["status"]
   ): Promise<AccessRequest | null> {
-    const { data } = await admin()
-      .from("access_requests")
-      .update(patch)
-      .eq("id", id)
-      .select("*")
-      .maybeSingle();
+    let query = admin().from("access_requests").update(patch).eq("id", id);
+    if (expectedStatus !== undefined) query = query.eq("status", expectedStatus);
+    const { data, error } = await query.select("*").maybeSingle();
+    if (error) throw error;
     return data ? mapAccessRequest(data) : null;
   },
   async listRequestAssetIds(requestId: string): Promise<string[]> {
@@ -617,6 +751,13 @@ export const supabaseRepo = {
       .order("voted_at", { ascending: false });
     return (data ?? []).map(mapVerificationVote);
   },
+  async cancelAccessRequestAtomic(id: string, owner: string, reason: string) {
+    const { data, error } = await admin().rpc("cancel_access_request", {
+      p_request_id: id, p_owner_id: owner, p_reason: reason,
+    });
+    if (error || !data) throw workflowError(error);
+    return mapAccessRequest(data);
+  },
   async castVerificationVoteAtomic(input: {
     requestId: string;
     verifierUserId: string;
@@ -634,7 +775,7 @@ export const supabaseRepo = {
       p_comment: input.comment,
     });
     if (error || !data) {
-      throw new Error(error?.message ?? "Failed to record verification vote.");
+      throw workflowError(error);
     }
     const req = await this.getAccessRequestById(input.requestId);
     if (!req) throw new Error("Access request missing after vote.");
@@ -653,7 +794,7 @@ export const supabaseRepo = {
       p_grant_duration_days: input.grantDurationDays ?? 30,
     });
     if (error || !data) {
-      throw new Error(error?.message ?? "Failed to finalize access grant.");
+      throw workflowError(error);
     }
     const req = await this.getAccessRequestById(input.requestId);
     if (!req) throw new Error("Access request missing after release.");
@@ -674,24 +815,31 @@ export const supabaseRepo = {
     return (data ?? []).map(mapVerificationEvidence);
   },
   async getVerificationEvidenceById(id: string): Promise<VerificationEvidence | null> {
-    const { data } = await admin()
+    const { data, error } = await admin()
       .from("verification_evidence")
       .select("*")
       .eq("id", id)
       .maybeSingle();
+    if (error) throw error;
     return data ? mapVerificationEvidence(data) : null;
   },
   async createVerificationEvidence(
-    input: Omit<VerificationEvidence, "id" | "created_at">
+    input: Omit<VerificationEvidence, "id" | "created_at"> & { id?: string }
   ): Promise<VerificationEvidence> {
     const { data, error } = await admin()
       .from("verification_evidence")
       .insert(input)
       .select("*")
       .single();
+    if (error) throw workflowError(error);
     return mapVerificationEvidence(unwrap(data, error, "Failed to save evidence metadata"));
   },
 
+  async getAccessGrantById(id: string): Promise<AccessGrant | null> {
+    const { data, error } = await admin().from("access_grants").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? mapAccessGrant(data) : null;
+  },
   async listAccessGrantsByEstate(estateId: string): Promise<AccessGrant[]> {
     const { data } = await admin()
       .from("access_grants")
@@ -741,13 +889,21 @@ export const supabaseRepo = {
     await admin().from("access_grants").update(patch).eq("id", id);
   },
 
-  async listNotificationsByUser(userId: string): Promise<NotificationItem[]> {
-    const { data } = await admin()
-      .from("notifications")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(60);
+  async countUnreadNotifications(userId: string) {
+    const { count, error } = await admin().from("notifications")
+      .select("id", { count: "exact", head: true }).eq("user_id", userId).eq("is_read", false);
+    if (error) throw error;
+    return count ?? 0;
+  },
+  async listNotificationsByUser(userId: string, limit = 50, cursor?: AuditPosition): Promise<NotificationItem[]> {
+    let query = admin().from("notifications").select("*").eq("user_id", userId)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
+    if (cursor) {
+      const { created_at, id } = cursor;
+      query = query.or(`created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
     return (data ?? []).map(mapNotification);
   },
   async createNotification(
@@ -759,6 +915,16 @@ export const supabaseRepo = {
       .select("*")
       .single();
     return mapNotification(unwrap(data, error, "Failed to create notification"));
+  },
+  async claimFailedNotifications(before: string, now: string) {
+    const { data, error } = await admin().rpc("claim_failed_notifications", { p_before: before, p_now: now });
+    if (error) throw error;
+    return ((data ?? []) as Record<string, unknown>[]).map(mapNotification);
+  },
+  async markEmailDelivered(id: string) {
+    const { error } = await admin().from("notifications")
+      .update({ delivery_channel: "email_provider", delivery_error: null }).eq("id", id);
+    if (error) throw error;
   },
   async markNotificationRead(id: string, userId: string): Promise<void> {
     await admin()
@@ -779,21 +945,28 @@ export const supabaseRepo = {
     estateId?: string;
     actorId?: string;
     limit?: number;
+    cursor?: AuditPosition;
   }): Promise<AuditLogEntry[]> {
     let q = admin()
       .from("audit_logs")
       .select("*")
-      .order("created_at", { ascending: false })
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
       .limit(Math.min(200, filter.limit ?? 100));
     if (filter.estateId) q = q.eq("estate_id", filter.estateId);
     if (filter.actorId) q = q.eq("actor_id", filter.actorId);
-    const { data } = await q;
+    if (filter.cursor) {
+      const { created_at, id } = filter.cursor;
+      q = q.or(`created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`);
+    }
+    const { data, error } = await q;
+    if (error) throw error;
     return (data ?? []).map(mapAuditLog);
   },
   async appendAuditLog(
-    input: Omit<AuditLogEntry, "id" | "created_at">
+    input: AuditLogEntry
   ): Promise<void> {
-    await admin().from("audit_logs").insert(input);
+    const { error } = await admin().from("audit_logs").insert(input);
+    if (error) throw error;
   },
 
   async listLegacyMessagesByEstate(estateId: string): Promise<LegacyMessage[]> {
@@ -816,15 +989,16 @@ export const supabaseRepo = {
     return (data ?? []).map(mapLegacyMessage);
   },
   async getLegacyMessageById(id: string): Promise<LegacyMessage | null> {
-    const { data } = await admin()
+    const { data, error } = await admin()
       .from("legacy_messages")
       .select("*")
       .eq("id", id)
       .maybeSingle();
+    if (error) throw error;
     return data ? mapLegacyMessage(data) : null;
   },
   async createLegacyMessage(
-    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at">
+    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at"> & { id?: string }
   ): Promise<LegacyMessage> {
     const { data, error } = await admin()
       .from("legacy_messages")
@@ -846,7 +1020,8 @@ export const supabaseRepo = {
     return data ? mapLegacyMessage(data) : null;
   },
   async deleteLegacyMessage(id: string): Promise<void> {
-    await admin().from("legacy_messages").delete().eq("id", id);
+    const { error } = await admin().from("legacy_messages").delete().eq("id", id);
+    if (error) throw error;
   },
 
   async getEmergencyCardByEstate(estateId: string): Promise<EmergencyCard | null> {

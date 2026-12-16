@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" fill="none" role="img" aria-label="DigitalEstate logo">
-  <path d="M12 58V29a20 20 0 0 1 40 0v29" stroke="#EFCB7D" stroke-width="7" stroke-linecap="round" />
-  <path d="M32 20v-8" stroke="#EFCB7D" stroke-width="5" stroke-linecap="round" />
-  <circle cx="32" cy="29" r="4" fill="#EFCB7D" />
-  <path d="M30 32h4l2 11h-8l2-11Z" fill="#EFCB7D" />
-  <text x="74" y="40" fill="#FFFFFF" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="22" font-weight="600" letter-spacing="-0.03em">DigitalEstate</text>
+  <g fill="#805918">
+    <path d="M5 62V31A27 27 0 0 1 22.5 5.73L25 15.5A17 17 0 0 0 15 31V62ZM59 62V31A27 27 0 0 0 41.5 5.73L39 15.5A17 17 0 0 1 49 31V62Z" />
+    <path d="M25 2H39L35.8 13.5H28.2Z" />
+    <path d="M30 39.03a4.5 4.5 0 1 1 4 0V46H30Z" />
+  </g>
+  <text x="74" y="34" fill="#14201B" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="650">DigitalEstate</text>
+  <text x="75" y="50" fill="#805918" font-family="Inter, system-ui, sans-serif" font-size="10" font-weight="500" letter-spacing="1.25">LEGACY VAULT</text>
 </svg>

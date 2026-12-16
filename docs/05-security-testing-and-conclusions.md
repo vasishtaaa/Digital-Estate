@@ -78,3 +78,50 @@ DigitalEstate demonstrates a complete, database-backed, security-focused archite
 6. Supabase Documentation, *Row Level Security, Auth SSR, and Storage Access Control*, https://supabase.com/docs
 7. PostgreSQL Global Development Group, *PostgreSQL Documentation: Row Security Policies and Explicit Locking*, https://www.postgresql.org/docs/
 8. Vercel / Next.js Documentation, *App Router, Route Handlers, and Proxy Middleware*, https://nextjs.org/docs
+
+## Required Supabase migrations
+
+Apply in order from `supabase/migrations/`. Never skip the service-role restrictions in 004.
+
+1. `001_schema.sql`
+2. `002_storage_and_rls.sql`
+3. `003_verification_engine.sql`
+4. `004_secure_workflow.sql`
+5. `005_scoped_demo.sql`
+6. `006_security_hardening.sql`
+7. `007_reuse_deleted_email.sql`
+8. `008_phase_five_features.sql`
+
+Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.
+
+### Authentication abuse controls
+Production uses persistent database counters. Only trust configured proxy hops. Registration intentionally identifies existing accounts to help users recover access. This permits limited account enumeration, mitigated by IP and email throttles. Login failures use a uniform message. A per-email ceiling of 10 requests per 15 minutes can still temporarily throttle a targeted user. Password failures no longer persist a global profile lock.
+
+### Rotating vault keys
+
+1. Back up the database, private object storage and keys together. Test restoration on a disposable copy. Pause writes for the migration.
+2. Configure the server and maintenance shell with the same `VAULT_ENCRYPTION_KEYS` JSON object mapping each historical key ID to its original 64-character hexadecimal secret. Add the new key under a fresh ID and select it with `VAULT_ENCRYPTION_KEY_ID`. The original default ID was `v1-local-master`.
+3. Set the maintenance shell's database and storage environment explicitly. SQLite uses `DIGITALESTATE_DB_PATH` and `DIGITALESTATE_STORAGE_PATH`. For Supabase supply the URL, anon key, service-role key and bucket settings. Run `npm run db:rotate-keys` from a development-dependency installation. The utility reads the process environment directly.
+4. Run it again and verify zero records rotated. Open sample documents, verification evidence, legacy letters and attachments and confirm MFA on the migrated copy. Old objects remain in private storage for recovery. A failed run can leave an unreferenced encrypted object. Keep historical keys available for backups through their retention period. Rotation of a Supabase MFA secret requires a fresh MFA sign-in.
+
+Asset descriptions, institution names and masked references use field-specific authenticated encryption. Existing plaintext remains readable and migrates on the next edit. SQL text searches cannot match encrypted values. Key rotation includes encrypted metadata.
+
+Configure a trusted clamd endpoint through `CLAMAV_HOST` and `CLAMAV_PORT` (default 3310). When configured, the application rejects an upload if scanning fails. Without the service, uploads receive format checks only. The server logs a production warning on the first upload. DOCX archives have a 64 MiB expanded limit. Database deletion releases the quota before private-object cleanup.
+
+Use the request ID from an unexpected API failure to correlate the response with the server log. Dynamic private resource routes validate UUIDs before querying the database.
+
+Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
+
+Editing the check-in schedule preserves the current deadline, reminders and grace period. Confirming a check-in starts the next interval.
+
+Registration creates the primary estate. Dashboard reads leave accounts without one empty. Migration 006 designates the earliest existing estate per owner as primary, using the estate ID to break timestamp ties. All other estates are preserved.
+
+The beneficiary overview lists released letter titles. Opening a letter checks access again and decrypts its body on demand.
+
+Local email verification links expire 24 hours after issue. Opening the link shows a confirmation button. Submitting it verifies the email address once.
+
+Public emergency card reads share a per-IP rate limit across the QR page and API. Revoked and unknown links return the same missing-card result. Successful scans record the internal card ID and timestamp in the owner’s audit history.
+
+## Legacy letter metadata
+
+The database stores letter titles and sanitized attachment filenames as plaintext metadata for the owner’s list. The body and attachment contents are encrypted. Opening a letter or downloading its attachment requires authorization and an audit entry.

@@ -1,58 +1,49 @@
+import { jsonOk, parseBodyWithSchema, toErrorResponse, withRateLimit } from "@/lib/api/http";
+import { DEFAULT_REQUEST_TTL_MS, detectUnresponsiveVerifiers, isAccessRequestExpired } from "@/lib/services/access-engine";
+import { requestFields, requestReview } from "@/lib/services/dto";
 import { NextRequest } from "next/server";
-import {
-  jsonError,
-  jsonOk,
-  mapServiceErrorToStatus,
-  parseBodyWithSchema,
-  requireApiAuth,
-} from "@/lib/api/http";
 import { getDbRepo } from "@/lib/db/repository";
-import {
-  checkAndAlertUnresponsiveVerifiers,
-  submitEmergencyAccessRequest,
-} from "@/lib/services/verification";
+import { submitEmergencyAccessRequest } from "@/lib/services/verification";
 import { createAccessRequestSchema } from "@/lib/validation/schemas";
 
-export async function GET(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const GET = withRateLimit("default.read", async (auth, req: NextRequest) => {
   const scope = req.nextUrl.searchParams.get("scope") || "all";
   const repo = getDbRepo();
 
   const [ownedEstates, benRecords, verRecords] = await Promise.all([
     repo.listEstatesByOwner(auth.user.id),
-    repo.listBeneficiariesByUser(auth.user.id, auth.user.email),
-    repo.listVerifiersByUser(auth.user.id, auth.user.email),
+    auth.user.email_verified ? repo.listBeneficiariesByUser(auth.user.id) : [],
+    auth.user.email_verified ? repo.listVerifiersByUser(auth.user.id) : [],
   ]);
 
+  const ownerVerifiers = new Map<string, Awaited<ReturnType<typeof repo.listVerifiersByEstate>>>();
   const seenIds = new Set<string>();
   const collected = [];
-
-  const unresponsiveAlerts: Array<{
-    requestId: string;
-    unresponsiveVerifiers: Array<{
-      id: string;
-      full_name: string;
-      email: string;
-      relationship: string;
-    }>;
-  }> = [];
+  const activeGrants = new Map<string, { id: string; assetId: string; expiresAt: string }[]>();
 
   if (scope === "owner" || scope === "all") {
     for (const est of ownedEstates) {
-      const alerts = await checkAndAlertUnresponsiveVerifiers(est.id);
-      unresponsiveAlerts.push(...alerts);
-      for (const r of await repo.listAccessRequestsByEstate(est.id)) {
+      const estateRequests = await repo.listAccessRequestsByEstate(est.id);
+      if (estateRequests.length) ownerVerifiers.set(est.id, await repo.listVerifiersByEstate(est.id));
+      for (const r of estateRequests) {
         if (!seenIds.has(r.id)) {
           seenIds.add(r.id);
           collected.push({ ...r, perspective: "owner" as const });
         }
       }
+      if (estateRequests.some((request) => request.status === "access_granted")) {
+        const now = Date.now();
+        for (const grant of await repo.listAccessGrantsByEstate(est.id)) {
+          if (grant.status !== "active" || Date.parse(grant.expires_at) <= now) continue;
+          const grants = activeGrants.get(grant.access_request_id) ?? [];
+          grants.push({ id: grant.id, assetId: grant.asset_id, expiresAt: grant.expires_at });
+          activeGrants.set(grant.access_request_id, grants);
+        }
+      }
     }
   }
 
-  if (scope === "beneficiary" || scope === "all") {
+  if (auth.user.email_verified && (scope === "beneficiary" || scope === "all")) {
     for (const r of await repo.listAccessRequestsByRequester(auth.user.id)) {
       if (!seenIds.has(r.id)) {
         seenIds.add(r.id);
@@ -62,7 +53,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (scope === "verifier" || scope === "all") {
-    for (const v of verRecords.filter((vr) => vr.status === "accepted")) {
+    for (const v of verRecords.filter((vr) => vr.status === "accepted" && !vr.revoked_at)) {
       for (const r of await repo.listAccessRequestsByEstate(v.estate_id)) {
         if (!seenIds.has(r.id)) {
           seenIds.add(r.id);
@@ -90,7 +81,15 @@ export async function GET(req: NextRequest) {
           ).filter(Boolean)
         : [];
       return {
-        ...item,
+        ...requestFields(item),
+        perspective: item.perspective,
+        ...(item.perspective === "owner" ? {
+          pastDeadline: isAccessRequestExpired(item, Date.now(),
+            DEFAULT_REQUEST_TTL_MS + (item.status === "approved" ? item.waiting_period_hours_snapshot * 3600000 : 0)),
+          pendingVerifiers: detectUnresponsiveVerifiers({
+            request: item, votes, verifiers: ownerVerifiers.get(item.estate_id) ?? [],
+          }).map(v => v.full_name),
+        } : {}),
         estateName: estate?.name ?? "Estate",
         estateStatus: estate?.status ?? "active",
         beneficiaryName: ben?.full_name ?? "Beneficiary",
@@ -100,33 +99,26 @@ export async function GET(req: NextRequest) {
           name: a!.name,
           category: a!.category,
         })),
-        votes,
-        evidence,
+        ...(item.perspective === "owner" ? { activeGrants: activeGrants.get(item.id) ?? [] } : {}),
+        ...requestReview(item.perspective, votes, evidence, ownerVerifiers.get(item.estate_id) ?? [], auth.user.id),
       };
     })
   );
 
   return jsonOk({
     requests: enriched,
-    unresponsiveAlerts,
     beneficiaryEstatesCount: benRecords.filter((b) => b.status === "accepted").length,
   });
-}
+});
 
-export async function POST(req: NextRequest) {
-  const auth = await requireApiAuth();
-  if (auth instanceof Response) return auth;
-
+export const POST = withRateLimit("request.submit", async (auth, req: NextRequest) => {
   const parsed = await parseBodyWithSchema(req, createAccessRequestSchema);
   if (!parsed.ok) return parsed.response;
 
   try {
     const request = await submitEmergencyAccessRequest(auth.user, parsed.data);
-    return jsonOk({ request }, 201);
+    return jsonOk({ request: requestFields(request) }, 201);
   } catch (err) {
-    return jsonError(
-      err instanceof Error ? err.message : "Failed to submit emergency request.",
-      mapServiceErrorToStatus(err)
-    );
+    return toErrorResponse(err);
   }
-}
+});

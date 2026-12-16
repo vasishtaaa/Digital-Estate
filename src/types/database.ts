@@ -73,6 +73,8 @@ export type EvidenceDocumentType =
 
 export type AccessGrantStatus = "active" | "revoked" | "expired";
 export type NotificationType =
+  | "password_reset"
+  | "email_verification"
   | "upcoming_checkin"
   | "missed_checkin"
   | "beneficiary_invitation"
@@ -97,6 +99,8 @@ export interface Profile {
   email_verified: boolean;
   mfa_enabled: boolean;
   mfa_secret_encrypted?: string | null;
+  mfa_pending_secret_encrypted?: string | null;
+  mfa_last_used_step?: number | null;
   is_demo_account: boolean;
   failed_login_attempts: number;
   locked_until: string | null;
@@ -217,6 +221,10 @@ export interface AssetPermission {
   updated_at: string;
 }
 
+export type CheckinConfiguration = Pick<CheckinSettings, "estate_id" | "owner_id" | "interval_days" |
+  "interval_preset" | "grace_period_days" | "required_verifier_approvals" | "waiting_period_hours"> &
+  { status?: "active" | "paused" };
+
 export interface CheckinSettings {
   id: string;
   estate_id: string;
@@ -230,6 +238,7 @@ export interface CheckinSettings {
   last_checkin_at: string | null;
   grace_expires_at: string | null;
   reminder_sent_count: number;
+  last_reminder_at?: string | null;
   status: CheckinStatus;
   created_at: string;
   updated_at: string;
@@ -327,7 +336,10 @@ export interface NotificationItem {
   title: string;
   message: string;
   action_url: string | null;
-  delivery_channel: "in_app" | "email_provider" | "dev_simulator";
+  delivery_channel: "in_app" | "email_provider" | "dev_simulator" | "email_failed";
+  delivery_error?: string | null;
+  retry_count?: number;
+  last_retry_at?: string | null;
   email_subject: string | null;
   email_preview: string | null;
   is_read: boolean;
@@ -336,6 +348,7 @@ export interface NotificationItem {
 }
 
 export interface AuditLogEntry {
+  integrity?: "verified" | "invalid" | "unsigned" | "unavailable";
   id: string;
   estate_id: string | null;
   actor_id: string | null;

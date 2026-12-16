@@ -1,7 +1,8 @@
-import { getDbRepo } from "@/lib/db/repository";
 import { evaluateMissedCheckinTransition } from "./access-engine";
+import { NotFound, Validation } from "@/lib/errors";
+import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "./audit";
-import { dispatchNotification } from "./notifications";
+import { safeDispatch } from "./notifications";
 import { requireEstateOwner } from "./access-control";
 import type { CheckinSettings, Profile } from "@/types/database";
 
@@ -27,16 +28,19 @@ export async function updateCheckinConfiguration(
 ): Promise<CheckinSettings> {
   const estate = await requireEstateOwner(input.estateId, owner);
   const repo = getDbRepo();
-  const existing = await repo.getCheckinSettingsByEstate(estate.id);
+
+  const eligible = (await repo.listVerifiersByEstate(estate.id))
+    .filter((v) => v.status === "invited" || v.status === "accepted");
+  if (input.requiredVerifierApprovals > eligible.length) {
+    throw new Validation("Invite enough trusted verifiers before choosing this approval count.");
+  }
 
   const intervalDays =
     input.intervalPreset === "custom"
       ? (input.customIntervalDays ?? 30)
       : (PRESET_DAYS[input.intervalPreset] ?? 30);
 
-  const nextDue = new Date(Date.now() + intervalDays * 86400 * 1000).toISOString();
-
-  const updated = await repo.upsertCheckinSettings({
+  const updated = await repo.saveCheckinConfiguration({
     estate_id: estate.id,
     owner_id: owner.id,
     interval_days: intervalDays,
@@ -44,11 +48,7 @@ export async function updateCheckinConfiguration(
     grace_period_days: input.gracePeriodDays,
     required_verifier_approvals: input.requiredVerifierApprovals,
     waiting_period_hours: input.waitingPeriodHours,
-    next_checkin_due_at: nextDue,
-    last_checkin_at: existing?.last_checkin_at ?? new Date().toISOString(),
-    grace_expires_at: null,
-    reminder_sent_count: 0,
-    status: input.status ?? "active",
+    status: input.status,
   });
 
   await repo.createCheckinHistory({
@@ -102,6 +102,7 @@ export async function confirmOwnerCheckin(
     last_checkin_at: now.toISOString(),
     grace_expires_at: null,
     reminder_sent_count: 0,
+    last_reminder_at: null,
     status: "active",
   });
 
@@ -138,47 +139,50 @@ export async function confirmOwnerCheckin(
  */
 export async function triggerVerificationWorkflowFromMissedCheckin(params: {
   estateId: string;
-  actor: Profile;
+  actor: Profile | null;
+  now?: Date;
+  snapshot?: CheckinSettings;
   stage: "missed" | "grace_expired";
   isDemoSimulation?: boolean;
 }): Promise<CheckinSettings> {
   const repo = getDbRepo();
   const estate = await repo.getEstateById(params.estateId);
-  const current = estate ? await repo.getCheckinSettingsByEstate(estate.id) : null;
-
-  const transition = evaluateMissedCheckinTransition({
-    estate,
-    settings: current,
-    stage: params.stage,
-  });
-  if (!transition.allowed || !estate || !current) {
-    throw new Error(transition.allowed ? "Check-in settings not initialized." : transition.reason);
+  if (!estate) throw new NotFound("Estate not found.");
+  const current = params.snapshot ?? await repo.getCheckinSettingsByEstate(estate.id);
+  if (!current || current.estate_id !== estate.id || current.owner_id !== estate.owner_id) {
+    throw new Validation("Invalid check-in settings.");
   }
-
-  const now = new Date();
-  if (params.stage === "missed") {
-    const updated = await repo.upsertCheckinSettings({
-      ...current,
-      next_checkin_due_at: new Date(now.getTime() - 3600 * 1000).toISOString(),
-      grace_expires_at: transition.data.graceExpiresAt,
-      reminder_sent_count: transition.data.nextReminderCount,
-      status: transition.data.nextCheckinStatus,
-    });
-
-    await repo.updateEstate(estate.id, { status: transition.data.nextEstateStatus });
+  const now = params.now ?? new Date();
+  const missed = params.stage === "missed";
+  if (current.status !== (missed ? "active" : "overdue")) return current;
+  const transition = evaluateMissedCheckinTransition({
+    estate, settings: current, stage: params.stage, nowMs: now.getTime(),
+  });
+  if (!transition.allowed) throw new Validation(transition.reason);
+  const { graceExpiresAt, nextCheckinStatus, nextReminderCount } = transition.data;
+  const updated: CheckinSettings = {
+    ...current,
+    grace_expires_at: missed ? graceExpiresAt : current.grace_expires_at,
+    status: nextCheckinStatus,
+    reminder_sent_count: nextReminderCount,
+    last_reminder_at: missed ? now.toISOString() : current.last_reminder_at,
+  };
+  if (!await repo.claimCheckin(current, updated)) {
+    return await repo.getCheckinSettingsByEstate(estate.id) ?? current;
+  }
+  if (missed) {
     await repo.createCheckinHistory({
       estate_id: estate.id,
       owner_id: estate.owner_id,
       action: params.isDemoSimulation ? "demo_simulated" : "missed",
-      notes: `${params.isDemoSimulation ? "[SIMULATED] " : ""}Check-in deadline missed. Grace period expires ${transition.data.graceExpiresAt}. No documents released.`,
-      performed_by: params.actor.id,
+      notes: `${params.isDemoSimulation ? "[SIMULATED] " : ""}Check-in deadline missed. Grace period expires ${graceExpiresAt}. No documents released.`,
+      performed_by: params.actor?.id ?? null,
     });
 
-    const owner = await repo.getProfileById(estate.owner_id);
-    await dispatchNotification({
+    await safeDispatch({
       userId: estate.owner_id,
-      userEmail: owner?.email,
       estateId: estate.id,
+      emailProfile: true,
       type: "missed_checkin",
       title: "Safety check-in missed — Grace period active",
       message: `Please confirm your safety check-in for "${estate.name}" before grace period expires.`,
@@ -187,51 +191,41 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
 
     await recordAuditEvent({
       estateId: estate.id,
-      actorId: params.actor.id,
-      actorEmail: params.actor.email,
-      actorRole: params.actor.platform_role,
+      actorId: params.actor?.id ?? null,
+      actorEmail: params.actor?.email ?? "system",
+      actorRole: params.actor?.platform_role ?? "system",
       action: params.isDemoSimulation ? "demo.simulate_missed_checkin" : "checkin.missed",
       resourceType: "estate",
       resourceId: estate.id,
       status: "success",
-      metadata: { autoReleasedDocuments: transition.data.autoReleasedDocuments },
     });
 
     return updated;
   }
 
-  // Grace period expired -> Verification Required (NEVER auto-release!)
-  const updated = await repo.upsertCheckinSettings({
-    ...current,
-    grace_expires_at: transition.data.graceExpiresAt,
-    status: transition.data.nextCheckinStatus,
+  await safeDispatch({
+    userId: estate.owner_id,
+    emailProfile: true,
+    estateId: estate.id,
+    type: "missed_checkin",
+    title: "Your check-in grace period has ended",
+    message: "Your vault is still locked. Confirm your safety and review pending requests.",
+    actionUrl: "/dashboard/checkins",
   });
 
-  await repo.updateEstate(estate.id, { status: transition.data.nextEstateStatus });
   await repo.createCheckinHistory({
     estate_id: estate.id,
     owner_id: estate.owner_id,
     action: "verification_triggered",
     notes: `${params.isDemoSimulation ? "[SIMULATED] " : ""}Grace period expired. Estate moved to Verification Required; trusted verifiers notified. Vault remains encrypted.`,
-    performed_by: params.actor.id,
-  });
-
-  const owner = await repo.getProfileById(estate.owner_id);
-  await dispatchNotification({
-    userId: estate.owner_id,
-    userEmail: owner?.email,
-    estateId: estate.id,
-    type: "missed_checkin",
-    title: `Grace period expired — Verification Required for "${estate.name}"`,
-    message: `Your check-in grace period expired. Trusted verifiers were alerted; private vault files remain encrypted.`,
-    actionUrl: "/dashboard/checkins",
+    performed_by: params.actor?.id ?? null,
   });
 
   const verifiers = (await repo.listVerifiersByEstate(estate.id)).filter(
     (v) => v.status === "accepted" && v.user_id
   );
   for (const v of verifiers) {
-    await dispatchNotification({
+    await safeDispatch({
       userId: v.user_id!,
       userEmail: v.email,
       estateId: estate.id,
@@ -244,9 +238,9 @@ export async function triggerVerificationWorkflowFromMissedCheckin(params: {
 
   await recordAuditEvent({
     estateId: estate.id,
-    actorId: params.actor.id,
-    actorEmail: params.actor.email,
-    actorRole: params.actor.platform_role,
+    actorId: params.actor?.id ?? null,
+    actorEmail: params.actor?.email ?? "system",
+    actorRole: params.actor?.platform_role ?? "system",
     action: params.isDemoSimulation
       ? "demo.simulate_grace_expired"
       : "checkin.verification_triggered",

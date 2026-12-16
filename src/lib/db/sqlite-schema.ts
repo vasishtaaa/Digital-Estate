@@ -1,3 +1,22 @@
+export const NOTIFICATION_DDL = `CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  estate_id TEXT REFERENCES estates(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  action_url TEXT,
+  delivery_channel TEXT NOT NULL DEFAULT 'in_app' CHECK (delivery_channel IN ('in_app', 'email_provider', 'dev_simulator', 'email_failed')),
+  email_subject TEXT,
+  email_preview TEXT,
+  delivery_error TEXT,
+  retry_count INTEGER NOT NULL DEFAULT 0,
+  last_retry_at TEXT,
+  is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+  read_at TEXT,
+  created_at TEXT NOT NULL
+);`;
+
 export const SQLITE_DDL = `
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
@@ -13,6 +32,8 @@ CREATE TABLE IF NOT EXISTS profiles (
   email_verified INTEGER NOT NULL DEFAULT 0 CHECK (email_verified IN (0, 1)),
   mfa_enabled INTEGER NOT NULL DEFAULT 0 CHECK (mfa_enabled IN (0, 1)),
   mfa_secret_encrypted TEXT,
+  mfa_pending_secret_encrypted TEXT,
+  mfa_last_used_step INTEGER,
   is_demo_account INTEGER NOT NULL DEFAULT 0 CHECK (is_demo_account IN (0, 1)),
   failed_login_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_login_attempts >= 0),
   locked_until TEXT,
@@ -25,6 +46,7 @@ CREATE TABLE IF NOT EXISTS local_auth_credentials (
   password_hash TEXT NOT NULL,
   password_salt TEXT NOT NULL,
   email_verification_token_hash TEXT,
+  email_verification_expires_at TEXT,
   reset_token_hash TEXT,
   reset_token_expires_at TEXT,
   created_at TEXT NOT NULL,
@@ -35,6 +57,7 @@ CREATE TABLE IF NOT EXISTS local_sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
+  last_seen_at TEXT,
   user_agent TEXT NOT NULL DEFAULT '',
   ip_address TEXT NOT NULL DEFAULT '',
   mfa_verified INTEGER NOT NULL DEFAULT 1 CHECK (mfa_verified IN (0, 1)),
@@ -46,6 +69,7 @@ CREATE TABLE IF NOT EXISTS local_sessions (
 CREATE INDEX IF NOT EXISTS idx_local_sessions_user_id ON local_sessions(user_id);
 
 CREATE TABLE IF NOT EXISTS estates (
+  is_primary INTEGER NOT NULL DEFAULT 0 CHECK(is_primary IN (0,1)),
   id TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -74,6 +98,7 @@ CREATE TABLE IF NOT EXISTS assets (
   ),
   description TEXT NOT NULL DEFAULT '',
   institution_name TEXT NOT NULL DEFAULT '',
+  metadata_encrypted INTEGER NOT NULL DEFAULT 0 CHECK (metadata_encrypted IN (0,1)),
   masked_reference TEXT NOT NULL DEFAULT '',
   estimated_value REAL CHECK (estimated_value IS NULL OR estimated_value >= 0),
   currency TEXT NOT NULL DEFAULT 'USD',
@@ -189,6 +214,7 @@ CREATE TABLE IF NOT EXISTS checkin_settings (
   next_checkin_due_at TEXT NOT NULL,
   last_checkin_at TEXT,
   grace_expires_at TEXT,
+  last_reminder_at TEXT,
   reminder_sent_count INTEGER NOT NULL DEFAULT 0 CHECK (reminder_sent_count >= 0),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'overdue', 'grace_expired', 'verification_triggered')),
   created_at TEXT NOT NULL,
@@ -288,21 +314,7 @@ CREATE TABLE IF NOT EXISTS access_grants (
   UNIQUE (access_request_id, beneficiary_id, asset_id)
 );
 
-CREATE TABLE IF NOT EXISTS notifications (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  estate_id TEXT REFERENCES estates(id) ON DELETE CASCADE,
-  type TEXT NOT NULL,
-  title TEXT NOT NULL,
-  message TEXT NOT NULL,
-  action_url TEXT,
-  delivery_channel TEXT NOT NULL DEFAULT 'in_app' CHECK (delivery_channel IN ('in_app', 'email_provider', 'dev_simulator')),
-  email_subject TEXT,
-  email_preview TEXT,
-  is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
-  read_at TEXT,
-  created_at TEXT NOT NULL
-);
+${NOTIFICATION_DDL}
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id TEXT PRIMARY KEY,
@@ -404,4 +416,83 @@ CREATE TABLE IF NOT EXISTS misuse_reports (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TRIGGER IF NOT EXISTS assets_owner_insert
+BEFORE INSERT ON assets
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS assets_owner_update
+BEFORE UPDATE OF estate_id, owner_id ON assets
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS beneficiaries_owner_insert
+BEFORE INSERT ON beneficiaries
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS beneficiaries_owner_update
+BEFORE UPDATE OF estate_id, owner_id ON beneficiaries
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS trusted_verifiers_owner_insert
+BEFORE INSERT ON trusted_verifiers
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS trusted_verifiers_owner_update
+BEFORE UPDATE OF estate_id, owner_id ON trusted_verifiers
+WHEN NOT EXISTS (SELECT 1 FROM estates WHERE id=NEW.estate_id AND owner_id=NEW.owner_id)
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TRIGGER IF NOT EXISTS prevent_estate_owner_mismatch
+BEFORE UPDATE OF owner_id ON estates WHEN NEW.owner_id <> OLD.owner_id AND (
+  EXISTS (SELECT 1 FROM assets WHERE estate_id=OLD.id) OR
+  EXISTS (SELECT 1 FROM beneficiaries WHERE estate_id=OLD.id) OR
+  EXISTS (SELECT 1 FROM trusted_verifiers WHERE estate_id=OLD.id))
+BEGIN SELECT RAISE(ABORT, 'estate owner mismatch'); END;
+CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL);
+`;
+
+export const STORAGE_ACCOUNTING_DDL = `
+UPDATE estates SET storage_used_bytes=(SELECT COALESCE(SUM(file_size_bytes),0) FROM asset_files WHERE estate_id=estates.id)+(SELECT COALESCE(SUM(file_size_bytes),0) FROM verification_evidence WHERE estate_id=estates.id)+(SELECT COALESCE(SUM(attachment_size_bytes),0) FROM legacy_messages WHERE estate_id=estates.id);
+CREATE TRIGGER release_asset_files_bytes AFTER DELETE ON asset_files BEGIN
+  UPDATE estates SET storage_used_bytes=max(0,storage_used_bytes-coalesce(OLD.file_size_bytes,0)) WHERE id=OLD.estate_id;
+END;
+CREATE TRIGGER release_verification_evidence_bytes AFTER DELETE ON verification_evidence BEGIN
+  UPDATE estates SET storage_used_bytes=max(0,storage_used_bytes-coalesce(OLD.file_size_bytes,0)) WHERE id=OLD.estate_id;
+END;
+CREATE TRIGGER release_legacy_messages_bytes AFTER DELETE ON legacy_messages BEGIN
+  UPDATE estates SET storage_used_bytes=max(0,storage_used_bytes-coalesce(OLD.attachment_size_bytes,0)) WHERE id=OLD.estate_id;
+END;
+
+CREATE TRIGGER evidence_insert_guard BEFORE INSERT ON verification_evidence
+WHEN NOT EXISTS (SELECT 1 FROM access_requests WHERE id=NEW.access_request_id AND estate_id=NEW.estate_id
+  AND status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved'))
+  OR (SELECT count(*) FROM verification_evidence WHERE access_request_id=NEW.access_request_id)>=10
+BEGIN
+  SELECT RAISE(ABORT,'Evidence upload limit reached or request closed');
+END;
+`;
+
+export const BENEFICIARY_SUMMARY_DDL = `
+CREATE VIEW IF NOT EXISTS beneficiary_estate_summary AS
+SELECT b.user_id,b.id AS beneficiary_id,b.status AS membership_status,b.relationship,
+  e.id AS estate_id,e.name AS estate_name,e.status AS estate_status,p.full_name AS owner_name
+FROM beneficiaries b JOIN estates e ON e.id=b.estate_id JOIN profiles p ON p.id=e.owner_id;
+CREATE VIEW IF NOT EXISTS beneficiary_asset_summary AS
+SELECT b.user_id,b.id AS beneficiary_id,ap.id AS permission_id,a.id AS asset_id,a.estate_id,a.name,a.category,
+  a.access_conditions,ap.permission_level,a.metadata_encrypted,g.expires_at,
+  CASE WHEN g.expires_at IS NOT NULL THEN a.description END AS description,
+  CASE WHEN g.expires_at IS NOT NULL THEN a.masked_reference END AS masked_reference,
+  CASE WHEN g.expires_at IS NOT NULL THEN a.institution_name END AS institution_name
+FROM beneficiaries b JOIN asset_permissions ap ON ap.beneficiary_id=b.id AND ap.estate_id=b.estate_id
+JOIN assets a ON a.id=ap.asset_id AND a.estate_id=b.estate_id
+LEFT JOIN (SELECT beneficiary_id,asset_id,estate_id,max(expires_at) AS expires_at FROM access_grants
+  WHERE status='active' AND revoked_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') GROUP BY beneficiary_id,asset_id,estate_id) g
+  ON g.beneficiary_id=b.id AND g.asset_id=a.id AND g.estate_id=b.estate_id
+WHERE b.status='accepted' AND b.revoked_at IS NULL AND ap.revoked_at IS NULL;
+CREATE VIEW IF NOT EXISTS beneficiary_file_summary AS
+SELECT a.user_id,a.beneficiary_id,f.asset_id,f.id,f.sanitized_filename,f.mime_type,f.file_size_bytes,f.preview_safe
+FROM beneficiary_asset_summary a JOIN asset_files f ON f.asset_id=a.asset_id AND f.estate_id=a.estate_id
+WHERE a.expires_at IS NOT NULL;
+CREATE VIEW IF NOT EXISTS beneficiary_message_summary AS
+SELECT b.user_id,b.id AS beneficiary_id,m.id,m.title,m.attachment_filename,m.created_at
+FROM beneficiaries b JOIN legacy_messages m ON m.beneficiary_id=b.id AND m.estate_id=b.estate_id
+WHERE b.status='accepted' AND b.revoked_at IS NULL AND m.status='released';
 `;

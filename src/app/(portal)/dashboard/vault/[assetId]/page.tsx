@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -11,7 +11,6 @@ import {
   Save,
   Trash2,
   UploadCloud,
-  X,
 } from "lucide-react";
 import {
   Badge,
@@ -23,30 +22,33 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
-import { ASSET_CATEGORY_LABELS, type Asset, type AssetFile } from "@/types/database";
+import { ConfirmedAction } from "@/components/estate/confirmed-action";
+import { StatusPill } from "@/components/ui/status-pill";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { buttonVariants } from "@/components/ui/button";
+import { ASSET_CATEGORY_LABELS, type Asset, type AssetFile, type AssetPermission, type Beneficiary } from "@/types/database";
 import { formatBytes, formatDateTime } from "@/lib/utils";
-import { useAccessibility } from "@/components/providers/accessibility-provider";
 
 export default function AssetDetailsPage() {
-  const { t } = useAccessibility();
   const params = useParams<{ assetId: string }>();
   const router = useRouter();
   const { toast } = useToast();
   const [asset, setAsset] = useState<Asset | null>(null);
   const [files, setFiles] = useState<AssetFile[]>([]);
+  const [permissions, setPermissions] = useState<AssetPermission[]>([]);
+  const [people, setPeople] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [previewFile, setPreviewFile] = useState<AssetFile | null>(null);
+  const previewTrigger = useRef<HTMLButtonElement | null>(null);
 
   const [name, setName] = useState("");
   const [institution, setInstitution] = useState("");
   const [maskedRef, setMaskedRef] = useState("");
   const [description, setDescription] = useState("");
   const [conditions, setConditions] = useState("");
-  const [nomineeName, setNomineeName] = useState("");
-  const [canManageNominee, setCanManageNominee] = useState(false);
-  const [nomineeError, setNomineeError] = useState<string | null>(null);
 
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
@@ -60,36 +62,23 @@ export default function AssetDetailsPage() {
           const data = await res.json();
           setAsset(data.asset);
           setFiles(data.files || []);
+          setPermissions((data.permissions ?? []).filter((permission: AssetPermission) => !permission.revoked_at));
           setName(data.asset.name || "");
           setInstitution(data.asset.institution_name || "");
           setMaskedRef(data.asset.masked_reference || "");
           setDescription(data.asset.description || "");
           setConditions(data.asset.access_conditions || "");
-          try {
-            const nomineeResponse = await fetch("/api/estate-features?recordType=nominee");
-            const nomineeData = await nomineeResponse.json();
-            if (!nomineeResponse.ok) {
-              throw new Error(nomineeData.error ?? t("institutionNomineeLoadFailed"));
-            }
-            const nomineeRecord = nomineeData.records.find(
-              (record: { record_key: string; payload: { nomineeName?: string } }) =>
-                record.record_key === data.asset.id
-            );
-            setNomineeName(nomineeRecord?.payload.nomineeName ?? "");
-            setCanManageNominee(true);
-            setNomineeError(null);
-          } catch (cause) {
-            setCanManageNominee(false);
-            setNomineeError(
-              cause instanceof Error ? cause.message : t("institutionNomineeLoadFailed")
-            );
-          }
         }
         setLoading(false);
       })
       .catch(() => {
         if (!cancelled) setLoading(false);
       });
+    fetch("/api/beneficiaries").then(async (response) => {
+      if (!response.ok) return;
+      const data: { beneficiaries?: Beneficiary[] } = await response.json();
+      if (!cancelled) setPeople(Object.fromEntries((data.beneficiaries ?? []).map((person) => [person.id, person.full_name])));
+    }).catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -98,86 +87,60 @@ export default function AssetDetailsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    try {
-      const res = await fetch(`/api/vault/assets/${params.assetId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          institutionName: institution,
-          maskedReference: maskedRef,
-          description,
-          accessConditions: conditions,
-        }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error ?? t("assetUpdateFailed"));
-      }
-      if (canManageNominee && asset) {
-        const nomineeResponse = await fetch("/api/estate-features", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            estateId: asset.estate_id,
-            recordType: "nominee",
-            recordKey: params.assetId,
-            payload: { nomineeName },
-          }),
-        });
-        const nomineeData = await nomineeResponse.json();
-        if (!nomineeResponse.ok) {
-          throw new Error(`${t("assetSavedNomineeNotUpdated")}: ${nomineeData.error ?? t("requestFailed")}`);
-        }
-      }
-      toast({ kind: "success", title: t("assetUpdated") });
+    const res = await fetch(`/api/vault/assets/${params.assetId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        institutionName: institution,
+        maskedReference: maskedRef,
+        description,
+        accessConditions: conditions,
+      }),
+    });
+    setSaving(false);
+    if (res.ok) {
+      toast({ kind: "success", title: "Asset updated" });
       await load();
-    } catch (cause) {
-      toast({
-        kind: "error",
-        title: t("updateFailed"),
-        description: cause instanceof Error ? cause.message : t("assetSaveFailed"),
-      });
-    } finally {
-      setSaving(false);
+    } else {
+      const err = await res.json().catch(() => ({}));
+      toast({ kind: "error", title: "Update failed", description: err.error });
     }
   };
 
   const handleUpload = async (file: File) => {
+    if (uploading) return;
     setUploading(true);
     const fd = new FormData();
     fd.append("file", file);
     const res = await fetch(`/api/vault/assets/${params.assetId}/files`, {
       method: "POST",
       body: fd,
-    });
+    }).catch(() => null);
     setUploading(false);
-    if (res.ok) {
-      toast({ kind: "success", title: t("fileEncryptedUploaded") });
+    if (res?.ok) {
+      toast({ kind: "success", title: "File encrypted & uploaded" });
       await load();
     } else {
-      const err = await res.json().catch(() => ({}));
-      toast({ kind: "error", title: t("uploadRejected"), description: err.error });
+      const err = await res?.json().catch(() => ({}));
+      toast({ kind: "error", title: "Could not upload file", description: err?.error || "Check your connection and try again." });
     }
   };
 
   const handleDeleteFile = async (fileId: string) => {
     const res = await fetch(`/api/vault/files/${fileId}`, { method: "DELETE" });
-    if (res.ok) {
-      toast({ kind: "success", title: t("encryptedFileRemoved") });
-      await load();
-    }
+    if (!res.ok) throw new Error();
+    toast({ kind: "success", title: "Encrypted file permanently removed" });
+    await load();
   };
 
   const handleDeleteAsset = async () => {
-    if (!confirm(t("confirmDeleteAsset"))) return;
     const res = await fetch(`/api/vault/assets/${params.assetId}`, {
       method: "DELETE",
     });
-    if (res.ok) {
-      toast({ kind: "success", title: t("assetSecurelyDeleted") });
-      router.push("/dashboard/vault");
-    }
+    if (!res.ok) throw new Error();
+    toast({ kind: "success", title: "Asset securely deleted" });
+    router.push("/dashboard/vault");
   };
 
   if (loading) {
@@ -187,7 +150,7 @@ export default function AssetDetailsPage() {
   if (!asset) {
     return (
       <Card>
-        <p className="text-sm text-[var(--text-secondary)]">{t("assetNotFoundUnauthorized")}</p>
+        <p className="text-sm text-[var(--text-secondary)]">Asset not found or unauthorized.</p>
       </Card>
     );
   }
@@ -200,12 +163,14 @@ export default function AssetDetailsPage() {
           className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <ArrowLeft className="w-4 h-4" />
-          {t("backToDigitalVault")}
+          Back to Digital Vault
         </Link>
-        <Button variant="danger" size="sm" onClick={handleDeleteAsset}>
-          <Trash2 className="w-4 h-4" />
-          {t("secureDeleteAsset")}
-        </Button>
+        <ConfirmedAction
+          trigger={<Button type="button" variant="danger" size="sm"><Trash2 aria-hidden className="size-4" />Secure Delete Asset</Button>}
+          heading={`Permanently delete ${asset.name}?`}
+          consequence="The asset and its encrypted files will be permanently removed."
+          confirmLabel="Delete asset" typedValue={asset.name} onConfirm={handleDeleteAsset}
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -217,14 +182,14 @@ export default function AssetDetailsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <form onSubmit={handleSave} className="space-y-4">
-            <h2 className="text-base font-semibold">{t("assetMetadata")}</h2>
+            <h2 className="text-base font-semibold">Asset Metadata</h2>
             <div>
-              <FieldLabel htmlFor="name">{t("assetName")}</FieldLabel>
+              <FieldLabel htmlFor="name">Asset Name</FieldLabel>
               <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <FieldLabel htmlFor="institution">{t("institution")}</FieldLabel>
+                <FieldLabel htmlFor="institution">Institution</FieldLabel>
                 <Input
                   id="institution"
                   value={institution}
@@ -232,7 +197,7 @@ export default function AssetDetailsPage() {
                 />
               </div>
               <div>
-                <FieldLabel htmlFor="maskedRef">{t("maskedReference")}</FieldLabel>
+                <FieldLabel htmlFor="maskedRef">Masked Reference</FieldLabel>
                 <Input
                   id="maskedRef"
                   value={maskedRef}
@@ -240,28 +205,8 @@ export default function AssetDetailsPage() {
                 />
               </div>
             </div>
-            {canManageNominee && (
-              <div>
-                <FieldLabel htmlFor="registered-nominee">
-                  {t("registeredInstitutionNominee")}
-                </FieldLabel>
-                <Input
-                  id="registered-nominee"
-                  maxLength={200}
-                  value={nomineeName}
-                  onChange={(event) => setNomineeName(event.target.value)}
-                  placeholder={t("institutionNomineePlaceholder")}
-                />
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  {t("institutionNomineeHelp")}
-                </p>
-              </div>
-            )}
-            {nomineeError && (
-              <p role="status" className="text-xs text-amber-500">{nomineeError}</p>
-            )}
             <div>
-              <FieldLabel htmlFor="description">{t("description")}</FieldLabel>
+              <FieldLabel htmlFor="description">Description</FieldLabel>
               <Textarea
                 id="description"
                 rows={4}
@@ -270,7 +215,7 @@ export default function AssetDetailsPage() {
               />
             </div>
             <div>
-              <FieldLabel htmlFor="conditions">{t("accessConditions")}</FieldLabel>
+              <FieldLabel htmlFor="conditions">Access Conditions</FieldLabel>
               <Input
                 id="conditions"
                 value={conditions}
@@ -279,31 +224,39 @@ export default function AssetDetailsPage() {
             </div>
             <div className="flex items-center justify-between pt-2">
               <span className="text-xs text-[var(--text-secondary)]">
-                {t("created")} {formatDateTime(asset.created_at)}
+                Created {formatDateTime(asset.created_at)}
               </span>
               <Button type="submit" disabled={saving}>
                 <Save className="w-4 h-4" />
-                {saving ? t("saving") : t("saveChanges")}
+                {saving ? "Saving..." : "Save Changes"}
               </Button>
             </div>
           </form>
         </Card>
 
+        <div className="min-w-0 space-y-4">
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold flex items-center gap-2">
-              <FileLock2 className="w-4 h-4 text-emerald-500" />
-              {t("encryptedFiles")}
+              <FileLock2 className="w-4 h-4 text-accent" />
+              Encrypted Files
             </h2>
-            <label className="cursor-pointer">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 text-zinc-950 px-3 py-1.5 text-xs font-medium hover:bg-emerald-400">
-                <UploadCloud className="w-3.5 h-3.5" />
-                {uploading ? t("uploading") : t("upload")}
-              </span>
+          </div>
+          <div role="group" aria-label="Upload an encrypted file" className={`space-y-2 rounded-lg border border-dashed p-3 ${dragActive ? "border-accent bg-accent-soft" : "border-line-strong"}`}
+            onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragActive(false);
+              const file = event.dataTransfer.files[0];
+              if (file) void handleUpload(file);
+            }}>
+            <label className="space-y-2">
+              <span className="flex items-center gap-1.5 text-sm font-medium"><UploadCloud aria-hidden className="size-4" />Choose a file or drop it here</span>
               <input
                 type="file"
-                className="hidden"
-                aria-label={t("uploadEncryptedFile")}
+                disabled={uploading}
+                className="w-full rounded-md text-sm file:mr-2 file:rounded-md file:border file:border-line-strong file:bg-surface-muted file:px-2 file:py-1.5 file:text-ink"
                 accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.md,.json,.docx"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -311,11 +264,12 @@ export default function AssetDetailsPage() {
                 }}
               />
             </label>
+            {uploading && <p role="status" className="text-sm text-ink-muted">Uploading and encrypting file…</p>}
           </div>
 
           {files.length === 0 ? (
             <p className="text-xs text-[var(--text-secondary)] py-6 text-center">
-              {t("noEncryptedDocuments")}
+              No encrypted documents attached yet.
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -333,14 +287,9 @@ export default function AssetDetailsPage() {
                         {formatBytes(f.file_size_bytes)} • {f.encryption_alg}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteFile(f.id)}
-                      className="text-[var(--text-secondary)] hover:text-rose-400"
-                      aria-label={t("deleteEncryptedFile")}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <ConfirmedAction trigger={<Button type="button" variant="ghost" size="icon" aria-label="Delete encrypted file"><Trash2 aria-hidden className="size-4 text-danger" /></Button>}
+                      heading={`Delete ${f.sanitized_filename}?`} consequence="This encrypted attachment will be permanently removed."
+                      confirmLabel="Delete file" onConfirm={() => handleDeleteFile(f.id)} />
                   </div>
                   <div className="flex gap-2">
                     {f.preview_safe && (
@@ -348,18 +297,16 @@ export default function AssetDetailsPage() {
                         size="sm"
                         variant="secondary"
                         className="flex-1"
-                        onClick={() => setPreviewFile(f)}
+                        onClick={(event) => { previewTrigger.current = event.currentTarget; setPreviewFile(f); }}
                       >
-                        <Eye className="w-3.5 h-3.5" /> {t("preview")}
+                        <Eye className="w-3.5 h-3.5" /> Preview
                       </Button>
                     )}
                     <a
                       href={`/api/vault/files/${f.id}?mode=download`}
-                      className="flex-1"
+                      className={`${buttonVariants({ size: "sm", variant: "outline" })} flex-1`}
                     >
-                      <Button size="sm" variant="outline" className="w-full">
-                        <Download className="w-3.5 h-3.5" /> {t("download")}
-                      </Button>
+                      <Download aria-hidden className="size-3.5" /> Download
                     </a>
                   </div>
                 </div>
@@ -367,38 +314,31 @@ export default function AssetDetailsPage() {
             </div>
           )}
         </Card>
+        <Card className="space-y-3">
+          <h2 className="font-sans text-xl font-semibold">Who can open this</h2>
+          <p className="text-sm text-ink-muted">Assigned access starts once a valid grant is issued.</p>
+          {permissions.length ? <ul className="divide-y divide-line">
+            {permissions.map((permission) => <li key={permission.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span>{people[permission.beneficiary_id] ?? "Assigned beneficiary"}</span>
+              <StatusPill tone="sky">{permission.permission_level.replaceAll("_", " ")}</StatusPill>
+            </li>)}
+          </ul> : <p className="text-sm text-ink-muted">No beneficiary assignments yet.</p>}
+          <Link href="/dashboard/beneficiaries" className="text-sm text-accent underline">Manage assignments</Link>
+        </Card>
+        </div>
       </div>
 
-      {/* Sandboxed safe document preview modal */}
-      {previewFile && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="de-card w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
-              <div>
-                <p className="text-sm font-medium">{previewFile.sanitized_filename}</p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  {t("sandboxedPreviewCacheDisabled")}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewFile(null)}
-                className="h-8 w-8 rounded-lg border border-[var(--border)] flex items-center justify-center"
-                aria-label={t("closePreview")}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex-1 bg-zinc-950">
+      <Dialog open={Boolean(previewFile)} onOpenChange={(open) => { if (!open) setPreviewFile(null); }}>
+        {previewFile && <DialogContent heading={previewFile.sanitized_filename} description="Secure file preview."
+          className="max-w-4xl"
+          onCloseAutoFocus={(event) => { event.preventDefault(); previewTrigger.current?.focus(); }}>
               <iframe
                 src={`/api/vault/files/${previewFile.id}?mode=preview`}
                 title={previewFile.sanitized_filename}
-                className="w-full h-full border-0"
+                className="h-[65dvh] w-full rounded-lg border border-line"
               />
-            </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>}
+      </Dialog>
     </div>
   );
 }

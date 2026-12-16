@@ -1,0 +1,15 @@
+.page {
+  box-sizing: border-box;
+  color-scheme: light dark;
+  min-height: 96vh;
+  margin: 0;
+  padding: 18vh max(1.25rem, calc((100% - 36rem) / 2)) 3rem;
+  font: 1rem / 1.5 system-ui, sans-serif;
+  color: light-dark(#14201b, #ecf1ee);
+  background: light-dark(#f7f5f0, #0b100e);
+}
+
+.page h1 { font: 600 clamp(1.8rem, 6vw, 2.5rem) / 1.2 Georgia, serif; }
+.page button { padding: .65rem 1rem; min-height: 44px; border: 1px solid currentColor; border-radius: .5rem; }
+.page a { color: light-dark(#0f6b4f, #3ecf9e); }
+.page :focus-visible { outline: 2px solid light-dark(#0f6b4f, #5be0b1); outline-offset: 2px; }

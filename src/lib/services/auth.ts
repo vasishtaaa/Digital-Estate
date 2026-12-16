@@ -1,3 +1,5 @@
+import { AppError, Conflict, RateLimited, Unauthorized } from "@/lib/errors";
+import { isEmailDeliveryConfigured } from "@/lib/email-config";
 import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getAppUrl, isDemoModeEnabled, isSupabaseConfigured } from "@/lib/config";
@@ -5,8 +7,8 @@ import { localRepo } from "@/lib/db/repository-local";
 import { getDbRepo } from "@/lib/db/repository";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  decryptText,
-  encryptText,
+  packMfaSecret,
+  unpackMfaSecret,
   generateRandomToken,
   hashPassword,
   hashToken,
@@ -14,26 +16,21 @@ import {
   verifyPassword,
   verifySessionCookie,
 } from "@/lib/security/crypto";
-import { buildTotpUri, generateTotpSecret, verifyTotpCode } from "@/lib/security/totp";
+import { getClientIp } from "@/lib/api/client-ip";
+import { limitKey, rateLimiter } from "@/lib/security/rate-limit";
+import { buildTotpUri, generateTotpSecret, verifyTotpStep } from "@/lib/security/totp";
 import { recordAuditEvent } from "./audit";
-import { dispatchNotification } from "./notifications";
+import { safeDispatch } from "./notifications";
 import type { Profile } from "@/types/database";
 
 export const SESSION_COOKIE_NAME = "de_session";
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_MINUTES = 15;
 
 export async function getRequestClientIp(): Promise<string> {
   try {
-    const h = await headers();
-    return (
-      h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      h.get("x-real-ip") ||
-      "127.0.0.1"
-    );
+    return getClientIp(await headers());
   } catch {
-    return "127.0.0.1";
+    return "unknown";
   }
 }
 
@@ -46,9 +43,9 @@ export async function getRequestUserAgent(): Promise<string> {
   }
 }
 
-export async function setSessionCookie(userId: string, sessionId: string) {
+export async function setSessionCookie(userId: string, sessionId: string, tok?: string) {
   const exp = Date.now() + SESSION_DURATION_MS;
-  const signed = signSessionCookie({ sid: sessionId, uid: userId, exp });
+  const signed = signSessionCookie({ sid: sessionId, uid: userId, exp, tok });
   try {
     const cookieStore = await cookies();
     cookieStore.set(SESSION_COOKIE_NAME, signed, {
@@ -78,6 +75,32 @@ export async function clearSessionCookie() {
   }
 }
 
+// Supabase password sessions alone do not prove completion of our second factor.
+async function proofId(client: Awaited<ReturnType<typeof createSupabaseServerClient>>, packed: string) {
+  const { data, error } = await client.auth.getClaims();
+  const session = data?.claims.session_id;
+  if (error || typeof session !== "string" || !session) throw new Unauthorized("Invalid session");
+  return hashToken(session + ":" + packed);
+}
+
+async function checkFactor(profile: Profile, code: string, action: "enable" | "login" | "disable") {
+  const repo = getDbRepo();
+  if (!(await rateLimiter().check(limitKey(action === "enable" ? "enroll" : "mfa", profile.id), 5, 300000)).allowed) return false;
+  const packed = action === "enable" ? profile.mfa_pending_secret_encrypted : profile.mfa_secret_encrypted;
+  if (!packed || profile.mfa_enabled !== (action !== "enable")) return false;
+  const secret = unpackMfaSecret(packed, profile.id);
+  const step = verifyTotpStep(secret, code, Date.now(), profile.mfa_last_used_step);
+  if (step !== null && await repo.consumeMfaStep(profile.id, packed, step, action)) return true;
+  const attempts = profile.failed_login_attempts + 1;
+  await repo.updateProfile(profile.id, {
+    failed_login_attempts: attempts,
+    locked_until: null,
+  });
+  await recordAuditEvent({ actorId: profile.id, action: "auth.mfa_failed",
+    resourceType: "profile", resourceId: profile.id, status: "denied" });
+  return false;
+}
+
 export async function getCurrentSession(): Promise<{
   user: Profile;
   sessionId: string;
@@ -91,6 +114,17 @@ export async function getCurrentSession(): Promise<{
       if (!user || user.app_metadata.demo_role) return null;
       const profile = await getDbRepo().getProfileById(user.id);
       if (!profile || profile.is_demo_account || profile.account_status !== "active") return null;
+      if (profile.mfa_enabled) {
+        const proof = verifySessionCookie((await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "");
+        if (!profile.mfa_secret_encrypted || proof?.uid !== user.id ||
+            proof.sid !== await proofId(supabase, profile.mfa_secret_encrypted)) return null;
+      }
+      const verified = Boolean(user.email_confirmed_at && user.email?.toLowerCase() === profile.email.toLowerCase());
+      if (profile.email_verified !== verified) {
+        const synced = await getDbRepo().updateProfile(user.id, { email_verified: verified });
+        if (!synced || synced.email_verified !== verified) return null;
+        return { user: synced, sessionId: `supa:${user.id}` };
+      }
       return { user: profile, sessionId: `supa:${user.id}` };
     } catch {
       return null;
@@ -108,7 +142,8 @@ export async function getCurrentSession(): Promise<{
     if (!session || session.revoked_at || session.user_id !== payload.uid) {
       return null;
     }
-    if (new Date(session.expires_at).getTime() <= Date.now()) {
+    if (typeof payload.tok !== "string" || !/^[0-9a-f]{64}$/.test(session.token_hash) ||
+        !crypto.timingSafeEqual(Buffer.from(hashToken(payload.tok), "hex"), Buffer.from(session.token_hash, "hex"))) {
       return null;
     }
 
@@ -116,10 +151,27 @@ export async function getCurrentSession(): Promise<{
     if (!profile || (profile.is_demo_account && !isDemoModeEnabled()) || profile.account_status !== "active") {
       return null;
     }
+    if ((profile.mfa_enabled && !session.mfa_verified) || !localRepo.touchActiveSession(session.id)) return null;
     return { user: profile, sessionId: session.id };
   } catch {
     return null;
   }
+}
+
+// Admin provisioning doesn't send mail. Request it only once the estate exists.
+export async function requestSignupConfirmation(email: string) {
+  try {
+    const client = await createSupabaseServerClient();
+    const { error } = await client.auth.resend({
+      type: "signup", email, options: { emailRedirectTo: new URL("/login", getAppUrl()).href },
+    });
+    if (!error) return "requested" as const;
+    if (error.status === 429) return "limited" as const;
+    console.error("Signup confirmation unavailable", { code: error.code, status: error.status });
+  } catch {
+    console.error("Signup confirmation request failed");
+  }
+  return "unavailable" as const;
 }
 
 export async function registerUser(input: {
@@ -129,32 +181,50 @@ export async function registerUser(input: {
   estateName?: string;
 }): Promise<{
   profile: Profile;
+  confirmation?: Awaited<ReturnType<typeof requestSignupConfirmation>>;
   verificationUrlPreview?: string;
 }> {
   const email = input.email.toLowerCase();
   const repo = getDbRepo();
-  const existing = await repo.getProfileByEmail(email);
-  if (existing) {
-    throw new Error("An account with this email address already exists.");
+  if (process.env.NODE_ENV === "production" && !isSupabaseConfigured() &&
+      !isEmailDeliveryConfigured()) {
+    throw new Error("Email verification is unavailable. Registration is temporarily disabled.");
   }
-
-  let userId: string = crypto.randomUUID();
-  let verifyUrlPreview: string | undefined;
-
   if (isSupabaseConfigured()) {
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin.auth.admin.createUser({
-      email,
-      password: input.password,
-      email_confirm: false,
-      user_metadata: { full_name: input.fullName },
+      email, password: input.password, email_confirm: false, user_metadata: { full_name: input.fullName },
     });
-    if (error || !data.user) {
-      throw new Error(error?.message ?? "Supabase registration failed.");
+    if (error?.code === "email_exists" || error?.code === "user_already_exists") {
+      throw new Conflict("An account with this email address already exists.");
     }
-    userId = data.user.id;
+    if (error || !data.user) throw new Error("Hosted registration failed.");
+    const id = data.user.id;
+    const provisioned = await admin.rpc("provision_registration", {
+      p_user: id, p_email: email, p_name: input.fullName, p_estate: input.estateName || `${input.fullName.split(" ")[0]}'s Digital Estate`,
+    });
+    if (provisioned.error) {
+      // A database rejection confirms rollback. Transport errors have an unknown commit outcome.
+      if (!/^[A-Z0-9]{5}$/.test(provisioned.error.code ?? "") && !provisioned.error.code?.startsWith("PGRST")) {
+        const saved = await repo.getProfileById(id);
+        if (saved) return { profile: saved, confirmation: await requestSignupConfirmation(email) };
+        console.error("Hosted registration needs reconciliation", { userId: id });
+        throw new Error("Hosted registration could not be confirmed.");
+      }
+      const cleanup = await admin.auth.admin.deleteUser(id);
+      if (cleanup.error) console.error("Hosted registration cleanup failed", { userId: id });
+      if (provisioned.error.code === "23505") throw new Conflict("An account with this email address already exists.");
+      throw new Error("Hosted registration failed.");
+    }
+    const profile = await repo.getProfileById(id);
+    if (!profile) throw new Error("Registered profile unavailable.");
+    await recordAuditEvent({ actorId: id, actorEmail: email, actorRole: "owner", estateId: provisioned.data,
+      action: "auth.register", resourceType: "profile", resourceId: id, status: "success", ipAddress: await getRequestClientIp() });
+    return { profile, confirmation: await requestSignupConfirmation(email) };
   }
 
+  if (await repo.getProfileByEmail(email)) throw new Conflict("An account with this email address already exists.");
+  const userId = crypto.randomUUID();
   const profile = await repo.createProfile({
     id: userId,
     email,
@@ -163,30 +233,29 @@ export async function registerUser(input: {
     email_verified: false,
   });
 
-  if (!isSupabaseConfigured()) {
-    const { hash, salt } = hashPassword(input.password);
-    const rawVerifyToken = generateRandomToken(24);
-    await localRepo.createLocalCredentials({
-      userId,
-      passwordHash: hash,
-      passwordSalt: salt,
-      emailVerificationTokenHash: hashToken(rawVerifyToken),
-    });
-    verifyUrlPreview = `/api/auth/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
+  const { hash, salt } = await hashPassword(input.password);
+  const rawVerifyToken = generateRandomToken(24);
+  await localRepo.createLocalCredentials({
+    userId,
+    passwordHash: hash,
+    passwordSalt: salt,
+    emailVerificationTokenHash: hashToken(rawVerifyToken),
+  });
+  const verifyUrlPreview = `/api/auth/verify-email?token=${encodeURIComponent(rawVerifyToken)}`;
 
-    await dispatchNotification({
-      userId,
-      userEmail: email,
-      type: "suspicious_activity",
-      title: "Verify your DigitalEstate email",
-      message: `Confirm your email address using the verification link.`,
-      actionUrl: verifyUrlPreview,
-      emailSubject: "Verify your DigitalEstate account",
-      emailBody: `Open ${verifyUrlPreview} to verify your email address.`,
-    });
-  }
+  await safeDispatch({
+    userId,
+    userEmail: email,
+    type: "email_verification",
+    title: "Verify your DigitalEstate email",
+    message: `Confirm your email address using the verification link.`,
+    sensitive: true,
+    emailSubject: "Verify your DigitalEstate account",
+    emailBody: `Open ${new URL(verifyUrlPreview, getAppUrl()).href} to verify your email address.`,
+  });
 
   const estate = await repo.createEstate({
+    is_primary: true,
     owner_id: userId,
     name: input.estateName || `${input.fullName.split(" ")[0]}'s Digital Estate`,
     description: "Primary personal and family legacy vault.",
@@ -220,17 +289,6 @@ export async function registerUser(input: {
     ipAddress: await getRequestClientIp(),
   });
 
-  if (isSupabaseConfigured()) {
-    // Admin-created users are not sent a confirmation email automatically.
-    const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.resend({
-      type: "signup",
-      email,
-      options: { emailRedirectTo: new URL("/login", getAppUrl()).href },
-    });
-    if (error) console.warn("Signup confirmation email request failed", { code: error.code, status: error.status });
-  }
-
   return { profile, verificationUrlPreview: verifyUrlPreview };
 }
 
@@ -246,6 +304,20 @@ export async function loginWithPassword(input: {
   const email = input.email.toLowerCase();
   const ip = await getRequestClientIp();
   const ua = await getRequestUserAgent();
+  const limiter = rateLimiter();
+  const activity = await limiter.check(limitKey("login-alert", email), 49, 3600000);
+  if (!activity.allowed && (await limiter.check(limitKey("login-alert-sent", email), 1, 3600000)).allowed) {
+    const owner = await getDbRepo().getProfileByEmail(email);
+    if (owner) await safeDispatch({
+      userId: owner.id, userEmail: owner.email, type: "suspicious_activity",
+      title: "Repeated sign-in attempts", message: "We observed many sign-in attempts. Review your account activity.",
+    });
+  }
+  const accountLimit = await limiter.check(limitKey("login-account", email), 10, 900000);
+  const pairLimit = await limiter.check(limitKey("login-pair", email + ":" + ip), 8, 900000);
+  if (!accountLimit.allowed || !pairLimit.allowed) {
+    throw new RateLimited("Rate limit exceeded.");
+  }
 
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
@@ -263,27 +335,37 @@ export async function loginWithPassword(input: {
         status: "denied",
         ipAddress: ip,
       });
-      throw new Error("Invalid email or password.");
+      if (error?.code === "email_not_confirmed") {
+        throw new AppError(403, "Verify your email before signing in.", "email_not_confirmed");
+      }
+      throw new Unauthorized("Invalid email or password.");
     }
     if (["owner", "reviewer"].includes(data.user.app_metadata.demo_role)) {
       if (portal === "admin") {
         await supabase.auth.signOut({ scope: "local" });
-        throw new Error("Invalid administrator credentials.");
+        throw new Unauthorized("Invalid administrator credentials.");
       }
       return { status: "hosted_demo" };
     }
     const profile = await getDbRepo().getProfileById(data.user.id);
     if (!profile || profile.is_demo_account || profile.account_status !== "active") {
       await supabase.auth.signOut();
-      throw new Error("Account is suspended or locked.");
+      throw new Unauthorized("Invalid email or password.");
     }
     if (portal && profile.platform_role !== portal) {
       await supabase.auth.signOut({ scope: "local" });
-      throw new Error("Invalid credentials for this sign-in portal.");
+      throw new Unauthorized("Invalid credentials for this sign-in portal.");
     }
-    if (data.user.email_confirmed_at && !profile.email_verified) {
-      await getDbRepo().updateProfile(profile.id, { email_verified: true });
-      profile.email_verified = true;
+    if (profile.mfa_enabled) {
+      let verified = false;
+      try {
+        if (!input.totpCode) return { status: "mfa_required" };
+        if (!await checkFactor(profile, input.totpCode, "login")) throw new Unauthorized("Invalid authentication code.");
+        await setSessionCookie(profile.id, await proofId(supabase, profile.mfa_secret_encrypted!));
+        verified = true;
+      } finally {
+        if (!verified) await supabase.auth.signOut({ scope: "local" });
+      }
     }
     await recordAuditEvent({
       actorId: profile.id,
@@ -300,6 +382,7 @@ export async function loginWithPassword(input: {
 
   const profile = await localRepo.getProfileByEmail(email);
   if (!profile) {
+    await hashPassword(input.password);
     await recordAuditEvent({
       actorEmail: email,
       actorRole: "anonymous",
@@ -310,40 +393,16 @@ export async function loginWithPassword(input: {
       metadata: { reason: "unknown_email" },
       ipAddress: ip,
     });
-    throw new Error("Invalid email or password.");
-  }
-
-  if (profile.is_demo_account && !isDemoModeEnabled()) throw new Error("Invalid email or password.");
-  if (profile.account_status === "suspended") {
-    throw new Error("This account has been suspended by a system administrator.");
-  }
-  if (
-    profile.locked_until &&
-    new Date(profile.locked_until).getTime() > Date.now()
-  ) {
-    throw new Error("Account temporarily locked due to repeated failed attempts.");
+    throw new Unauthorized("Invalid email or password.");
   }
 
   const creds = await localRepo.getLocalCredentials(profile.id);
-  if (!creds || !verifyPassword(input.password, creds.password_hash, creds.password_salt)) {
+  const validPassword = await verifyPassword(input.password, creds?.password_hash ?? "00".repeat(64),
+    creds?.password_salt ?? "unknown-account-dummy-salt");
+  if (!creds || !validPassword || profile.account_status !== "active" ||
+      (profile.is_demo_account && !isDemoModeEnabled())) {
     const attempts = profile.failed_login_attempts + 1;
-    const lockedUntil =
-      attempts >= MAX_FAILED_ATTEMPTS
-        ? new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000).toISOString()
-        : null;
-    await localRepo.updateProfile(profile.id, {
-      failed_login_attempts: attempts,
-      locked_until: lockedUntil,
-    });
-    if (attempts >= MAX_FAILED_ATTEMPTS) {
-      await dispatchNotification({
-        userId: profile.id,
-        userEmail: profile.email,
-        type: "suspicious_activity",
-        title: "Repeated failed sign-in attempts",
-        message: `Your account was temporarily locked for ${LOCKOUT_MINUTES} minutes after ${attempts} failed login attempts.`,
-      });
-    }
+    await localRepo.updateProfile(profile.id, { failed_login_attempts: attempts, locked_until: null });
     await recordAuditEvent({
       actorId: profile.id,
       actorEmail: profile.email,
@@ -355,40 +414,21 @@ export async function loginWithPassword(input: {
       metadata: { failedAttempts: attempts },
       ipAddress: ip,
     });
-    throw new Error("Invalid email or password.");
+    throw new Unauthorized("Invalid email or password.");
   }
 
-  if (portal && profile.platform_role !== portal) {
-    throw new Error("Invalid credentials for this sign-in portal.");
+  if (portal && profile.platform_role !== portal) throw new Unauthorized("Invalid credentials for this sign-in portal.");
+  if (profile.mfa_enabled) {
+    if (!input.totpCode) return { status: "mfa_required" };
+    if (!await checkFactor(profile, input.totpCode, "login")) throw new Unauthorized("Invalid authentication code.");
   }
 
-  if (profile.mfa_enabled && profile.mfa_secret_encrypted) {
-    if (!input.totpCode) {
-      return { status: "mfa_required" };
-    }
-    const mfaParts = profile.mfa_secret_encrypted.split(".");
-    const secret = decryptText(
-      mfaParts[0],
-      mfaParts[1],
-      mfaParts[2],
-      `mfa:${profile.id}`,
-      mfaParts[3]
-    );
-    if (!verifyTotpCode(secret, input.totpCode)) {
-      await recordAuditEvent({
-        actorId: profile.id,
-        actorEmail: profile.email,
-        actorRole: profile.platform_role,
-        action: "auth.mfa_failed",
-        resourceType: "session",
-        resourceId: profile.id,
-        status: "denied",
-        ipAddress: ip,
-      });
-      throw new Error("Invalid 6-digit authentication code.");
+  if (!creds.password_hash.startsWith("scrypt$")) {
+    const upgraded = await hashPassword(input.password);
+    if (!localRepo.upgradePasswordHash(profile.id, creds.password_hash, upgraded)) {
+      throw new Unauthorized("Please sign in again.");
     }
   }
-
   await localRepo.updateProfile(profile.id, {
     failed_login_attempts: 0,
     locked_until: null,
@@ -402,10 +442,10 @@ export async function loginWithPassword(input: {
     tokenHash: hashToken(rawToken),
     userAgent: ua,
     ipAddress: ip,
-    mfaVerified: true,
+    mfaVerified: profile.mfa_enabled,
     expiresAt: new Date(Date.now() + SESSION_DURATION_MS).toISOString(),
   });
-  await setSessionCookie(profile.id, sessionId);
+  await setSessionCookie(profile.id, sessionId, rawToken);
 
   await recordAuditEvent({
     actorId: profile.id,
@@ -422,53 +462,38 @@ export async function loginWithPassword(input: {
 }
 
 export async function createDirectSessionForUser(user: Profile): Promise<string> {
+  if (user.mfa_enabled) throw new Unauthorized("Authentication code required.");
+  const rawToken = generateRandomToken(24);
   const sessionId = crypto.randomUUID();
   await localRepo.createLocalSession({
     id: sessionId,
     userId: user.id,
-    tokenHash: hashToken(generateRandomToken(24)),
+    tokenHash: hashToken(rawToken),
     userAgent: await getRequestUserAgent(),
     ipAddress: await getRequestClientIp(),
-    mfaVerified: true,
+    mfaVerified: false,
     expiresAt: new Date(Date.now() + SESSION_DURATION_MS).toISOString(),
   });
-  await setSessionCookie(user.id, sessionId);
+  await setSessionCookie(user.id, sessionId, rawToken);
   return sessionId;
 }
 
 export async function verifyEmailToken(rawToken: string): Promise<boolean> {
-  const hashed = hashToken(rawToken);
-  const creds = await localRepo.findCredentialsByVerifyTokenHash(hashed);
-  if (!creds) return false;
-  await localRepo.updateProfile(creds.user_id, { email_verified: true });
-  await localRepo.updateLocalCredentials(creds.user_id, {
-    email_verification_token_hash: null,
-  });
-  return true;
+  return !isSupabaseConfigured() && localRepo.consumeVerificationToken(hashToken(rawToken));
 }
 
-export async function requestPasswordReset(
-  email: string
-): Promise<{ resetUrlPreview?: string }> {
+export async function requestPasswordReset(email: string): Promise<{ resetUrlPreview?: string }> {
   const cleanEmail = email.toLowerCase();
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: new URL("/reset-password", getAppUrl()).href,
-    });
-    // Preserve a uniform public response to avoid revealing registered addresses.
-    // Log only the provider error code/status, never email addresses or reset links.
-    if (error) console.warn("Password recovery email request failed", { code: error.code, status: error.status });
+    await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo: new URL("/reset-password", getAppUrl()).href });
     return {};
   }
 
   const profile = await localRepo.getProfileByEmail(cleanEmail);
-  if (!profile) {
+  if (!profile || !await localRepo.getLocalCredentials(profile.id)) {
     return {};
   }
-  const credentials = await localRepo.getLocalCredentials(profile.id);
-  if (!credentials) return {};
-
   const rawToken = generateRandomToken(24);
   const expiresAt = new Date(Date.now() + 3600 * 1000).toISOString();
   await localRepo.updateLocalCredentials(profile.id, {
@@ -476,23 +501,19 @@ export async function requestPasswordReset(
     reset_token_expires_at: expiresAt,
   });
   const resetLinkPreview = `/reset-password?token=${encodeURIComponent(rawToken)}`;
-  await dispatchNotification({
+  await safeDispatch({
     userId: profile.id,
     userEmail: profile.email,
-    type: "suspicious_activity",
+    type: "password_reset",
+    sensitive: true,
     title: "Password reset requested",
     message: `A password reset link was issued (expires in 60 minutes).`,
+    
     emailSubject: "DigitalEstate Password Reset",
     emailBody: `Use ${new URL(resetLinkPreview, getAppUrl()).href} to reset your password.`,
   });
-
-  if (
-    process.env.NODE_ENV === "development" &&
-    process.env.ENABLE_LOCAL_EMAIL_PREVIEWS === "true"
-  ) {
-    return { resetUrlPreview: new URL(resetLinkPreview, getAppUrl()).href };
-  }
-  return {};
+  return process.env.NODE_ENV === "development" && process.env.ENABLE_LOCAL_EMAIL_PREVIEWS === "true"
+    ? { resetUrlPreview: new URL(resetLinkPreview, getAppUrl()).href } : {};
 }
 
 export async function completePasswordReset(
@@ -501,18 +522,13 @@ export async function completePasswordReset(
 ): Promise<boolean> {
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    // Direct recovery token hashes work even when the email is opened on a
-    // different device. Legacy PKCE links still work in the requesting browser.
     const { error } = rawToken.startsWith("recovery:")
-      ? await supabase.auth.verifyOtp({ token_hash: rawToken.slice("recovery:".length), type: "recovery" })
+      ? await supabase.auth.verifyOtp({ token_hash: rawToken.slice(9), type: "recovery" })
       : await supabase.auth.exchangeCodeForSession(rawToken);
     if (error) return false;
-    try {
-      const updated = await supabase.auth.updateUser({ password: newPassword });
-      return !updated.error;
-    } finally {
-      await supabase.auth.signOut();
-    }
+    const updated = await supabase.auth.updateUser({ password: newPassword });
+    await supabase.auth.signOut();
+    return !updated.error;
   }
   const hashed = hashToken(rawToken);
   const creds = await localRepo.findCredentialsByResetTokenHash(hashed);
@@ -520,7 +536,7 @@ export async function completePasswordReset(
   if (new Date(creds.reset_token_expires_at).getTime() <= Date.now()) {
     return false;
   }
-  const { hash, salt } = hashPassword(newPassword);
+  const { hash, salt } = await hashPassword(newPassword);
   await localRepo.updateLocalCredentials(creds.user_id, {
     password_hash: hash,
     password_salt: salt,
@@ -536,12 +552,10 @@ export async function beginTotpEnrollment(user: Profile): Promise<{
   otpauthUri: string;
 }> {
   const secret = generateTotpSecret();
-  const encrypted = encryptText(secret, `mfa:${user.id}`);
-  const packed = `${encrypted.ciphertextBase64}.${encrypted.iv}.${encrypted.authTag}.${encrypted.keyId}`;
-  await getDbRepo().updateProfile(user.id, {
-    mfa_secret_encrypted: packed,
-    mfa_enabled: false,
-  });
+  const packed = packMfaSecret(secret, user.id);
+  if (user.mfa_enabled || !await getDbRepo().stageMfa(user.id, packed)) {
+    throw new Conflict("MFA already enabled.");
+  }
   return {
     secret,
     otpauthUri: buildTotpUri(user.email, secret),
@@ -553,12 +567,17 @@ export async function confirmTotpEnrollment(
   code: string
 ): Promise<boolean> {
   const fresh = await getDbRepo().getProfileById(user.id);
-  if (!fresh?.mfa_secret_encrypted) return false;
-  const parts = fresh.mfa_secret_encrypted.split(".");
-  if (parts.length < 3) return false;
-  const secret = decryptText(parts[0], parts[1], parts[2], `mfa:${user.id}`, parts[3]);
-  if (!verifyTotpCode(secret, code)) return false;
-  await getDbRepo().updateProfile(user.id, { mfa_enabled: true });
+  const current = isSupabaseConfigured() ? null : await getCurrentSession();
+  if (!fresh || !await checkFactor(fresh, code, "enable")) return false;
+  if (isSupabaseConfigured()) {
+    const client = await createSupabaseServerClient();
+    const revoked = await client.auth.signOut({ scope: "others" });
+    if (revoked.error) throw revoked.error;
+    await setSessionCookie(user.id, await proofId(client, fresh.mfa_pending_secret_encrypted!));
+  } else {
+    if (current?.user.id === user.id) localRepo.setSessionMfa(current.sessionId, true);
+    await localRepo.revokeOtherSessions(user.id, current?.sessionId ?? "");
+  }
   await recordAuditEvent({
     actorId: user.id,
     actorEmail: user.email,
@@ -568,6 +587,32 @@ export async function confirmTotpEnrollment(
     resourceId: user.id,
     status: "success",
   });
+  return true;
+}
+
+export async function disableMfa(user: Profile, sessionId: string, password: string, code: string) {
+  if (!user.mfa_enabled || !password || !code ||
+      !(await rateLimiter().check(limitKey("disable", user.id), 5, 300000)).allowed) return false;
+  if (isSupabaseConfigured()) {
+    const client = await createSupabaseServerClient();
+    const { data, error } = await client.auth.signInWithPassword({ email: user.email, password });
+    if (error || data.user?.id !== user.id) return false;
+    if (!await checkFactor(user, code, "disable")) {
+      await client.auth.signOut({ scope: "local" });
+      return false;
+    }
+    const result = await client.auth.signOut({ scope: "others" });
+    if (result.error) throw result.error;
+    await clearSessionCookie();
+  } else {
+    const credentials = await localRepo.getLocalCredentials(user.id);
+    if (!credentials || !await verifyPassword(password, credentials.password_hash, credentials.password_salt) ||
+        !await checkFactor(user, code, "disable")) return false;
+    localRepo.setSessionMfa(sessionId, false);
+    await localRepo.revokeOtherSessions(user.id, sessionId);
+  }
+  await recordAuditEvent({ actorId: user.id, actorEmail: user.email, actorRole: user.platform_role,
+    action: "auth.mfa_disabled", resourceType: "profile", resourceId: user.id, status: "success" });
   return true;
 }
 

@@ -1,10 +1,16 @@
 import QRCode from "qrcode";
 import { getAppUrl } from "@/lib/config";
 import { getDbRepo } from "@/lib/db/repository";
+import { getClientIp } from "@/lib/api/client-ip";
 import { generateRandomToken } from "@/lib/security/crypto";
+import { limitKey, rateLimiter } from "@/lib/security/rate-limit";
 import { recordAuditEvent } from "./audit";
 import { requireEstateOwner } from "./access-control";
 import type { EmergencyCard, Profile } from "@/types/database";
+
+export function checkPublicEmergencyCardLimit(headers: Headers) {
+  return rateLimiter().check(limitKey("emergency-card:public", getClientIp(headers)), 30, 60_000);
+}
 
 export async function upsertOwnerEmergencyCard(
   owner: Profile,
@@ -85,7 +91,7 @@ export async function getSanitizedPublicEmergencyCard(token: string): Promise<{
   emergencyContacts?: Array<{ name: string; phone: string }>;
 } | null> {
   const card = await getDbRepo().getEmergencyCardByToken(token);
-  if (!card) return null;
+  if (!card?.is_active || card.revoked_at) return null;
   const active = card.is_active && !card.revoked_at;
   const fieldsShown: string[] = [];
   if (active && card.show_blood_group) fieldsShown.push("blood_group");
@@ -93,6 +99,7 @@ export async function getSanitizedPublicEmergencyCard(token: string): Promise<{
   if (active && card.show_emergency_contacts) fieldsShown.push("emergency_contacts");
   await recordAuditEvent({
     estateId: card.estate_id,
+    actorEmail: "anonymous",
     actorRole: "public",
     action: "emergency_card.public_access",
     resourceType: "emergency_card",

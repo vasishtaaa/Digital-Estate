@@ -48,27 +48,24 @@ export function computeTotpCode(secretBase32: string, timestampMs = Date.now()):
   return String(code % 1_000_000).padStart(6, "0");
 }
 
-export function verifyTotpCode(
+export function verifyTotpStep(
   secretBase32: string,
   submittedCode: string,
-  timestampMs = Date.now()
-): boolean {
-  const clean = submittedCode.replace(/\s+/g, "");
-  if (!/^\d{6}$/.test(clean)) return false;
-
-  for (const stepOffset of [-1, 0, 1]) {
-    const expected = computeTotpCode(secretBase32, timestampMs + stepOffset * 30_000);
-    if (
-      crypto.timingSafeEqual(Buffer.from(clean, "utf8"), Buffer.from(expected, "utf8"))
-    ) {
-      return true;
-    }
+  timestampMs = Date.now(),
+  lastUsedStep: number | null = null
+): number | null {
+  if (!/^\d{6}$/.test(submittedCode)) return null;
+  for (const offset of [0, -1, 1]) {
+    const step = Math.floor(timestampMs / 30000) + offset;
+    if (step <= (lastUsedStep ?? -1)) continue;
+    const expected = computeTotpCode(secretBase32, step * 30000);
+    if (crypto.timingSafeEqual(Buffer.from(submittedCode), Buffer.from(expected))) return step;
   }
-  return false;
+  return null;
 }
 
 export function buildTotpUri(email: string, secretBase32: string): string {
   const issuer = encodeURIComponent("DigitalEstate");
-  const label = encodeURIComponent(`DigitalEstate:${email}`);
+  const label = `${issuer}:${encodeURIComponent(email)}`;
   return `otpauth://totp/${label}?secret=${secretBase32}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
 }

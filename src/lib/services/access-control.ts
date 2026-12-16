@@ -1,5 +1,6 @@
-import { getDbRepo } from "@/lib/db/repository";
 import { evaluateAssetFileAuthorization } from "./access-engine";
+import { Forbidden } from "@/lib/errors";
+import { getDbRepo } from "@/lib/db/repository";
 import { recordAuditEvent } from "./audit";
 import type {
   AccessGrant,
@@ -10,15 +11,8 @@ import type {
   TrustedVerifier,
 } from "@/types/database";
 
-export async function getPrimaryEstateForOwner(ownerId: string): Promise<Estate> {
-  const repo = getDbRepo();
-  const estates = await repo.listEstatesByOwner(ownerId);
-  if (estates.length > 0) return estates[0];
-  return repo.createEstate({
-    owner_id: ownerId,
-    name: "Primary Digital Estate",
-    description: "Encrypted family legacy and emergency access vault.",
-  });
+export async function getPrimaryEstateForOwner(ownerId: string): Promise<Estate | null> {
+  return getDbRepo().getPrimaryEstateByOwner(ownerId);
 }
 
 export async function requireEstateOwner(
@@ -37,21 +31,28 @@ export async function requireEstateOwner(
       resourceId: estateId,
       status: "denied",
     });
-    throw new Error("Forbidden: Estate owner permissions required.");
+    throw new Forbidden("Forbidden: Estate owner permissions required.");
   }
   return estate;
+}
+
+export class ForbiddenError extends Forbidden {}
+
+export function requireVerifiedEmail(user: Profile) {
+  if (!user.email_verified) throw new ForbiddenError("Forbidden: Verify your email address first.");
 }
 
 export async function getAcceptedBeneficiaryForEstate(
   estateId: string,
   user: Profile
 ): Promise<Beneficiary | null> {
+  if (!user.email_verified) return null;
   const list = await getDbRepo().listBeneficiariesByEstate(estateId);
   return (
     list.find(
       (b) =>
         b.status === "accepted" &&
-        (b.user_id === user.id || b.email.toLowerCase() === user.email.toLowerCase())
+        b.user_id === user.id
     ) ?? null
   );
 }
@@ -60,12 +61,13 @@ export async function getAcceptedVerifierForEstate(
   estateId: string,
   user: Profile
 ): Promise<TrustedVerifier | null> {
+  if (!user.email_verified) return null;
   const list = await getDbRepo().listVerifiersByEstate(estateId);
   return (
     list.find(
       (v) =>
         v.status === "accepted" &&
-        (v.user_id === user.id || v.email.toLowerCase() === user.email.toLowerCase())
+        v.user_id === user.id
     ) ?? null
   );
 }
@@ -87,40 +89,17 @@ export async function authorizeAssetFileAccess(params: {
   const asset = await repo.getAssetById(file.asset_id);
   if (!asset) return { allowed: false, reason: "Parent asset not found." };
 
-  if (asset.owner_id === params.user.id) {
-    const ownerCheck = evaluateAssetFileAuthorization({
-      user: params.user,
-      file,
-      asset,
-      beneficiary: null,
-      permission: null,
-      grant: null,
-      mode: params.mode,
-    });
-    return ownerCheck.allowed
-      ? { allowed: true, asset }
-      : { allowed: false, reason: ownerCheck.reason, asset };
-  }
-
-  // Administrators and verifiers NEVER bypass asset encryption to view owner vault files
-  const ben = await getAcceptedBeneficiaryForEstate(file.estate_id, params.user);
-  const perms = ben ? await repo.listAssetPermissionsByBeneficiary(ben.id) : [];
-  const perm = perms.find((p) => p.asset_id === asset.id && !p.revoked_at) ?? null;
-  const grant = ben ? await repo.getActiveAccessGrantForAsset(ben.id, asset.id) : null;
-
-  const authz = evaluateAssetFileAuthorization({
-    user: params.user,
-    file,
-    asset,
-    beneficiary: ben,
-    permission: perm,
-    grant,
-    mode: params.mode,
+  const owner = asset.owner_id === params.user.id;
+  if (!owner) requireVerifiedEmail(params.user);
+  const beneficiary = owner ? null : await getAcceptedBeneficiaryForEstate(file.estate_id, params.user);
+  const [permissions, grant] = beneficiary ? await Promise.all([
+    repo.listAssetPermissionsByBeneficiary(beneficiary.id),
+    repo.getActiveAccessGrantForAsset(beneficiary.id, asset.id),
+  ]) : [[], null] as const;
+  const permission = permissions.find((p) => p.asset_id === asset.id && !p.revoked_at) ?? null;
+  const decision = evaluateAssetFileAuthorization({
+    user: params.user, mode: params.mode, file, asset, beneficiary, permission, grant,
   });
-
-  if (!authz.allowed) {
-    return { allowed: false, reason: authz.reason };
-  }
-
+  if (!decision.allowed) return decision;
   return { allowed: true, asset, grant: grant ?? undefined };
 }

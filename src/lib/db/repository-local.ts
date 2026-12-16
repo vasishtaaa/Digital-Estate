@@ -1,8 +1,8 @@
+import type { AuditPosition } from "../api/audit-page";
+import { summaryOrder, type SummaryRows, type SummaryRow } from "./beneficiary-summary";
+import { Conflict, Forbidden, NotFound } from "@/lib/errors";
+import { encryptMetadata } from "../security/asset-metadata";
 import crypto from "node:crypto";
-import {
-  evaluateVerificationVote,
-  evaluateWaitingPeriodRelease,
-} from "@/lib/services/access-engine";
 import { getLocalDb, runInTransaction } from "./local-db";
 import {
   mapAccessGrant,
@@ -35,6 +35,7 @@ import type {
   AuditLogEntry,
   Beneficiary,
   CheckinHistoryItem,
+  CheckinConfiguration,
   CheckinSettings,
   EmergencyCard,
   EstateFeatureRecord,
@@ -64,6 +65,39 @@ function queryOne(sql: string, params: SqlParam[] = []): Row | null {
   return row ?? null;
 }
 
+const writableColumns = {
+  profiles: ["full_name", "preferred_name", "phone", "account_status", "email_verified", "failed_login_attempts", "locked_until"],
+  estates: ["name", "description", "status", "storage_used_bytes"],
+  beneficiaries: ["user_id", "status", "accepted_at", "revoked_at"],
+  trusted_verifiers: ["user_id", "status", "accepted_at", "revoked_at"],
+  access_requests: ["status", "approved_at", "waiting_period_ends_at", "access_granted_at", "cancelled_by_owner_at", "cancellation_reason"],
+  access_grants: ["status", "revoked_at", "revoked_by"],
+  misuse_reports: ["status", "admin_notes", "resolved_by"],
+} as const;
+
+function updateWhere(
+  table: keyof typeof writableColumns,
+  id: string,
+  patch: Record<string, SqlParam | boolean | undefined>,
+  expectedStatus?: string
+) {
+  const assignments = ["updated_at = ?"];
+  const values: SqlParam[] = [nowIso()];
+  for (const column of writableColumns[table]) {
+    const value = patch[column];
+    if (value === undefined) continue;
+    assignments.push(column + " = ?");
+    values.push(typeof value === "boolean" ? Number(value) : value);
+  }
+  values.push(id);
+  if (expectedStatus !== undefined) values.push(expectedStatus);
+  const guard = expectedStatus === undefined ? "" : " AND status = ?";
+  return queryOne(
+    "UPDATE " + table + " SET " + assignments.join(", ") + " WHERE id = ?" + guard + " RETURNING *",
+    values
+  );
+}
+
 export interface LocalAuthCredentials {
   user_id: string;
   password_hash: string;
@@ -87,6 +121,23 @@ export interface LocalSessionRecord {
 
 export const localRepo = {
   // ---- Profiles & Local Auth ----
+  async stageMfa(id: string, secret: string) {
+    return !!getLocalDb().prepare("UPDATE profiles SET mfa_pending_secret_encrypted=? WHERE id=? AND mfa_enabled=0")
+      .run(secret, id).changes;
+  },
+  async consumeMfaStep(id: string, secret: string, step: number, action: "enable" | "login" | "disable") {
+    const enabling = action === "enable";
+    const column = enabling ? "mfa_pending_secret_encrypted" : "mfa_secret_encrypted";
+    return !!getLocalDb().prepare(`UPDATE profiles SET mfa_last_used_step=?, mfa_enabled=?,
+      mfa_secret_encrypted=?, mfa_pending_secret_encrypted=NULL, failed_login_attempts=0, locked_until=NULL
+      WHERE id=? AND mfa_enabled=? AND ${column}=? AND (mfa_last_used_step IS NULL OR mfa_last_used_step < ?)`)
+      .run(step, action === "disable" ? 0 : 1, action === "disable" ? null : secret,
+        id, enabling ? 0 : 1, secret, step).changes;
+  },
+  async revokeOtherSessions(id: string, current: string) {
+    getLocalDb().prepare("UPDATE local_sessions SET revoked_at=? WHERE user_id=? AND id<>? AND revoked_at IS NULL")
+      .run(nowIso(), id, current);
+  },
   async getProfileById(id: string): Promise<Profile | null> {
     const r = queryOne("SELECT * FROM profiles WHERE id = ?", [id]);
     return r ? mapProfile(r) : null;
@@ -138,39 +189,12 @@ export const localRepo = {
       phone: string | null;
       account_status: "active" | "suspended" | "locked";
       email_verified: boolean;
-      mfa_enabled: boolean;
-      mfa_secret_encrypted: string | null;
       failed_login_attempts: number;
       locked_until: string | null;
     }>
   ): Promise<Profile | null> {
-    const existing = await this.getProfileById(id);
-    if (!existing) return null;
-    const now = nowIso();
-    getLocalDb()
-      .prepare(
-        `UPDATE profiles SET
-          full_name = ?, preferred_name = ?, phone = ?, account_status = ?,
-          email_verified = ?, mfa_enabled = ?, mfa_secret_encrypted = ?,
-          failed_login_attempts = ?, locked_until = ?, updated_at = ?
-        WHERE id = ?`
-      )
-      .run(
-        patch.full_name ?? existing.full_name,
-        patch.preferred_name !== undefined ? patch.preferred_name : existing.preferred_name,
-        patch.phone !== undefined ? patch.phone : existing.phone,
-        patch.account_status ?? existing.account_status,
-        (patch.email_verified ?? existing.email_verified) ? 1 : 0,
-        (patch.mfa_enabled ?? existing.mfa_enabled) ? 1 : 0,
-        patch.mfa_secret_encrypted !== undefined
-          ? patch.mfa_secret_encrypted
-          : (existing.mfa_secret_encrypted ?? null),
-        patch.failed_login_attempts ?? existing.failed_login_attempts,
-        patch.locked_until !== undefined ? patch.locked_until : existing.locked_until,
-        now,
-        id
-      );
-    return this.getProfileById(id);
+    const row = updateWhere("profiles", id, patch);
+    return row ? mapProfile(row) : null;
   },
 
   async createLocalCredentials(input: {
@@ -183,14 +207,15 @@ export const localRepo = {
     getLocalDb()
       .prepare(
         `INSERT INTO local_auth_credentials (
-          user_id, password_hash, password_salt, email_verification_token_hash, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?)`
+          user_id, password_hash, password_salt, email_verification_token_hash, email_verification_expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         input.userId,
         input.passwordHash,
         input.passwordSalt,
         input.emailVerificationTokenHash,
+        input.emailVerificationTokenHash ? new Date(Date.now() + 86400000).toISOString() : null,
         now,
         now
       );
@@ -211,13 +236,16 @@ export const localRepo = {
         r.reset_token_expires_at == null ? null : String(r.reset_token_expires_at),
     };
   },
-  async findCredentialsByVerifyTokenHash(hash: string): Promise<LocalAuthCredentials | null> {
-    const r = queryOne(
-      "SELECT * FROM local_auth_credentials WHERE email_verification_token_hash = ?",
-      [hash]
-    );
-    if (!r) return null;
-    return this.getLocalCredentials(String(r.user_id));
+  consumeVerificationToken(hash: string): boolean {
+    return runInTransaction(db => {
+      const now = nowIso();
+      const row = db.prepare(`UPDATE local_auth_credentials SET email_verification_token_hash=NULL,
+        email_verification_expires_at=NULL, updated_at=? WHERE email_verification_token_hash=?
+        AND email_verification_expires_at>? RETURNING user_id`).get(now, hash, now);
+      if (!row) return false;
+      db.prepare("UPDATE profiles SET email_verified=1,updated_at=? WHERE id=?").run(now, row.user_id);
+      return true;
+    });
   },
   async findCredentialsByResetTokenHash(hash: string): Promise<LocalAuthCredentials | null> {
     const r = queryOne("SELECT * FROM local_auth_credentials WHERE reset_token_hash = ?", [
@@ -226,40 +254,27 @@ export const localRepo = {
     if (!r) return null;
     return this.getLocalCredentials(String(r.user_id));
   },
+  upgradePasswordHash(userId: string, previous: string, next: { hash: string; salt: string }) {
+    return getLocalDb().prepare("UPDATE local_auth_credentials SET password_hash=?, password_salt=?, updated_at=? WHERE user_id=? AND password_hash=?")
+      .run(next.hash, next.salt, nowIso(), userId, previous).changes === 1;
+  },
   async updateLocalCredentials(
     userId: string,
     patch: Partial<{
       password_hash: string;
       password_salt: string;
-      email_verification_token_hash: string | null;
       reset_token_hash: string | null;
       reset_token_expires_at: string | null;
     }>
   ): Promise<void> {
-    const existing = await this.getLocalCredentials(userId);
-    if (!existing) return;
-    getLocalDb()
-      .prepare(
-        `UPDATE local_auth_credentials SET
-          password_hash = ?, password_salt = ?, email_verification_token_hash = ?,
-          reset_token_hash = ?, reset_token_expires_at = ?, updated_at = ?
-        WHERE user_id = ?`
-      )
-      .run(
-        patch.password_hash ?? existing.password_hash,
-        patch.password_salt ?? existing.password_salt,
-        patch.email_verification_token_hash !== undefined
-          ? patch.email_verification_token_hash
-          : existing.email_verification_token_hash,
-        patch.reset_token_hash !== undefined
-          ? patch.reset_token_hash
-          : existing.reset_token_hash,
-        patch.reset_token_expires_at !== undefined
-          ? patch.reset_token_expires_at
-          : existing.reset_token_expires_at,
-        nowIso(),
-        userId
-      );
+    const assignments = ["updated_at=?"];
+    const values: SqlParam[] = [nowIso()];
+    for (const key of ["password_hash", "password_salt", "reset_token_hash", "reset_token_expires_at"] as const) {
+      if (patch[key] === undefined) continue;
+      assignments.push(key + "=?");
+      values.push(patch[key]);
+    }
+    getLocalDb().prepare("UPDATE local_auth_credentials SET " + assignments.join(",") + " WHERE user_id=?").run(...values,userId);
   },
 
   async createLocalSession(input: {
@@ -287,6 +302,15 @@ export const localRepo = {
         input.expiresAt,
         nowIso()
       );
+  },
+  touchActiveSession(id: string) {
+    const now = Date.now();
+    return getLocalDb().prepare(`UPDATE local_sessions SET last_seen_at=?
+      WHERE id=? AND revoked_at IS NULL AND expires_at>? AND COALESCE(last_seen_at, created_at)>?`)
+      .run(new Date(now).toISOString(), id, new Date(now).toISOString(), new Date(now - 86400000).toISOString()).changes === 1;
+  },
+  setSessionMfa(id: string, verified: boolean) {
+    getLocalDb().prepare("UPDATE local_sessions SET mfa_verified=? WHERE id=? AND revoked_at IS NULL").run(verified ? 1 : 0, id);
   },
   async getLocalSessionById(id: string): Promise<LocalSessionRecord | null> {
     const r = queryOne("SELECT * FROM local_sessions WHERE id = ?", [id]);
@@ -333,6 +357,10 @@ export const localRepo = {
   },
 
   // ---- Estates ----
+  async getPrimaryEstateByOwner(ownerId: string): Promise<Estate | null> {
+    const row = queryOne("SELECT * FROM estates WHERE owner_id=? AND is_primary=1", [ownerId]);
+    return row ? mapEstate(row) : null;
+  },
   async listEstatesByOwner(ownerId: string): Promise<Estate[]> {
     return queryAll("SELECT * FROM estates WHERE owner_id = ? ORDER BY created_at ASC", [
       ownerId,
@@ -350,6 +378,7 @@ export const localRepo = {
     owner_id: string;
     name: string;
     description?: string;
+    is_primary?: boolean;
     is_demo?: boolean;
   }): Promise<Estate> {
     const id = input.id ?? crypto.randomUUID();
@@ -357,19 +386,29 @@ export const localRepo = {
     getLocalDb()
       .prepare(
         `INSERT INTO estates (
-          id, owner_id, name, description, status, storage_quota_bytes, storage_used_bytes, is_demo, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, 'active', 104857600, 0, ?, ?, ?)`
+          id, owner_id, name, description, status, storage_quota_bytes, storage_used_bytes, is_primary, is_demo, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 'active', 104857600, 0, ?, ?, ?, ?)`
       )
       .run(
         id,
         input.owner_id,
         input.name,
         input.description ?? "",
+        input.is_primary ? 1 : 0,
         input.is_demo ? 1 : 0,
         now,
         now
       );
     return (await this.getEstateById(id))!;
+  },
+  async reserveStorage(id: string, bytes: number) {
+    if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new Error("Invalid reservation.");
+    return getLocalDb().prepare("UPDATE estates SET storage_used_bytes=storage_used_bytes+? WHERE id=? AND storage_used_bytes+?<=storage_quota_bytes")
+      .run(bytes, id, bytes).changes === 1;
+  },
+  async releaseStorage(id: string, bytes: number) {
+    if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new Error("Invalid reservation.");
+    getLocalDb().prepare("UPDATE estates SET storage_used_bytes=max(0,storage_used_bytes-?) WHERE id=?").run(bytes, id);
   },
   async updateEstate(
     id: string,
@@ -380,21 +419,8 @@ export const localRepo = {
       storage_used_bytes: number;
     }>
   ): Promise<Estate | null> {
-    const existing = await this.getEstateById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE estates SET name = ?, description = ?, status = ?, storage_used_bytes = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.name ?? existing.name,
-        patch.description ?? existing.description,
-        patch.status ?? existing.status,
-        patch.storage_used_bytes ?? existing.storage_used_bytes,
-        nowIso(),
-        id
-      );
-    return this.getEstateById(id);
+    const row = updateWhere("estates", id, patch);
+    return row ? mapEstate(row) : null;
   },
 
   // ---- Assets & Asset Files ----
@@ -411,14 +437,15 @@ export const localRepo = {
     input: Omit<Asset, "id" | "created_at" | "updated_at"> & { id?: string }
   ): Promise<Asset> {
     const id = input.id ?? crypto.randomUUID();
+    input = { ...input, ...encryptMetadata(input.estate_id, id, input) };
     const now = nowIso();
     getLocalDb()
       .prepare(
         `INSERT INTO assets (
           id, estate_id, owner_id, name, category, description, institution_name,
-          masked_reference, estimated_value, currency, access_conditions,
+          metadata_encrypted, masked_reference, estimated_value, currency, access_conditions,
           sensitivity_level, is_essential, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -443,34 +470,24 @@ export const localRepo = {
     id: string,
     patch: Partial<Omit<Asset, "id" | "estate_id" | "owner_id" | "created_at" | "updated_at">>
   ): Promise<Asset | null> {
-    const existing = await this.getAssetById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE assets SET
-          name = ?, category = ?, description = ?, institution_name = ?,
-          masked_reference = ?, estimated_value = ?, currency = ?, access_conditions = ?,
-          sensitivity_level = ?, is_essential = ?, updated_at = ?
-        WHERE id = ?`
-      )
-      .run(
-        patch.name ?? existing.name,
-        patch.category ?? existing.category,
-        patch.description ?? existing.description,
-        patch.institution_name ?? existing.institution_name,
-        patch.masked_reference ?? existing.masked_reference,
-        patch.estimated_value !== undefined
-          ? patch.estimated_value
-          : existing.estimated_value,
-        patch.currency ?? existing.currency,
-        patch.access_conditions ?? existing.access_conditions,
-        patch.sensitivity_level ?? existing.sensitivity_level,
-        (patch.is_essential ?? existing.is_essential) ? 1 : 0,
-        nowIso(),
-        id
-      );
+    const row = queryOne("SELECT * FROM assets WHERE id=?", [id]);
+    if (!row) return null;
+    const metadata = row.metadata_encrypted ? patch : { ...mapAsset(row), ...patch };
+    patch = { ...patch, ...encryptMetadata(String(row.estate_id), id, metadata) };
+    const columns = ["name", "category", "description", "institution_name", "masked_reference",
+      "estimated_value", "currency", "access_conditions", "sensitivity_level", "is_essential"] as const;
+    const assignments = ["updated_at = ?", "metadata_encrypted = 1"];
+    const values: SqlParam[] = [nowIso()];
+    for (const key of columns) {
+      const value = patch[key];
+      if (value === undefined) continue;
+      assignments.push(key + " = ?");
+      values.push(typeof value === "boolean" ? Number(value) : value);
+    }
+    getLocalDb().prepare("UPDATE assets SET " + assignments.join(", ") + " WHERE id = ?").run(...values, id);
     return this.getAssetById(id);
   },
+
   async deleteAsset(id: string): Promise<void> {
     getLocalDb().prepare("DELETE FROM assets WHERE id = ?").run(id);
   },
@@ -539,10 +556,13 @@ export const localRepo = {
       [estateId]
     ).map(mapBeneficiary);
   },
-  async listBeneficiariesByUser(userId: string, email: string): Promise<Beneficiary[]> {
+  async beneficiarySummary<K extends keyof SummaryRows>(view: K, userId: string): Promise<SummaryRow<K>[]> {
+    return queryAll("SELECT * FROM " + view + " WHERE user_id=? ORDER BY beneficiary_id," + summaryOrder[view], [userId]) as unknown as SummaryRow<K>[];
+  },
+  async listBeneficiariesByUser(userId: string): Promise<Beneficiary[]> {
     return queryAll(
-      "SELECT * FROM beneficiaries WHERE user_id = ? OR LOWER(email) = LOWER(?) ORDER BY created_at DESC",
-      [userId, email]
+      "SELECT * FROM beneficiaries WHERE user_id = ? ORDER BY created_at DESC",
+      [userId]
     ).map(mapBeneficiary);
   },
   async getBeneficiaryById(id: string): Promise<Beneficiary | null> {
@@ -580,6 +600,14 @@ export const localRepo = {
       );
     return (await this.getBeneficiaryById(id))!;
   },
+  async updateBeneficiaryIfStatus(id: string, expectedStatus: Beneficiary["status"], patch: Partial<{
+      user_id: string | null;
+      status: Beneficiary["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>) {
+    return this.updateBeneficiary(id, patch, expectedStatus);
+  },
   async updateBeneficiary(
     id: string,
     patch: Partial<{
@@ -587,23 +615,11 @@ export const localRepo = {
       status: Beneficiary["status"];
       accepted_at: string | null;
       revoked_at: string | null;
-    }>
+    }>,
+    expectedStatus?: Beneficiary["status"]
   ): Promise<Beneficiary | null> {
-    const existing = await this.getBeneficiaryById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE beneficiaries SET user_id = ?, status = ?, accepted_at = ?, revoked_at = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.user_id !== undefined ? patch.user_id : existing.user_id,
-        patch.status ?? existing.status,
-        patch.accepted_at !== undefined ? patch.accepted_at : existing.accepted_at,
-        patch.revoked_at !== undefined ? patch.revoked_at : existing.revoked_at,
-        nowIso(),
-        id
-      );
-    return this.getBeneficiaryById(id);
+    const row = updateWhere("beneficiaries", id, patch, expectedStatus);
+    return row ? mapBeneficiary(row) : null;
   },
 
   async listVerifiersByEstate(estateId: string): Promise<TrustedVerifier[]> {
@@ -612,10 +628,10 @@ export const localRepo = {
       [estateId]
     ).map(mapVerifier);
   },
-  async listVerifiersByUser(userId: string, email: string): Promise<TrustedVerifier[]> {
+  async listVerifiersByUser(userId: string): Promise<TrustedVerifier[]> {
     return queryAll(
-      "SELECT * FROM trusted_verifiers WHERE user_id = ? OR LOWER(email) = LOWER(?) ORDER BY created_at DESC",
-      [userId, email]
+      "SELECT * FROM trusted_verifiers WHERE user_id = ? ORDER BY created_at DESC",
+      [userId]
     ).map(mapVerifier);
   },
   async getVerifierById(id: string): Promise<TrustedVerifier | null> {
@@ -653,6 +669,14 @@ export const localRepo = {
       );
     return (await this.getVerifierById(id))!;
   },
+  async updateVerifierIfStatus(id: string, expectedStatus: TrustedVerifier["status"], patch: Partial<{
+      user_id: string | null;
+      status: TrustedVerifier["status"];
+      accepted_at: string | null;
+      revoked_at: string | null;
+    }>) {
+    return this.updateVerifier(id, patch, expectedStatus);
+  },
   async updateVerifier(
     id: string,
     patch: Partial<{
@@ -660,23 +684,11 @@ export const localRepo = {
       status: TrustedVerifier["status"];
       accepted_at: string | null;
       revoked_at: string | null;
-    }>
+    }>,
+    expectedStatus?: TrustedVerifier["status"]
   ): Promise<TrustedVerifier | null> {
-    const existing = await this.getVerifierById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE trusted_verifiers SET user_id = ?, status = ?, accepted_at = ?, revoked_at = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.user_id !== undefined ? patch.user_id : existing.user_id,
-        patch.status ?? existing.status,
-        patch.accepted_at !== undefined ? patch.accepted_at : existing.accepted_at,
-        patch.revoked_at !== undefined ? patch.revoked_at : existing.revoked_at,
-        nowIso(),
-        id
-      );
-    return this.getVerifierById(id);
+    const row = updateWhere("trusted_verifiers", id, patch, expectedStatus);
+    return row ? mapVerifier(row) : null;
   },
 
   async listInvitationsByEmail(email: string): Promise<Invitation[]> {
@@ -727,25 +739,42 @@ export const localRepo = {
       );
     return (await this.getInvitationById(id))!;
   },
-  async updateInvitation(
-    id: string,
-    patch: Partial<{ status: Invitation["status"]; responded_at: string | null }>
-  ): Promise<Invitation | null> {
-    const existing = await this.getInvitationById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE invitations SET status = ?, responded_at = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.status ?? existing.status,
-        patch.responded_at !== undefined ? patch.responded_at : existing.responded_at,
-        nowIso(),
-        id
-      );
-    return this.getInvitationById(id);
+  async cancelPendingInvitationsForTarget(id: string) {
+    getLocalDb().prepare("UPDATE invitations SET status='revoked', updated_at=? WHERE target_record_id=? AND status='pending'")
+      .run(nowIso(), id);
+  },
+  async reinviteRole(table: "beneficiaries" | "trusted_verifiers", id: string,
+    input: Pick<Beneficiary, "full_name" | "relationship" | "user_id" | "estate_id">) {
+    const now = new Date().toISOString();
+    const row = queryOne(`UPDATE ${table} SET status='invited', accepted_at=NULL, revoked_at=NULL,
+      invited_at=?, updated_at=?, full_name=?, relationship=?, user_id=?
+      WHERE id=? AND estate_id=? AND status IN ('declined','revoked') RETURNING *`,
+      [now, now, input.full_name, input.relationship, input.user_id, id, input.estate_id]);
+    if (!row) return null;
+    return table === "beneficiaries" ? mapBeneficiary(row) : mapVerifier(row);
+  },
+  async updateInvitationIfPending(id: string, status: "accepted" | "declined" | "expired", userId: string) {
+    return runInTransaction((db) => {
+      const now = nowIso();
+      const row = queryOne(`UPDATE invitations SET status=?, responded_at=?, updated_at=?
+        WHERE id=? AND status='pending' AND (expires_at > ? OR ?='expired') RETURNING *`,
+        [status, now, now, id, now, status]);
+      if (!row) return null;
+      const inv = mapInvitation(row);
+      if (status === "expired") return inv;
+      const table = inv.role_type === "beneficiary" ? "beneficiaries" : "trusted_verifiers";
+      const change = db.prepare(`UPDATE ${table} SET status=?, user_id=?, accepted_at=?, updated_at=?
+        WHERE id=? AND estate_id=? AND status='invited' AND revoked_at IS NULL AND lower(email)=lower(?)`)
+        .run(status, userId, status === "accepted" ? now : null, now, inv.target_record_id, inv.estate_id, inv.invitee_email);
+      if (!change.changes) throw new Forbidden("Forbidden: Invitation target unavailable.");
+      return inv;
+    });
   },
 
+  async getAssetPermissionById(id: string) {
+    const row = queryOne("SELECT * FROM asset_permissions WHERE id = ? AND revoked_at IS NULL", [id]);
+    return row ? mapAssetPermission(row) : null;
+  },
   async listAssetPermissionsByEstate(estateId: string): Promise<AssetPermission[]> {
     return queryAll(
       "SELECT * FROM asset_permissions WHERE estate_id = ? AND revoked_at IS NULL ORDER BY created_at DESC",
@@ -803,17 +832,56 @@ export const localRepo = {
       queryOne("SELECT * FROM asset_permissions WHERE id = ?", [id])!
     );
   },
-  async revokeAssetPermission(id: string): Promise<void> {
+  async revokeAssetPermission(id: string, estateId: string): Promise<boolean> {
     const now = nowIso();
-    getLocalDb()
-      .prepare("UPDATE asset_permissions SET revoked_at = ?, updated_at = ? WHERE id = ?")
-      .run(now, now, id);
+    return getLocalDb()
+      .prepare("UPDATE asset_permissions SET revoked_at = ?, updated_at = ? WHERE id = ? AND estate_id = ? AND revoked_at IS NULL")
+      .run(now, now, id, estateId).changes === 1;
   },
 
   // ---- Check-ins ----
   async getCheckinSettingsByEstate(estateId: string): Promise<CheckinSettings | null> {
     const r = queryOne("SELECT * FROM checkin_settings WHERE estate_id = ?", [estateId]);
     return r ? mapCheckinSettings(r) : null;
+  },
+  async listCheckinSettingsForSweep() {
+    return queryAll("SELECT * FROM checkin_settings WHERE status IN ('active','overdue')").map(mapCheckinSettings);
+  },
+  async claimCheckin(current: CheckinSettings, next: CheckinSettings) {
+    return runInTransaction((db) => {
+      const result = db.prepare(`UPDATE checkin_settings SET status=?, grace_expires_at=?,
+        reminder_sent_count=?, last_reminder_at=?, updated_at=?
+        WHERE id=? AND status=? AND next_checkin_due_at=? AND reminder_sent_count=? AND updated_at=?
+        AND EXISTS (SELECT 1 FROM estates WHERE id=checkin_settings.estate_id
+          AND owner_id=checkin_settings.owner_id AND status IN ('active','checkin_overdue'))`)
+        .run(next.status, next.grace_expires_at, next.reminder_sent_count, next.last_reminder_at ?? null,
+          nowIso(), current.id, current.status, current.next_checkin_due_at, current.reminder_sent_count, current.updated_at);
+      if (!result.changes) return false;
+      if (current.status !== next.status) {
+        db.prepare("UPDATE estates SET status=?, updated_at=? WHERE id=?")
+          .run(next.status === "overdue" ? "checkin_overdue" : "verification_required", nowIso(), current.estate_id);
+      }
+      return true;
+    });
+  },
+  async saveCheckinConfiguration(config: CheckinConfiguration): Promise<CheckinSettings> {
+    const now = nowIso();
+    const due = new Date(Date.now() + config.interval_days * 86400000).toISOString();
+    const row = getLocalDb().prepare(`INSERT INTO checkin_settings
+      (id, estate_id, owner_id, interval_days, interval_preset, grace_period_days, required_verifier_approvals, waiting_period_hours, next_checkin_due_at, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, coalesce(?, 'active'), ?, ?)
+      ON CONFLICT(estate_id) DO UPDATE SET
+        interval_days=excluded.interval_days,
+        interval_preset=excluded.interval_preset,
+        grace_period_days=excluded.grace_period_days,
+        required_verifier_approvals=excluded.required_verifier_approvals,
+        waiting_period_hours=excluded.waiting_period_hours,
+        status=CASE WHEN checkin_settings.status IN ('active','paused') THEN coalesce(?, checkin_settings.status)
+          ELSE checkin_settings.status END, updated_at=excluded.updated_at
+      RETURNING *`).get(crypto.randomUUID(), config.estate_id, config.owner_id, config.interval_days,
+        config.interval_preset, config.grace_period_days, config.required_verifier_approvals,
+        config.waiting_period_hours, due, config.status ?? null, now, now, config.status ?? null);
+    return mapCheckinSettings(row!);
   },
   async upsertCheckinSettings(
     input: Omit<CheckinSettings, "id" | "created_at" | "updated_at">
@@ -827,7 +895,7 @@ export const localRepo = {
             interval_days = ?, interval_preset = ?, grace_period_days = ?,
             required_verifier_approvals = ?, waiting_period_hours = ?,
             next_checkin_due_at = ?, last_checkin_at = ?, grace_expires_at = ?,
-            reminder_sent_count = ?, status = ?, updated_at = ?
+            reminder_sent_count = ?, last_reminder_at = ?, status = ?, updated_at = ?
           WHERE estate_id = ?`
         )
         .run(
@@ -840,6 +908,7 @@ export const localRepo = {
           input.last_checkin_at,
           input.grace_expires_at,
           input.reminder_sent_count,
+          input.last_reminder_at ?? null,
           input.status,
           now,
           input.estate_id
@@ -938,6 +1007,12 @@ export const localRepo = {
     const id = crypto.randomUUID();
     const now = nowIso();
     runInTransaction((db) => {
+      const duplicate = db.prepare(`SELECT 1 FROM access_requests r JOIN request_assets ra ON ra.access_request_id=r.id
+        WHERE r.estate_id=? AND r.beneficiary_id=? AND ra.asset_id=?
+        AND r.status IN ('submitted','awaiting_verification','under_review','additional_evidence_required','approved')`);
+      if (assetIds.some((assetId) => duplicate.get(input.estate_id, input.beneficiary_id, assetId))) {
+        throw new Conflict("An access request is already open for this asset.");
+      }
       db.prepare(
         `INSERT INTO access_requests (
           id, estate_id, beneficiary_id, requester_user_id, reason, explanation, status,
@@ -966,6 +1041,16 @@ export const localRepo = {
     });
     return (await this.getAccessRequestById(id))!;
   },
+  async updateAccessRequestIfStatus(id: string, expectedStatus: AccessRequest["status"], patch: Partial<{
+      status: AccessRequest["status"];
+      approved_at: string | null;
+      waiting_period_ends_at: string | null;
+      access_granted_at: string | null;
+      cancelled_by_owner_at: string | null;
+      cancellation_reason: string | null;
+    }>) {
+    return this.updateAccessRequest(id, patch, expectedStatus);
+  },
   async updateAccessRequest(
     id: string,
     patch: Partial<{
@@ -975,36 +1060,11 @@ export const localRepo = {
       access_granted_at: string | null;
       cancelled_by_owner_at: string | null;
       cancellation_reason: string | null;
-    }>
+    }>,
+    expectedStatus?: AccessRequest["status"]
   ): Promise<AccessRequest | null> {
-    const existing = await this.getAccessRequestById(id);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE access_requests SET
-          status = ?, approved_at = ?, waiting_period_ends_at = ?, access_granted_at = ?,
-          cancelled_by_owner_at = ?, cancellation_reason = ?, updated_at = ?
-        WHERE id = ?`
-      )
-      .run(
-        patch.status ?? existing.status,
-        patch.approved_at !== undefined ? patch.approved_at : existing.approved_at,
-        patch.waiting_period_ends_at !== undefined
-          ? patch.waiting_period_ends_at
-          : existing.waiting_period_ends_at,
-        patch.access_granted_at !== undefined
-          ? patch.access_granted_at
-          : existing.access_granted_at,
-        patch.cancelled_by_owner_at !== undefined
-          ? patch.cancelled_by_owner_at
-          : existing.cancelled_by_owner_at,
-        patch.cancellation_reason !== undefined
-          ? patch.cancellation_reason
-          : existing.cancellation_reason,
-        nowIso(),
-        id
-      );
-    return this.getAccessRequestById(id);
+    const row = updateWhere("access_requests", id, patch, expectedStatus);
+    return row ? mapAccessRequest(row) : null;
   },
   async listRequestAssetIds(requestId: string): Promise<string[]> {
     return queryAll("SELECT asset_id FROM request_assets WHERE access_request_id = ?", [
@@ -1026,6 +1086,20 @@ export const localRepo = {
       [verifierUserId]
     ).map(mapVerificationVote);
   },
+  async cancelAccessRequestAtomic(id: string, owner: string, reason: string) {
+    return runInTransaction((db) => {
+      const now = nowIso();
+      const row = queryOne(`UPDATE access_requests SET status='cancelled', cancelled_by_owner_at=?,
+        cancellation_reason=?, updated_at=? WHERE id=?
+        AND status NOT IN ('cancelled','rejected','access_granted','expired','revoked')
+        AND estate_id IN (SELECT id FROM estates WHERE owner_id=?) RETURNING *`,
+        [now, reason, now, id, owner]);
+      if (!row) throw new Conflict("Cannot cancel request in its current state.");
+      db.prepare(`UPDATE access_grants SET status='revoked', revoked_at=?, revoked_by=?, updated_at=?
+        WHERE access_request_id=? AND status='active'`).run(now, owner, now, id);
+      return mapAccessRequest(row);
+    });
+  },
   async castVerificationVoteAtomic(input: {
     requestId: string;
     verifierUserId: string;
@@ -1041,40 +1115,34 @@ export const localRepo = {
         .prepare("SELECT * FROM access_requests WHERE id = ?")
         .get(input.requestId) as Row | undefined;
       if (!reqRow) {
-        throw new Error("Access request not found.");
+        throw new NotFound("Access request not found.");
       }
       const req = mapAccessRequest(reqRow);
-
+      if (
+        ["approved", "cancelled", "rejected", "expired", "revoked", "access_granted"].includes(
+          req.status
+        )
+      ) {
+        throw new Conflict(`Request is already in '${req.status}' state and cannot accept votes.`);
+      }
+      if (req.requester_user_id === input.verifierUserId) {
+        throw new Forbidden("Self-verification by the requesting beneficiary is forbidden.");
+      }
       const verifierRow = db
         .prepare(
           "SELECT * FROM trusted_verifiers WHERE estate_id = ? AND user_id = ? AND status = 'accepted'"
         )
         .get(req.estate_id, input.verifierUserId) as Row | undefined;
-      const verifier = verifierRow ? mapVerifier(verifierRow) : null;
-
-      const existingVotes = (
-        db
-          .prepare("SELECT * FROM verification_votes WHERE access_request_id = ?")
-          .all(input.requestId) as Row[]
-      ).map(mapVerificationVote);
-
-      const estateVerifiers = (
-        db
-          .prepare("SELECT id, relationship FROM trusted_verifiers WHERE estate_id = ?")
-          .all(req.estate_id) as Row[]
-      ).map((r) => ({ id: String(r.id), relationship: String(r.relationship) }));
-
-      const evaluation = evaluateVerificationVote({
-        request: req,
-        verifier,
-        verifierUserId: input.verifierUserId,
-        existingVotes,
-        estateVerifiers,
-        decision: input.decision,
-      });
-
-      if (!evaluation.allowed || !verifier) {
-        throw new Error(evaluation.allowed ? "Verifier not found." : evaluation.reason);
+      if (!verifierRow) {
+        throw new Forbidden("You are not an accepted trusted verifier for this estate.");
+      }
+      const existingVote = db
+        .prepare(
+          "SELECT id FROM verification_votes WHERE access_request_id = ? AND verifier_id = ?"
+        )
+        .get(input.requestId, String(verifierRow.id));
+      if (existingVote) {
+        throw new Conflict("Duplicate verification vote rejected.");
       }
 
       const now = nowIso();
@@ -1086,7 +1154,7 @@ export const localRepo = {
         crypto.randomUUID(),
         input.requestId,
         req.estate_id,
-        verifier.id,
+        String(verifierRow.id),
         input.verifierUserId,
         input.decision,
         input.comment,
@@ -1094,26 +1162,47 @@ export const localRepo = {
         now
       );
 
+      const countsRow = db
+        .prepare(
+          `SELECT
+            COUNT(DISTINCT CASE WHEN decision = 'approve' THEN tv.user_id END) AS approvals,
+            COUNT(DISTINCT CASE WHEN decision = 'reject' THEN tv.user_id END) AS rejections
+           FROM verification_votes v JOIN trusted_verifiers tv ON tv.id=v.verifier_id
+             AND tv.estate_id=v.estate_id AND tv.user_id=v.verifier_user_id AND tv.status='accepted'
+           WHERE v.access_request_id = ?`
+        )
+        .get(input.requestId) as Row;
+      const approveCount = Number(countsRow.approvals ?? 0);
+      const rejectCount = Number(countsRow.rejections ?? 0);
+
+      let newStatus: AccessRequest["status"] = "under_review";
+      let approvedAt: string | null = req.approved_at;
+      let waitingEndsAt: string | null = req.waiting_period_ends_at;
+
+      const active = Number(queryOne(`SELECT COUNT(DISTINCT user_id) AS n FROM trusted_verifiers
+        WHERE estate_id=? AND status='accepted' AND user_id<>?`, [req.estate_id, req.requester_user_id])?.n);
+      if (input.decision === "request_more_evidence") {
+        newStatus = "additional_evidence_required";
+      } else if (approveCount >= req.required_approvals_snapshot) {
+        newStatus = "approved";
+        approvedAt = now;
+        waitingEndsAt = new Date(
+          Date.now() + req.waiting_period_hours_snapshot * 3600 * 1000
+        ).toISOString();
+      } else if (active - rejectCount < req.required_approvals_snapshot) {
+        newStatus = "rejected";
+      }
+
       db.prepare(
         `UPDATE access_requests SET status = ?, approved_at = ?, waiting_period_ends_at = ?, updated_at = ? WHERE id = ?`
-      ).run(
-        evaluation.data.nextStatus,
-        evaluation.data.approvedAt,
-        evaluation.data.waitingPeriodEndsAt,
-        now,
-        input.requestId
-      );
+      ).run(newStatus, approvedAt, waitingEndsAt, now, input.requestId);
 
       const updated = mapAccessRequest(
         db
           .prepare("SELECT * FROM access_requests WHERE id = ?")
           .get(input.requestId) as Row
       );
-      return {
-        request: updated,
-        approveCount: evaluation.data.approveCount,
-        rejectCount: evaluation.data.rejectCount,
-      };
+      return { request: updated, approveCount, rejectCount };
     });
   },
   async finalizeWaitingPeriodReleaseAtomic(input: {
@@ -1125,43 +1214,56 @@ export const localRepo = {
       const reqRow = db
         .prepare("SELECT * FROM access_requests WHERE id = ?")
         .get(input.requestId) as Row | undefined;
-      if (!reqRow) throw new Error("Access request not found.");
+      if (!reqRow) throw new NotFound("Access request not found.");
       const req = mapAccessRequest(reqRow);
 
-      const benRow = db
-        .prepare("SELECT * FROM beneficiaries WHERE id = ?")
-        .get(req.beneficiary_id) as Row | undefined;
-      const beneficiary = benRow ? mapBeneficiary(benRow) : null;
-
-      const requestAssetIds = (
-        db
-          .prepare("SELECT asset_id FROM request_assets WHERE access_request_id = ?")
-          .all(req.id) as Row[]
-      ).map((r) => String(r.asset_id));
-
-      const beneficiaryPermissions = (
-        db
-          .prepare("SELECT * FROM asset_permissions WHERE beneficiary_id = ?")
-          .all(req.beneficiary_id) as Row[]
-      ).map(mapAssetPermission);
-
-      const evaluation = evaluateWaitingPeriodRelease({
-        request: req,
-        beneficiary,
-        requestAssetIds,
-        beneficiaryPermissions,
-        grantDurationDays: durationDays,
-      });
-
-      if (!evaluation.allowed) {
-        throw new Error(evaluation.reason);
+      if (req.status !== "approved") {
+        throw new Conflict(`Request must be approved before release (current: ${req.status}).`);
+      }
+      if (req.cancelled_by_owner_at) {
+        throw new Conflict("Request was cancelled by the estate owner.");
+      }
+      if (
+        !req.waiting_period_ends_at || !Number.isFinite(Date.parse(req.waiting_period_ends_at)) ||
+        new Date(req.waiting_period_ends_at).getTime() > Date.now()
+      ) {
+        throw new Conflict("Waiting period has not expired yet.");
       }
 
-      const now = evaluation.data.grantedAt;
+      const approvals = queryOne(`SELECT COUNT(DISTINCT tv.user_id) AS n FROM verification_votes v
+        JOIN trusted_verifiers tv ON tv.id=v.verifier_id AND tv.user_id=v.verifier_user_id
+        WHERE v.access_request_id=? AND tv.estate_id=? AND tv.status='accepted' AND v.decision='approve'
+          AND tv.user_id<>?`, [req.id, req.estate_id, req.requester_user_id]);
+      if (Number(approvals?.n ?? 0) < req.required_approvals_snapshot) throw new Conflict("Active quorum required.");
+      const benRow = db
+        .prepare("SELECT * FROM beneficiaries WHERE id = ? AND estate_id=? AND user_id=? AND status = 'accepted'")
+        .get(req.beneficiary_id, req.estate_id, req.requester_user_id) as Row | undefined;
+      if (!benRow) {
+        throw new Forbidden("Beneficiary is no longer accepted or active.");
+      }
+
+      const permRows = db
+        .prepare(
+          `SELECT ra.asset_id, ap.permission_level
+           FROM request_assets ra
+           JOIN asset_permissions ap
+             ON ap.asset_id = ra.asset_id
+            AND ap.beneficiary_id = ?
+            AND ap.revoked_at IS NULL
+           WHERE ra.access_request_id = ?`
+        )
+        .all(req.beneficiary_id, req.id) as Row[];
+
+      if (permRows.length === 0) {
+        throw new Forbidden("No active asset permissions remain for this request.");
+      }
+
+      const now = nowIso();
+      const expiresAt = new Date(Date.now() + durationDays * 86400 * 1000).toISOString();
       let grantedCount = 0;
 
-      for (const g of evaluation.data.grantsToIssue) {
-        db.prepare(
+      for (const p of permRows) {
+        const inserted = db.prepare(
           `INSERT OR IGNORE INTO access_grants (
             id, access_request_id, estate_id, beneficiary_id, asset_id,
             permission_level, status, granted_at, expires_at, created_at, updated_at
@@ -1171,15 +1273,16 @@ export const localRepo = {
           req.id,
           req.estate_id,
           req.beneficiary_id,
-          g.asset_id,
-          g.permission_level,
+          String(p.asset_id),
+          String(p.permission_level),
           now,
-          evaluation.data.expiresAt,
+          expiresAt,
           now,
           now
         );
-        grantedCount += 1;
+        grantedCount += Number(inserted.changes);
       }
+      if (!grantedCount) throw new Conflict("No new grants created.");
 
       db.prepare(
         `UPDATE access_requests SET status = 'access_granted', access_granted_at = ?, updated_at = ? WHERE id = ?`
@@ -1190,8 +1293,9 @@ export const localRepo = {
       );
       db.prepare(
         `UPDATE legacy_messages SET status = 'released', updated_at = ?
-         WHERE estate_id = ? AND beneficiary_id = ? AND status = 'sealed'`
-      ).run(now, req.estate_id, req.beneficiary_id);
+         WHERE estate_id = ? AND beneficiary_id = ? AND status = 'sealed'
+           AND (release_condition='upon_emergency_grant' OR ? IN ('deceased','incapacitated'))`
+      ).run(now, req.estate_id, req.beneficiary_id, req.reason);
 
       const updated = mapAccessRequest(
         db.prepare("SELECT * FROM access_requests WHERE id = ?").get(req.id) as Row
@@ -1213,9 +1317,9 @@ export const localRepo = {
     return r ? mapVerificationEvidence(r) : null;
   },
   async createVerificationEvidence(
-    input: Omit<VerificationEvidence, "id" | "created_at">
+    input: Omit<VerificationEvidence, "id" | "created_at"> & { id?: string }
   ): Promise<VerificationEvidence> {
-    const id = crypto.randomUUID();
+    const id = input.id ?? crypto.randomUUID();
     getLocalDb()
       .prepare(
         `INSERT INTO verification_evidence (
@@ -1245,6 +1349,10 @@ export const localRepo = {
     return (await this.getVerificationEvidenceById(id))!;
   },
 
+  async getAccessGrantById(id: string): Promise<AccessGrant | null> {
+    const row = queryOne("SELECT * FROM access_grants WHERE id=?", [id]);
+    return row ? mapAccessGrant(row) : null;
+  },
   async listAccessGrantsByEstate(estateId: string): Promise<AccessGrant[]> {
     return queryAll(
       "SELECT * FROM access_grants WHERE estate_id = ? ORDER BY granted_at DESC",
@@ -1283,30 +1391,18 @@ export const localRepo = {
       revoked_by: string | null;
     }>
   ): Promise<void> {
-    const existing = queryOne("SELECT * FROM access_grants WHERE id = ?", [id]);
-    if (!existing) return;
-    getLocalDb()
-      .prepare(
-        `UPDATE access_grants SET status = ?, revoked_at = ?, revoked_by = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.status ?? String(existing.status),
-        patch.revoked_at !== undefined
-          ? patch.revoked_at
-          : (existing.revoked_at as string | null),
-        patch.revoked_by !== undefined
-          ? patch.revoked_by
-          : (existing.revoked_by as string | null),
-        nowIso(),
-        id
-      );
+    updateWhere("access_grants", id, patch);
   },
 
   // ---- Notifications ----
-  async listNotificationsByUser(userId: string): Promise<NotificationItem[]> {
+  async countUnreadNotifications(userId: string) {
+    return Number(queryOne("SELECT count(*) AS total FROM notifications WHERE user_id = ? AND is_read = 0", [userId])?.total);
+  },
+  async listNotificationsByUser(userId: string, limit = 50, cursor?: AuditPosition): Promise<NotificationItem[]> {
+    const before = cursor ? " AND (created_at, id) < (?, ?)" : "";
     return queryAll(
-      "SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 60",
-      [userId]
+      "SELECT * FROM notifications WHERE user_id = ?" + before + " ORDER BY created_at DESC, id DESC LIMIT ?",
+      cursor ? [userId, cursor.created_at, cursor.id, limit] : [userId, limit]
     ).map(mapNotification);
   },
   async createNotification(
@@ -1318,8 +1414,8 @@ export const localRepo = {
       .prepare(
         `INSERT INTO notifications (
           id, user_id, estate_id, type, title, message, action_url,
-          delivery_channel, email_subject, email_preview, is_read, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+          delivery_channel, email_subject, email_preview, delivery_error, is_read, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
       )
       .run(
         id,
@@ -1332,11 +1428,22 @@ export const localRepo = {
         input.delivery_channel,
         input.email_subject,
         input.email_preview,
+        input.delivery_error ?? null,
         now
       );
     return mapNotification(
       queryOne("SELECT * FROM notifications WHERE id = ?", [id])!
     );
+  },
+  async claimFailedNotifications(before: string, now: string) {
+    return queryAll(`UPDATE notifications SET retry_count=retry_count+1,last_retry_at=?
+      WHERE id IN (SELECT id FROM notifications WHERE delivery_channel='email_failed' AND retry_count<5
+      AND (last_retry_at IS NULL OR last_retry_at<?)
+      AND type IN ('missed_checkin','emergency_access_request','verification_approval','verification_rejection')
+      ORDER BY created_at LIMIT 50) RETURNING *`, [now, before]).map(mapNotification);
+  },
+  async markEmailDelivered(id: string) {
+    getLocalDb().prepare("UPDATE notifications SET delivery_channel='email_provider',delivery_error=NULL WHERE id=?").run(id);
   },
   async markNotificationRead(id: string, userId: string): Promise<void> {
     getLocalDb()
@@ -1358,26 +1465,22 @@ export const localRepo = {
     estateId?: string;
     actorId?: string;
     limit?: number;
+    cursor?: AuditPosition;
   }): Promise<AuditLogEntry[]> {
     const limit = Math.min(200, filter.limit ?? 100);
-    if (filter.estateId) {
-      return queryAll(
-        "SELECT * FROM audit_logs WHERE estate_id = ? ORDER BY created_at DESC LIMIT ?",
-        [filter.estateId, limit]
-      ).map(mapAuditLog);
+    const clauses: string[] = [];
+    const values: SqlParam[] = [];
+    if (filter.estateId) { clauses.push("estate_id=?"); values.push(filter.estateId); }
+    if (filter.actorId) { clauses.push("actor_id=?"); values.push(filter.actorId); }
+    if (filter.cursor) {
+      clauses.push("(created_at,id)<(?,?)");
+      values.push(filter.cursor.created_at, filter.cursor.id);
     }
-    if (filter.actorId) {
-      return queryAll(
-        "SELECT * FROM audit_logs WHERE actor_id = ? ORDER BY created_at DESC LIMIT ?",
-        [filter.actorId, limit]
-      ).map(mapAuditLog);
-    }
-    return queryAll("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT ?", [
-      limit,
-    ]).map(mapAuditLog);
+    const where = clauses.length ? " WHERE " + clauses.join(" AND ") : "";
+    return queryAll("SELECT * FROM audit_logs" + where + " ORDER BY created_at DESC,id DESC LIMIT ?", [...values,limit]).map(mapAuditLog);
   },
   async appendAuditLog(
-    input: Omit<AuditLogEntry, "id" | "created_at">
+    input: AuditLogEntry
   ): Promise<void> {
     getLocalDb()
       .prepare(
@@ -1387,7 +1490,7 @@ export const localRepo = {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
-        crypto.randomUUID(),
+        input.id,
         input.estate_id,
         input.actor_id,
         input.actor_email,
@@ -1398,7 +1501,7 @@ export const localRepo = {
         input.status,
         JSON.stringify(input.metadata_json ?? {}),
         input.ip_address,
-        nowIso()
+        input.created_at
       );
   },
 
@@ -1422,9 +1525,9 @@ export const localRepo = {
     return r ? mapLegacyMessage(r) : null;
   },
   async createLegacyMessage(
-    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at">
+    input: Omit<LegacyMessage, "id" | "created_at" | "updated_at"> & { id?: string }
   ): Promise<LegacyMessage> {
-    const id = crypto.randomUUID();
+    const id = input.id ?? crypto.randomUUID();
     const now = nowIso();
     getLocalDb()
       .prepare(
@@ -1682,24 +1785,8 @@ export const localRepo = {
       resolved_by: string | null;
     }>
   ): Promise<MisuseReport | null> {
-    const existing = queryOne("SELECT * FROM misuse_reports WHERE id = ?", [id]);
-    if (!existing) return null;
-    getLocalDb()
-      .prepare(
-        `UPDATE misuse_reports SET status = ?, admin_notes = ?, resolved_by = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(
-        patch.status ?? String(existing.status),
-        patch.admin_notes ?? String(existing.admin_notes),
-        patch.resolved_by !== undefined
-          ? patch.resolved_by
-          : (existing.resolved_by as string | null),
-        nowIso(),
-        id
-      );
-    return mapMisuseReport(
-      queryOne("SELECT * FROM misuse_reports WHERE id = ?", [id])!
-    );
+    const row = updateWhere("misuse_reports", id, patch);
+    return row ? mapMisuseReport(row) : null;
   },
 
   // ---- Demo Reset ----
