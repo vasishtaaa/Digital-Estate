@@ -53,49 +53,49 @@ const LIMITATIONS = [
 
 export default function SecurityPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg)]">
+    <div className="min-h-screen flex flex-col bg-(--bg)">
       <PublicHeader />
       <main className="flex-1 mx-auto max-w-4xl px-4 sm:px-6 py-16 space-y-12">
-        <div className="space-y-3 border-b border-[var(--border)] pb-8">
+        <div className="space-y-3 border-b border-(--border) pb-8">
           <p className="text-xs font-mono uppercase tracking-[0.16em] text-emerald-500">
             Security &amp; Threat Model
           </p>
           <h1 className="font-editorial text-4xl tracking-tight">
             STRIDE threat model and honest boundaries
           </h1>
-          <p className="text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+          <p className="text-(--text-secondary) leading-relaxed max-w-2xl">
             Files are checked against extension, MIME, and magic-byte rules before upload.
             Mutating requests use schema validation and Origin checks; file responses use
             restrictive CSP and nosniff headers.
           </p>
         </div>
 
-        <section className="space-y-4 border-t border-[var(--border)] pt-10">
+        <section className="space-y-4 border-t border-(--border) pt-10">
           <div>
             <p className="text-xs font-mono uppercase tracking-[0.16em] text-emerald-500">
               Threat Analysis
             </p>
             <h2 className="text-xl font-semibold mt-1">STRIDE Threat Model</h2>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="overflow-x-auto rounded-xl border border-(--border) bg-(--surface)">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[var(--border)] text-[var(--text-secondary)] font-mono uppercase">
+                <tr className="border-b border-(--border) text-(--text-secondary) font-mono uppercase">
                   <th scope="col" className="py-3 px-4">Category</th>
                   <th scope="col" className="py-3 px-4">Threat Vector</th>
                   <th scope="col" className="py-3 px-4">Mitigation</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+              <tbody className="divide-y divide-(--border)">
                 {STRIDE_ROWS.map((row) => (
                   <tr key={row.category}>
                     <td className="py-3 px-4 font-semibold text-emerald-400 whitespace-nowrap align-top">
                       {row.category}
                     </td>
-                    <td className="py-3 px-4 text-[var(--text-primary)] align-top">
+                    <td className="py-3 px-4 text-(--text-primary) align-top">
                       {row.threat}
                     </td>
-                    <td className="py-3 px-4 text-[var(--text-secondary)] leading-relaxed align-top">
+                    <td className="py-3 px-4 text-(--text-secondary) leading-relaxed align-top">
                       {row.mitigation}
                     </td>
                   </tr>
@@ -105,14 +105,14 @@ export default function SecurityPage() {
           </div>
         </section>
 
-        <section className="space-y-4 border-t border-[var(--border)] pt-10">
+        <section className="space-y-4 border-t border-(--border) pt-10">
           <div>
             <p className="text-xs font-mono uppercase tracking-[0.16em] text-amber-400">
               Trust Boundaries
             </p>
             <h2 className="text-xl font-semibold mt-1">Honest Limitations</h2>
           </div>
-          <ul className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--text-secondary)] leading-relaxed list-disc pl-9">
+          <ul className="space-y-3 rounded-xl border border-(--border) bg-(--surface) p-5 text-sm text-(--text-secondary) leading-relaxed list-disc pl-9">
             {LIMITATIONS.map((item) => (
               <li key={item}>{item}</li>
             ))}
