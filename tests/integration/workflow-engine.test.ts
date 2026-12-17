@@ -1,4 +1,7 @@
 import { auditIntegrity } from "@/lib/services/audit";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { sealVaultRing } from "@/lib/security/vault-envelope";
+import { readVaultKeys } from "@/lib/security/env-validation";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -49,8 +52,12 @@ beforeAll(() => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "digitalestate-test-"));
   process.env.DIGITALESTATE_DB_PATH = path.join(tempDir, "test.db");
   process.env.DIGITALESTATE_STORAGE_PATH = path.join(tempDir, "storage");
-  process.env.VAULT_ENCRYPTION_KEY =
-    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  vi.stubEnv("VAULT_REQUIRE_SEALED", undefined);
+  vi.stubEnv("VAULT_SEALED_RING", undefined);
+  vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", undefined);
+  vi.stubEnv("VAULT_ENCRYPTION_KEYS", undefined);
+  vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "original");
+  vi.stubEnv("VAULT_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
   process.env.AUTH_SESSION_SECRET =
     "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
   resetLocalDbConnectionForTests();
@@ -376,6 +383,19 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       plaintextBuffer: Buffer.from("%PDF-1.4\nMedical Record\n%%EOF", "utf8"),
     });
 
+    // Migrate an existing estate without changing the original key or its ID.
+    const { rotateKeys } = await import("@/scripts/rotate-keys");
+    const { publicKey, privateKey } = generateKeyPairSync("ml-kem-768");
+    const ring = { original: process.env.VAULT_ENCRYPTION_KEY, next: randomBytes(32).toString("hex") };
+    vi.stubEnv("VAULT_SEALED_RING", sealVaultRing(JSON.stringify(ring), publicKey));
+    vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", privateKey.export({ type: "pkcs8", format: "der" }).toString("base64"));
+    vi.stubEnv("VAULT_REQUIRE_SEALED", "true");
+    vi.stubEnv("VAULT_ENCRYPTION_KEY", undefined);
+    expect(await rotateKeys()).toBe(0);
+    vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "next");
+    expect(await rotateKeys()).toBeGreaterThan(0);
+    expect(await rotateKeys()).toBe(0);
+
     // Unrelated beneficiary cannot inspect evidence; trusted verifier CAN
     await expect(
       decryptAuthorizedEvidence({ evidenceId: ev.id, user: ben2User })
@@ -601,11 +621,13 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const { rotateKeys } = await import("@/scripts/rotate-keys");
     const { decryptBuffer } = await import("@/lib/security/crypto");
     const { getEncryptedBlob } = await import("@/lib/storage/private-storage");
-    const { randomBytes } = await import("node:crypto");
-    const { getActiveKeyId } = await import("@/lib/security/env-validation");
-    const prior = getActiveKeyId();
+    const prior = Object.fromEntries(readVaultKeys());
+    vi.stubEnv("VAULT_REQUIRE_SEALED", undefined);
+    vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", undefined);
+    vi.stubEnv("VAULT_SEALED_RING", undefined);
+    vi.stubEnv("VAULT_ENCRYPTION_KEY", undefined);
     const active = randomBytes(32).toString("hex");
-    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ [prior]: process.env.VAULT_ENCRYPTION_KEY, active }));
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ ...prior, active }));
     vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "active");
     expect(await rotateKeys()).toBeGreaterThan(0);
     vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ active }));

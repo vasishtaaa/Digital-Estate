@@ -99,7 +99,9 @@ async function rotateRow(table: Table, row: Row) {
 }
 
 export async function rotateKeys() {
-  if (!process.env.VAULT_ENCRYPTION_KEYS) throw new Error("Configure the full key ring before rotation.");
+  if (!process.env.VAULT_ENCRYPTION_KEYS && !process.env.VAULT_SEALED_RING) {
+    throw new Error("Configure the full key ring before rotation.");
+  }
   readVaultKeys();
   let changed = 0;
   for (const table of Object.keys(columns) as Table[]) {
