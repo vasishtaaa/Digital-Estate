@@ -117,4 +117,26 @@ describe("owner dashboard overview", () => {
     expect(requireEstateOwner).toHaveBeenCalledExactlyOnceWith("not-owned", user);
     expect(repo.listAssetsByEstate).not.toHaveBeenCalled();
   });
+
+  it("excludes declined beneficiaries from both overview count and preview", async () => {
+    repo.listBeneficiariesByEstate.mockResolvedValueOnce([
+      { id: "d1", full_name: "Declined Person", relationship: "Sibling", status: "declined" },
+    ]);
+    const body = await (await GET(request())).json();
+    expect(body.metrics.totalBeneficiaries).toBe(0);
+    expect(body.preview.people).toEqual([]);
+  });
+
+  it("counts all active and invited beneficiaries while capping preview people at three", async () => {
+    repo.listBeneficiariesByEstate.mockResolvedValueOnce([
+      { id: "b1", full_name: "One", relationship: "Spouse", status: "accepted" },
+      { id: "b2", full_name: "Two", relationship: "Child", status: "accepted" },
+      { id: "b3", full_name: "Three", relationship: "Sibling", status: "invited" },
+      { id: "b4", full_name: "Four", relationship: "Parent", status: "invited" },
+      { id: "b5", full_name: "Declined", relationship: "Other", status: "declined" },
+    ]);
+    const body = await (await GET(request())).json();
+    expect(body.metrics.totalBeneficiaries).toBe(4);
+    expect(body.preview.people).toHaveLength(3);
+  });
 });

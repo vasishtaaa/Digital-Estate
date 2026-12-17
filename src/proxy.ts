@@ -9,6 +9,7 @@ const PROTECTED_PREFIXES = [
   "/verifier",
   "/admin",
   "/invitations",
+  "/delegated",
 ];
 
 export async function proxy(request: NextRequest) {

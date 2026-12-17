@@ -164,6 +164,7 @@ test("owner dashboard and easy setup are accessible in both themes", async ({ pa
 
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   violations = await checkAccessibility(page);
   expect(violations, `dark easy setup: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
 });
