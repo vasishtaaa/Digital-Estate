@@ -8,10 +8,14 @@ The access preview at `/#access-preview` is a local simulation. A visitor choose
 
 ## Phase 7 account pages
 
-The shared `AccountAccess` layout covers sign-in, two-factor verification, registration and email confirmation. Sign-in uses a decorative vault seal rendered by `node scripts/render-vault-seal.mjs`. Registration uses the family album photograph. At 760 px and below, the artwork becomes a short banner above the form. The form can scroll on short displays or when messages need more room.
+The shared `AccountAccess` layout covers personal and administrator sign-in, two-factor verification, registration, email confirmation and password recovery. Sign-in uses a decorative vault seal rendered by `node scripts/render-vault-seal.mjs`. Registration uses the family album photograph. At 760 px and below, the artwork becomes a short banner above the form. The form can scroll on short displays or when messages need more room.
 
-Both pages place the brand above the form and the Home link, display preferences and theme toggle below it. Keep authentication fields on a solid background. The account pages use the same server endpoints, redirects, email confirmation flow and administrator entry as before.
+These pages place the brand above the form and the Home link, display preferences and theme toggle below it. Keep authentication fields on a solid background. The existing authentication endpoints and separate administrator entry remain in use.
+
+Signed-out invitation visitors keep the inbox destination across sign-in and registration. Only the inbox path is carried into registration. Invitations are retrieved for the verified email address. The inbox distinguishes verification and loading failures from an empty result.
+
+Owners with no records see direct links to add a record, choose people and review check-ins. Easy mode retains the guided setup. Once records exist the document list replaces the introductory links.
 
 ## Review
 
-Run `npm run test:e2e -- account-access.spec.ts signup-confirmation.spec.ts dashboard-motion.spec.ts component-library.spec.ts design-verification.spec.ts public-states.spec.ts`. Compare the two account routes at 360, 768 and 1280 px in both themes. Check keyboard navigation, password visibility, errors, the code prompt and the return path to sign-in. The confirmation and two-factor UI tests use simulated server responses.
+Run `npm run test:e2e -- account-access.spec.ts account-recovery.spec.ts admin-login.spec.ts signup-confirmation.spec.ts dashboard-motion.spec.ts component-library.spec.ts design-verification.spec.ts public-states.spec.ts`. Compare the account routes at 360, 768 and 1280 px in both themes. Check keyboard navigation, password visibility, errors, the code prompt and the return path to sign-in. Confirmation, recovery errors, two-factor challenges and invitation verification states use simulated responses. Run the recovery integration tests with the local database. Verify real email delivery and redirects separately in an authorized hosted preview.

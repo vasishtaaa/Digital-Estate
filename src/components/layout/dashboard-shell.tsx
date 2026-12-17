@@ -148,7 +148,11 @@ export function DashboardShell({
   const links = groups.flatMap((group) => group.links);
   const currentLink = links.find((link) => isCurrent(pathname, link.href));
   const leaf = pathname === "/dashboard/vault/new" ? "Add asset" : pathname.startsWith("/dashboard/vault/") ? "Asset details" : null;
-  const fullWidth = pathname === "/dashboard" || isCurrent(pathname, "/dashboard/vault");
+  const fullWidth = isCurrent(pathname, "/dashboard/vault") ||
+    [
+      "/dashboard", "/dashboard/legacy-messages", "/dashboard/beneficiaries", "/dashboard/verifiers",
+      "/dashboard/trust-graph", "/dashboard/checkins", "/dashboard/requests", "/dashboard/emergency-card",
+    ].includes(pathname);
   const crumbs = scope !== "owner" || pathname === "/dashboard"
     ? [{ label: contextLabel }]
     : [{ label: "My estate", href: "/dashboard" }, { label: currentLink?.label ?? "Workspace", href: leaf ? currentLink?.href : undefined },

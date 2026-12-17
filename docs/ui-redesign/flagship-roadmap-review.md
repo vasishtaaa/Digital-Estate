@@ -14,8 +14,8 @@ The original roadmap defines the scope of each phase. The existing Phase 8 dashb
 | 04 · Design system and shared fixes | Complete for the shared foundation | The [design system](flagship-phase-4.md) covers typography, materials, controls, interaction rules and the component gallery. The saved build passed 182 palette checks. Adoption across all screens belongs to Phase 8. |
 | 05 · Signature illustration | Complete for the chosen vault dial | [Hairline study](illustrations/hairline-vault-dial.html), source and still are present. The landing version maps the dial to the access preview. |
 | 06 · Flagship landing | Complete locally | The [landing baseline](flagship-phase-6-7.md) documents the responsive layout, family story and simulated access choices. The visual suite covers both themes. |
-| 07 · Authentication and onboarding | Partial | Sign-in, registration, two-factor and confirmation states share AccountAccess. Forgot and reset password use the older AuthShell. Admin sign-in has a separate card. EasySetupWizard appears only in Easy mode. Verify the first session and recovery paths together, including existing users and invited users. |
-| 08 · Complete application redesign | Partial | The [overview](flagship-phase-8.md) and [vault](flagship-phase-9.md) have dedicated layouts. Four of 14 dashboard routes use the full-width shell. Review the remaining owner, recipient, verifier, delegated and administrator experiences. |
+| 07 · Authentication and onboarding | Implemented locally | The [account layout](flagship-phase-6-7.md) covers both sign-in portals, recovery and registration. New owners have guided or direct setup options. Invitation registration preserves the inbox destination. Hosted email and redirects still need preview verification. |
+| 08 · Complete application redesign | Partial | The [overview](flagship-phase-8.md) and [vault](flagship-phase-9.md) have dedicated layouts. Eleven of 14 dashboard routes use the full-width shell, including Legacy Messages, Beneficiaries, Trusted Verifiers, Trust Graph, Safety Check-ins, Access Requests and Emergency Card. Review the remaining owner, recipient, verifier, delegated and administrator experiences. |
 | 09 · Motion and microinteractions | Partial | Route transitions, theme switching, landing interactions, sidebar labels and reduced-motion support exist. There is no recorded end-to-end interaction review across the remaining screens. Check keyboard focus, touch, dialogs, pending actions, errors and reduced motion on each workflow. |
 | 10 · CodeRabbit engineering review | Blocked | CodeRabbit CLI reported signed out. No CodeRabbit analysis or findings were obtained. |
 | 11 · Visual and functional verification | Partial evidence | Prior targeted tests cover selected routes, visual states and workflows. Recheck the finished app across roles, device sizes, keyboard and language settings. |
@@ -23,11 +23,8 @@ The original roadmap defines the scope of each phase. The existing Phase 8 dashb
 
 ## Outstanding work in order
 
-1. Complete the account recovery and first-session review. Check that the existing Easy mode setup remains reachable without assuming everyone uses it.
-2. Review the ten remaining owner routes. The current width condition in `src/components/layout/dashboard-shell.tsx` covers only the overview and vault subtree.
-   - Letters and people — Legacy Messages, Beneficiaries, Trusted Verifiers and Trust Graph.
-   - Planning and safety — Safety Check-ins, Access Requests and Emergency Card (plus `/delegated/tasks`).
-   - Account — Notifications, Activity and Settings.
+1. Verify actual recovery and invitation email links in the hosted preview. Keep test accounts separate from real estates.
+2. Review the three remaining owner routes, Notifications, Activity and Settings.
 3. Check beneficiary and verifier portals, invitations, delegated tasks, administration and supporting public pages against the same design system. A shared shell alone does not establish page-level completion.
 4. Resolved on release branch: `src/app/api/dashboard/overview/route.ts` now counts only `accepted` and `invited` beneficiaries (`totalBeneficiaries`), matching `dashboardPreview` (`src/lib/services/dashboard-preview.ts`), with regression tests for declined-only and >3 active beneficiaries in `tests/unit/dashboard-overview.test.ts`.
 5. Complete the motion review and run CodeRabbit on the intended changes after sign-in. Review the scope for sensitive files first. Repeat final visual and functional tests against the reviewed revision before preview and release.
