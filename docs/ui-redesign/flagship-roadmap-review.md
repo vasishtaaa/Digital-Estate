@@ -1,6 +1,6 @@
 # Digital Estate flagship roadmap review
 
-17 December 2026 · Local working tree · Original 12-phase roadmap
+17 December 2026 · Flagship release review · Original 12-phase roadmap
 
 The original roadmap defines the scope of each phase. The existing Phase 8 dashboard and Phase 9 vault notes describe individual deliveries within the application redesign. The vault delivery does not establish completion of the motion phase.
 
@@ -13,22 +13,17 @@ The original roadmap defines the scope of each phase. The existing Phase 8 dashb
 | 03 · Explore alternatives with 21st | Complete across the two concept rounds | Phase 2 design notes document twelve previews. Phase 3 provides the chosen fusion in both themes for the three screens. The exploration occurred before the fusion. |
 | 04 · Design system and shared fixes | Complete for the shared foundation | The [design system](flagship-phase-4.md) covers typography, materials, controls, interaction rules and the component gallery. The saved build passed 182 palette checks. Adoption across all screens belongs to Phase 8. |
 | 05 · Signature illustration | Complete for the chosen vault dial | [Hairline study](illustrations/hairline-vault-dial.html), source and still are present. The landing version maps the dial to the access preview. |
-| 06 · Flagship landing | Complete locally | The [landing baseline](flagship-phase-6-7.md) documents the responsive layout, family story and simulated access choices. The visual suite covers both themes. |
-| 07 · Authentication and onboarding | Implemented locally | The [account layout](flagship-phase-6-7.md) covers both sign-in portals, recovery and registration. New owners have guided or direct setup options. Invitation registration preserves the inbox destination. Hosted email and redirects still need preview verification. |
-| 08 · Complete application redesign | Partial | The [overview](flagship-phase-8.md) and [vault](flagship-phase-9.md) have dedicated layouts. All 14 owner dashboard routes now use the full-width shell. Review recipient, verifier, delegated and administrator experiences. |
-| 09 · Motion and microinteractions | Partial | Route transitions, theme switching, landing interactions, sidebar labels and reduced-motion support exist. There is no recorded end-to-end interaction review across the remaining screens. Check keyboard focus, touch, dialogs, pending actions, errors and reduced motion on each workflow. |
-| 10 · CodeRabbit engineering review | Blocked | CodeRabbit CLI reported signed out. No CodeRabbit analysis or findings were obtained. |
-| 11 · Visual and functional verification | Partial evidence | Prior targeted tests cover selected routes, visual states and workflows. Recheck the finished app across roles, device sizes, keyboard and language settings. |
-| 12 · Preview and deployment | Unverified | Local builds and screenshots do not establish a deployed flagship preview or production release. |
+| 06 · Flagship landing | Implemented | The [landing baseline](flagship-phase-6-7.md) documents the responsive layout, family story and simulated access choices. The visual suite covers both themes. |
+| 07 · Authentication and onboarding | Implemented | The [account layout](flagship-phase-6-7.md) covers both sign-in portals, recovery and registration. New owners have guided or direct setup options. Invitation registration preserves the inbox destination. Recovery and invitation paths have local browser coverage. Live mailbox delivery remains untested. |
+| 08 · Complete application redesign | Implemented | The [overview and role workspaces](flagship-phase-8.md) and [vault](flagship-phase-9.md) cover 14 owner routes, beneficiaries, verifiers, invitations, delegated tasks and administration. Public information pages use the full content width. The public emergency pass keeps its compact reading layout. |
+| 09 · Motion and microinteractions | Implemented | Keyboard focus follows the request steps. Busy states protect repeat submissions. Motion respects reduced-motion preferences. The suite covers the dial, route transitions, sidebar, forms and dialogs. |
+| 10 · Engineering review | Local review by user choice | CodeRabbit was signed out. The review covered estate selection, pending requests, evidence upload errors, access timing, invitation responses and preserved profile drafts. |
+| 11 · Visual and functional verification | Release checks | See the verification notes below. |
+| 12 · Preview and deployment | Git-linked Vercel release | Verify the preview and production commit IDs against GitHub and check the public pages after each release. |
 
-## Outstanding work in order
+## Verification notes
 
-1. Verify actual recovery and invitation email links in the hosted preview. Keep test accounts separate from real estates.
-2. Recheck all owner pages together during Phase 11, including Notifications, Activity and Settings.
-3. Check beneficiary and verifier portals, invitations, delegated tasks, administration and supporting public pages against the same design system. A shared shell alone does not establish page-level completion.
-4. Resolved on release branch: `src/app/api/dashboard/overview/route.ts` now counts only `accepted` and `invited` beneficiaries (`totalBeneficiaries`), matching `dashboardPreview` (`src/lib/services/dashboard-preview.ts`), with regression tests for declined-only and >3 active beneficiaries in `tests/unit/dashboard-overview.test.ts`.
-5. Complete the motion review and run CodeRabbit on the intended changes after sign-in. Review the scope for sensitive files first. Repeat final visual and functional tests against the reviewed revision before preview and release.
-
-## Evidence boundaries
-
-This assessment used source, saved design artifacts and existing test logs. The latest vault run recorded 124 unit tests, both theme scans, snapshot comparisons and a fictional vault workflow. Prior account tests used simulated responses for selected states. These results apply to those runs. No new full regression suite, external code review or deployment was performed for this assessment.
+- Run `npm run lint`, `npm run typecheck`, `npm run test:coverage`, `npm run build` and `npm run test:e2e` with the committed lockfile. Browser baselines use Chrome on Windows.
+- The full workflow covers registration, vault creation, verification decisions, release, access isolation and the admin console. Locale checks exercise English, Telugu and Hindi. The test inbox and MFA responses use fixtures. No test sends real recovery or invitation email.
+- The release excludes the separate experimental post-quantum key changes. No secret changes, data migration or key rotation are required.
+- Automated browser emulation and accessibility scans do not cover every real device, screen reader or hosted email provider. Confirm live delivery with dedicated test inboxes before relying on a new provider configuration.

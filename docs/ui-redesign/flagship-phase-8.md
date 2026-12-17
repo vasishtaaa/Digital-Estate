@@ -29,8 +29,14 @@ Notifications uses the account-wide unread count. The Unread view keeps paginati
 
 The account browser tests use a local demo profile. Paginated notifications, verification changes and failed profile saves use simulated responses.
 
+## Other roles
+
+The beneficiary can move through an access request with the keyboard. Changing estates clears the previous explanation and attached evidence. The first accepted estate with assigned assets is selected. A separate message distinguishes a failed evidence upload from a failed submission.
+
+Verifier, invitation and task screens present the action alongside an explanation of its scope. The administrator console uses a full-width header and retains the read-only demo state. Pending invitation actions block duplicate responses. The recovery headings use the active language.
+
 ## Verification
 
-Run `npm run test:e2e -- design-verification.spec.ts dashboard-motion.spec.ts people-letters.spec.ts safety-workspace.spec.ts account-workspace.spec.ts` for workflow, accessibility and visual checks. Dashboard snapshots cover active, missed, grace, verification, waiting and released states at 360, 768 and 1280 pixels in both themes. Dates and other dynamic values are masked during comparison.
+Run `npm run test:e2e -- design-verification.spec.ts dashboard-motion.spec.ts people-letters.spec.ts safety-workspace.spec.ts account-workspace.spec.ts role-workspace.spec.ts` for workflow, accessibility and visual checks. Dashboard snapshots cover active, missed, grace, verification, waiting and released states at 360, 768 and 1280 pixels in both themes. Dates and other dynamic values are masked during comparison.
 
 Letter and people comparisons cover 360, 768 and 1280 pixels in both themes. Browser tests use fictional records. Invitation creation is simulated to avoid sending email. Safety tests use the local demo estate for confirmation and card visibility, with a simulated owner response for waiting and active requests.
