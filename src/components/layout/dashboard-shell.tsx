@@ -140,7 +140,7 @@ export function DashboardShell({
 
   const groups = scope === "owner" ? [...ownerGroups] : [
     { label: roleLabel, links: [roleLinks[scope], invitations] },
-    { label: "Account", links: ownerGroups[4].links },
+    { label: "Account", links: ownerGroups[5].links },
   ];
   if (scope === "owner") groups.push({ label: "Invitations", links: [invitations] });
   if (user.platform_role === "admin") groups.push({ label: "Admin", links: [adminLink] });

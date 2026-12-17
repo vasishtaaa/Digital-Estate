@@ -45,3 +45,7 @@ next-env.d.ts
 
 # Supabase CLI cache
 /supabase/.temp/
+
+# Local test and agent state directories
+/.vitest/
+/.code-in/

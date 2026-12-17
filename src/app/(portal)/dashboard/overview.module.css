@@ -70,7 +70,7 @@
 .people li + li, .records li { border-top: 1px solid var(--line); }
 .people li:last-child { padding-bottom: .35rem; }
 .people li > div, .records li div { min-width: 0; flex: 1; }
-.people strong, .records strong { display: block; font-weight: 600; }
+.people strong, .records strong { color: var(--ink); display: block; font-weight: 600; }
 .people small, .records small, .people li > span:last-child { display: block; color: var(--ink-muted); font-size: .875rem; }
 .avatar {
   display: grid;
