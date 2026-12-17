@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { releaseExample } from "./landing-example";
 
 test("the desktop landing page uses both edges of a wide viewport", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -82,8 +83,7 @@ for (const width of [320, 768, 1440]) {
     await page.keyboard.press("Enter");
     await page.getByRole("link", { name: /See how access works/ }).click();
     await expect(page).toHaveURL(/#example$/);
-    await page.getByRole("button", { name: /Released to Spouse/ }).click();
-    await expect(page.getByText("Unlocked (30d Grant)")).toBeVisible();
+    await releaseExample(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
     const response = await page.goto("/missing-estate-page");
@@ -121,8 +121,7 @@ test("per-request script policy allows landing and sign-in hydration", async ({ 
     expect(response?.headers()["content-security-policy"]).toContain("'nonce-");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     if (path === "/") {
-      await page.getByRole("button", { name: /Released to Spouse/ }).click();
-      await expect(page.getByText("Unlocked (30d Grant)")).toBeVisible();
+      await releaseExample(page);
     }
     expect(await page.locator("html").getAttribute("data-csp-violation")).toBeNull();
   }

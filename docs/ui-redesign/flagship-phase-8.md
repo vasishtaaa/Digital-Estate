@@ -23,8 +23,14 @@ The full-width owner pages use the Black Seal heading, theme-aware glass control
 - Access Requests separates open reviews, approved requests, active grants and closed cases. Release remains subject to server validation. Active grants show an expiry and a per-record revoke action.
 - Emergency Card lists the sharing choices from the saved card. The replacement dialog explains what happens to printed copies. Keep QR codes and token URLs out of snapshots.
 
+## Account pages
+
+Notifications uses the account-wide unread count. The Unread view keeps pagination available when older messages are still unread. Activity searches the events already loaded and exports only matching rows. Exact timestamps use UTC to match date groups. Settings keeps profile edits while refreshing verification or session details.
+
+The account browser tests use a local demo profile. Paginated notifications, verification changes and failed profile saves use simulated responses.
+
 ## Verification
 
-Run `npm run test:e2e -- design-verification.spec.ts dashboard-motion.spec.ts people-letters.spec.ts safety-workspace.spec.ts` for workflow, accessibility and visual checks. Dashboard snapshots cover active, missed, grace, verification, waiting and released states at 360, 768 and 1280 pixels in both themes. Dates and other dynamic values are masked during comparison.
+Run `npm run test:e2e -- design-verification.spec.ts dashboard-motion.spec.ts people-letters.spec.ts safety-workspace.spec.ts account-workspace.spec.ts` for workflow, accessibility and visual checks. Dashboard snapshots cover active, missed, grace, verification, waiting and released states at 360, 768 and 1280 pixels in both themes. Dates and other dynamic values are masked during comparison.
 
 Letter and people comparisons cover 360, 768 and 1280 pixels in both themes. Browser tests use fictional records. Invitation creation is simulated to avoid sending email. Safety tests use the local demo estate for confirmation and card visibility, with a simulated owner response for waiting and active requests.

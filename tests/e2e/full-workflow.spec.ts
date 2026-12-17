@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { releaseExample } from "./landing-example";
 import { demoFixturePassword } from "./demo-fixture";
 
 test.describe("DigitalEstate Full UI & Security E2E", () => {
@@ -6,13 +7,12 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    // 1. Public pages & interactive Policy Specimen
+    // 1. Public pages & interactive access preview
     await page.goto("/");
     await expect(
       page.getByRole("heading", { name: "Protect what matters. Pass it on." })
     ).toBeVisible();
-    await page.getByRole("button", { name: /4\. Released to Spouse/i }).click();
-    await expect(page.getByText("Unlocked (30d Grant)")).toBeVisible();
+    await releaseExample(page);
     await page.getByRole("link", { name: "Security & Privacy" }).first().click();
     await expect(
       page.getByRole("heading", { name: "AES-256-GCM & HKDF Keys" })
@@ -236,9 +236,6 @@ test("landing navigation and the release example work at narrow and wide widths"
       await menu.click();
     }
     await page.getByRole("link", { name: "See how access works" }).click();
-    const released = page.getByRole("button", { name: /Released to Spouse/ });
-    await released.click();
-    await expect(released).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText("Unlocked (30d Grant)")).toBeVisible();
+    await releaseExample(page);
   }
 });

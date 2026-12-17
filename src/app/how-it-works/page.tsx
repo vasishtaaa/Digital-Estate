@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { EditorialContents } from "@/components/layout/editorial-contents";
-import { Button } from "@/components/ui/primitives";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = { title: "How It Works" };
 
@@ -40,12 +40,12 @@ export default function HowItWorksPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)]">
       <PublicHeader />
-      <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-(--gutter) py-12">
+      <main id="main" className="w-full flex-1 space-y-10 px-(--gutter) py-12">
         <div className="space-y-3">
           <p className="text-xs font-mono uppercase tracking-[0.16em] text-accent">
             Conditional Release Lifecycle
           </p>
-          <h1 className="font-editorial text-4xl tracking-tight">
+          <h1 className="font-editorial text-[clamp(2.25rem,4vw,4.6rem)] leading-tight tracking-tight">
             <TranslatedText name="howHeading" />
           </h1>
         </div>
@@ -73,8 +73,8 @@ export default function HowItWorksPage() {
         </EditorialContents>
 
         <div>
-          <Link href="/demo">
-            <Button>Try the 5-Minute Interactive Demo</Button>
+          <Link href="/demo" className={buttonVariants()}>
+            Try the 5-Minute Interactive Demo
           </Link>
         </div>
       </main>

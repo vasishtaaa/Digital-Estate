@@ -1,0 +1,26 @@
+.assets, .decisions {
+  display: grid;
+  gap: .85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+}
+.decisions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.application, .queue { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+.queue > *, .application > * { min-width: 0; }
+.queue article > ol > li { flex: 1 0 max-content; }
+.queue button, .application button, .assets button { white-space: normal; height: auto; }
+@container (min-width: 960px) {
+  .application { grid-template-columns: minmax(0, 1.65fr) minmax(20rem, 1fr); align-items: start; }
+  .form { grid-column: 1; grid-row: 1 / span 2; }
+  .application > :first-child:has(+ .form) { grid-column: 2; }
+}
+
+.form :is(legend, section[tabindex]) { scroll-margin-block: 8rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .form fieldset:not([hidden]), .form section[tabindex], .assets > *, .queue article {
+    animation: arrive var(--dur-2) ease-out;
+  }
+}
+@keyframes arrive {
+  from { opacity: .6; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

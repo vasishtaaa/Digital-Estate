@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Activity, FileKey2, ShieldCheck, Users, Vote } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RelativeTime } from "@/components/ui/relative-time";
@@ -58,7 +59,10 @@ function download(logs: readonly AuditLogEntry[]) {
 
 export function AuditTimeline({ logs, now, sticky = "top-0" }: { logs: readonly AuditLogEntry[]; now: number; sticky?: string }) {
   const [filter, setFilter] = useState<(typeof categories)[number]["key"]>("all");
-  const filtered = filter === "all" ? logs : logs.filter(({ action }) => categoryFor(action).key === filter);
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const filtered = logs.filter(log => (filter === "all" || categoryFor(log.action).key === filter) &&
+    [actionLabel(log.action), log.actor_role.replaceAll("_", " "), log.status].join(" ").toLowerCase().includes(term));
   const groups = new Map<string, AuditLogEntry[]>();
 
   for (const log of filtered) {
@@ -72,7 +76,7 @@ export function AuditTimeline({ logs, now, sticky = "top-0" }: { logs: readonly 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-wrap gap-1" aria-label="Filter activity" role="group">
+        <div className="de-glass flex flex-wrap gap-1 rounded-xl p-1" aria-label="Filter activity" role="group">
           {categories.map(({ key, label }) => (
             <Button key={key} type="button" variant={filter === key ? "outline" : "ghost"} size="sm" aria-pressed={filter === key} onClick={() => setFilter(key)}>
               {label}
@@ -81,7 +85,11 @@ export function AuditTimeline({ logs, now, sticky = "top-0" }: { logs: readonly 
         </div>
         <Button type="button" variant="secondary" size="sm" disabled={!filtered.length} onClick={() => download(filtered)}>Export loaded events</Button>
       </div>
-      {!filtered.length && <EmptyState title="No matching activity" description="Events in this category will appear here as they happen." />}
+      <div className="flex flex-wrap items-center gap-3">
+        <Input className="max-w-md" type="search" aria-label="Search loaded events" value={query} placeholder="Search by event, role or result" onChange={event => setQuery(event.target.value)} />
+        <span role="status" className="text-sm text-ink-muted">{filtered.length} of {logs.length} loaded events</span>
+      </div>
+      {!filtered.length && <EmptyState title="No matching activity" description="Try a different category or clear your search to see more loaded events." />}
       {[...groups.entries()].map(([date, items]) => (
         <section key={date}>
           <h2 className={`sticky ${sticky} z-10 border-b border-line bg-bg py-2 text-sm font-semibold text-ink-muted`}>{date}</h2>
@@ -99,7 +107,11 @@ export function AuditTimeline({ logs, now, sticky = "top-0" }: { logs: readonly 
                     {log.integrity === "unsigned" && <p>Unsigned entry</p>}
                     <StatusPill tone={log.status === "success" ? "emerald" : "rose"}>{log.status}</StatusPill>
                   </div>
-                  <p className="text-sm text-ink-muted">{log.actor_role.replaceAll("_", " ")} · <RelativeTime date={log.created_at} now={now} /></p>
+                  <p className="text-sm text-ink-muted capitalize">{log.actor_role.replaceAll("_", " ")}</p>
+                  <div className="text-sm text-ink-muted">
+                    <RelativeTime date={log.created_at} now={now} />
+                    {Number.isFinite(Date.parse(log.created_at)) && <span className="block tabular-nums">{new Date(log.created_at).toISOString().slice(11, 19)} UTC</span>}
+                  </div>
                   {ipTail && <p className="text-xs text-ink-muted" title="The audit log records a network reference for account activity.">Network reference ····{ipTail}</p>}
                   {!!metadata.length && <details className="text-sm">
                     <summary className="cursor-pointer text-accent">Event details</summary>

@@ -1,5 +1,8 @@
 "use client";
 
+import panel from "@/app/(portal)/role.module.css";
+import layout from "@/app/(portal)/dashboard/safety.module.css";
+
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Clock3, HandHeart } from "lucide-react";
 import { Card, Skeleton } from "@/components/ui/primitives";
@@ -52,14 +55,12 @@ export default function DelegatedTasksPage() {
   if (loading) return <Skeleton className="h-72 w-full" />;
 
   return (
-    <div className="max-w-3xl space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("delegatedTasks")}</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Temporary, owner-authorized task scope. This view never grants access
-          to vault assets, files, accounts, or credentials.
-        </p>
-      </div>
+    <div className={layout.page}>
+      <header className={layout.heading}>
+        <div><p>Temporary access</p><h1>{t("delegatedTasks")}</h1></div>
+      </header>
+      <div className={layout.review}>
+      <div className={panel.queue}>
       {error ? (
         <Card className="flex items-start gap-3">
           <div role="alert" className="flex items-start gap-3">
@@ -74,7 +75,7 @@ export default function DelegatedTasksPage() {
       ) : (
         tasks.map((task) => (
           <Card key={task.id} className="space-y-4">
-            <div className="flex items-start gap-3">
+            <div className="flex flex-wrap items-start gap-3">
               <HandHeart className="mt-0.5 size-5 shrink-0 text-[var(--accent-hover)]" />
               <div>
                 <h2 className="font-semibold">{task.estateName}</h2>
@@ -82,7 +83,7 @@ export default function DelegatedTasksPage() {
                   Authorized by {task.ownerName}
                 </p>
               </div>
-              <span className="ml-auto flex items-center gap-1 text-xs text-amber-500">
+              <span className="ml-auto flex items-center gap-1 text-xs text-brass">
                 <Clock3 className="size-3.5" />
                 Expires {new Date(task.expiresAt).toLocaleString(localeForLanguage(language))}
               </span>
@@ -109,6 +110,12 @@ export default function DelegatedTasksPage() {
           </Card>
         ))
       )}
+      </div>
+      <aside className={layout.guide + " de-glass"}>
+        <h2>What can I do?</h2>
+        <p>Follow the owner’s instructions for the listed tasks until the assignment expires. Vault records, accounts and payment credentials stay private.</p>
+      </aside>
+      </div>
     </div>
   );
 }

@@ -68,7 +68,9 @@ test("information and password recovery pages translate and pass axe checks", as
     await page.goto(route);
     const heading = page.getByRole("heading", { level: 1 }).first();
     const englishHeading = await heading.innerText();
-    const language = page.locator("select").first();
+    const preferences = page.getByRole("button", { name: "Language and easy mode" });
+    if (await preferences.isVisible()) await preferences.click();
+    const language = page.locator("select:visible").first();
     const englishViolations = await checkAccessibility(page);
     expect(
       englishViolations,

@@ -11,7 +11,7 @@ export default function DemoPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)]">
       <PublicHeader />
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-(--gutter) py-10">
+      <main id="main" className="w-full flex-1 space-y-6 px-(--gutter) py-10">
         <Callout tone="warning" heading="Simulation">Explore the workflow with fictional estate records.</Callout>
         <DemoControlPanel />
       </main>

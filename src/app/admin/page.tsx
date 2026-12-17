@@ -34,7 +34,7 @@ export default async function AdminPage() {
   return (
     <div className={styles.workspace}>
       <a className={styles.skipLink} href="#overview">Skip to admin content</a>
-      <header className={styles.topbar}>
+      <header className={styles.topbar + " de-glass"}>
         <div className={styles.topbarInner}>
           <Link href="/admin" className={styles.brand}>
             <span className={styles.brandIcon}><Shield size={19} aria-hidden="true" /></span>

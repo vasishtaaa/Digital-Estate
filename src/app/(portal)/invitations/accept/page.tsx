@@ -1,5 +1,8 @@
 "use client";
 
+import panel from "@/app/(portal)/role.module.css";
+import layout from "@/app/(portal)/dashboard/safety.module.css";
+
 import { TranslatedText } from "@/components/ui/translated-text";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -26,6 +29,7 @@ function InvitationsContent() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<"verify" | "retry" | null>(null);
 
+  const [responding, setResponding] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -56,33 +60,43 @@ function InvitationsContent() {
   const respond = async (
     payload: { invitationId?: string; token?: string; decision: "accept" | "decline" }
   ) => {
-    const res = await fetch("/api/invitations/respond", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast({ kind: "error", title: "Could not process invitation", description: data.error });
-      return;
+    if (responding) return;
+    setResponding(true);
+    try {
+      const res = await fetch("/api/invitations/respond", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast({ kind: "error", title: "Could not process invitation", description: data.error });
+        return;
+      }
+      toast({
+        kind: "success",
+        title: payload.decision === "accept" ? "Invitation accepted" : "Invitation declined",
+      });
+      if (payload.token) window.history.replaceState(null, "", window.location.pathname);
+      setLoading(true);
+      load();
+    } catch {
+      toast({ kind: "error", title: "Could not confirm your response. Check your invitations before trying again." });
+    } finally {
+      setResponding(false);
     }
-    toast({
-      kind: "success",
-      title: payload.decision === "accept" ? "Invitation accepted" : "Invitation declined",
-    });
-    await load();
   };
 
   if (loading) return <Skeleton className="h-64 w-full" />;
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight"><TranslatedText name="estateInvitations" /></h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Accept or decline beneficiary nominations and trusted verifier appointments.
-        </p>
-      </div>
+    <div className={layout.page}>
+      <header className={layout.heading}>
+        <div><p>Your roles</p><h1><TranslatedText name="estateInvitations" /></h1></div>
+      </header>
+      <div className={layout.review}>
+      <div aria-busy={responding} className={panel.queue}>
+      {responding && <p role="status">Saving your response…</p>}
 
       {loadError && <Callout tone="warning" role="alert"
         heading={loadError === "verify" ? "Verify your email to see invitations" : "Could not load invitations"}>
@@ -97,14 +111,14 @@ function InvitationsContent() {
               Confirm whether you wish to accept or decline this estate role.
             </p>
           </div>
-          <div className="flex gap-2">
-            <Button
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={responding}
               size="sm"
               onClick={() => respond({ token: tokenFromUrl, decision: "accept" })}
             >
               <Check className="w-4 h-4" /> Accept Role
             </Button>
-            <Button
+            <Button disabled={responding}
               size="sm"
               variant="secondary"
               onClick={() => respond({ token: tokenFromUrl, decision: "decline" })}
@@ -154,14 +168,14 @@ function InvitationsContent() {
                 </p>
               </div>
               {inv.status === "pending" && (
-                <div className="flex gap-2">
-                  <Button
+                <div className="flex flex-wrap gap-2">
+                  <Button disabled={responding}
                     size="sm"
                     onClick={() => respond({ invitationId: inv.id, decision: "accept" })}
                   >
                     Accept
                   </Button>
-                  <Button
+                  <Button disabled={responding}
                     size="sm"
                     variant="secondary"
                     onClick={() => respond({ invitationId: inv.id, decision: "decline" })}
@@ -174,6 +188,12 @@ function InvitationsContent() {
           ))}
         </div>
       ))}
+      </div>
+      <aside className={layout.guide + " de-glass"}>
+        <h2>What am I accepting?</h2>
+        <p>A beneficiary can request assigned records. A trusted verifier reviews evidence and votes on requests. Check the owner’s name and the role before accepting.</p>
+      </aside>
+      </div>
     </div>
   );
 }

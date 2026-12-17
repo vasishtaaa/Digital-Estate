@@ -1,12 +1,15 @@
 "use client";
 
+import layout from "../safety.module.css";
+import styles from "../account.module.css";
+
 import { AccessibilityControls } from "@/components/ui/accessibility-controls";
 
 import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowRight, KeyRound, ShieldCheck, Smartphone } from "lucide-react";
 import {
   Badge,
   Button,
@@ -50,6 +53,7 @@ export default function AccountSettingsPage() {
   const [failed, setFailed] = useState(false);
   const [mfaResult, setMfaResult] = useState("");
 
+  const [busy, setBusy] = useState<"profile" | "mfa" | null>(null);
   const [fullName, setFullName] = useState("");
   const [preferredName, setPreferredName] = useState("");
   const [phone, setPhone] = useState("");
@@ -61,6 +65,7 @@ export default function AccountSettingsPage() {
   const [totpCode, setTotpCode] = useState("");
 
   const [reloadKey, setReloadKey] = useState(0);
+  const initialized = React.useRef(false);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
 
   useEffect(() => {
@@ -70,10 +75,14 @@ export default function AccountSettingsPage() {
         if (cancelled) return;
         if (res.ok) {
           const json: AccountResponse = await res.json();
+          if (cancelled) return;
           setData(json);
-          setFullName(json.user.full_name);
-          setPreferredName(json.user.preferred_name || "");
-          setPhone(json.user.phone || "");
+          if (!initialized.current) {
+            setFullName(json.user.full_name);
+            setPreferredName(json.user.preferred_name || "");
+            setPhone(json.user.phone || "");
+            initialized.current = true;
+          }
           setFailed(false);
         } else setFailed(true);
         setLoading(false);
@@ -86,8 +95,23 @@ export default function AccountSettingsPage() {
     };
   }, [reloadKey]);
 
-  const saveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (!loading && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [loading]);
+
+  async function perform(kind: "profile" | "mfa", action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(kind);
+    try {
+      await action();
+    } catch {
+      toast({ kind: "error", title: kind === "profile" ? "Profile changes weren’t confirmed" : "Could not confirm verification settings", description: "Check your connection and try again." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const saveProfile = async () => {
     const res = await fetch("/api/auth/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -97,10 +121,17 @@ export default function AccountSettingsPage() {
         phone: phone || null,
       }),
     });
-    if (res.ok) {
-      toast({ kind: "success", title: "Account settings updated" });
-      await load();
+    if (!res.ok) {
+      toast({ kind: "error", title: "Profile wasn’t saved", description: "Check your name and phone number and try again." });
+      return;
     }
+    const { user } = await res.json();
+    setData(current => current && { ...current, user: { ...current.user, ...user } });
+    setFullName(user.full_name);
+    setPreferredName(user.preferred_name ?? "");
+    setPhone(user.phone ?? "");
+    toast({ kind: "success", title: "Account settings updated" });
+    router.refresh();
   };
 
   const beginMfa = async () => {
@@ -118,8 +149,7 @@ export default function AccountSettingsPage() {
     setMfaSetup({ secret, qr });
   };
 
-  const confirmMfa = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const confirmMfa = async () => {
     const res = await fetch("/api/auth/mfa", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -134,11 +164,10 @@ export default function AccountSettingsPage() {
     setTotpCode("");
     setMfaResult("Two-step verification is on.");
     toast({ kind: "success", title: "TOTP Multi-Factor Authentication enabled" });
-    await load();
+    load();
   };
 
   const disableMfa = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
     const form = new FormData(event.currentTarget);
     const res = await fetch("/api/auth/mfa", {
       method: "POST",
@@ -149,7 +178,7 @@ export default function AccountSettingsPage() {
       toast({ kind: "info", title: "TOTP MFA disabled" });
       setMfaResult("Two-step verification is off.");
       setTotpCode("");
-      await load();
+      load();
     } else {
       toast({ kind: "error", title: "Check your password and use a new authenticator code." });
     }
@@ -159,7 +188,7 @@ export default function AccountSettingsPage() {
     const response = await fetch(`/api/auth/me?sessionId=${sessionId}`, { method: "DELETE" });
     if (!response.ok) throw new Error();
     toast({ kind: "success", title: "Session revoked" });
-    await load();
+    load();
   };
 
   async function signOutEverywhere() {
@@ -175,44 +204,44 @@ export default function AccountSettingsPage() {
   if (loading || !data) return <Skeleton className="h-96 w-full" />;
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Account &amp; Security Settings
-        </h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Manage profile details, email verification, TOTP multi-factor authentication,
-          and active login sessions.
-        </p>
-      </div>
-
-      <AccessibilityControls />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
-          <form onSubmit={saveProfile} className="space-y-4">
-            <h2 className="text-base font-semibold">Profile Details</h2>
+    <div className={layout.page}>
+      <header className={layout.heading}>
+        <div><p>Profile &amp; security</p><h1>Account settings</h1></div>
+        <Link href="/dashboard/activity">Review activity <ArrowRight size={16} aria-hidden /></Link>
+      </header>
+      {failed && <Callout tone="warning" role="alert">Could not refresh security details. <Button onClick={load} variant="ghost">Try again</Button></Callout>}
+      <nav aria-label="Settings sections" className={styles.filters + " de-glass"}>
+        <a href="#profile">Profile</a><a href="#verification">Two-step verification</a>
+        <a href="#preferences">Preferences</a><a href="#sessions">Sessions</a>
+      </nav>
+      <div className={styles.settings}>
+        <section id="profile">
+          <form onSubmit={event => { event.preventDefault(); void perform("profile", saveProfile); }}>
+            <fieldset className="min-w-0 space-y-4" disabled={!!busy}>
+            <h2 className="text-base font-semibold">Profile details</h2>
+            <p className="text-ink-muted">Use a name the people you invite will recognize.</p>
             <div>
-              <FieldLabel htmlFor="sEmail">Email Address</FieldLabel>
-              <div className="flex items-center gap-2">
-                <Input id="sEmail" value={data.user.email} disabled />
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <FieldLabel htmlFor="sEmail">Email Address</FieldLabel>
                 <Badge tone={data.user.email_verified ? "emerald" : "amber"}>
                   {data.user.email_verified ? "Verified" : "Unverified"}
                 </Badge>
               </div>
+              <Input id="sEmail" value={data.user.email} readOnly />
             </div>
             <div>
               <FieldLabel htmlFor="sFullName">Full Name</FieldLabel>
               <Input
-                id="sFullName"
+                id="sFullName" required minLength={2} maxLength={100} autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className={styles.pair}>
               <div>
                 <FieldLabel htmlFor="sPref">Preferred Name</FieldLabel>
                 <Input
-                  id="sPref"
+                  id="sPref" maxLength={80} autoComplete="nickname"
                   value={preferredName}
                   onChange={(e) => setPreferredName(e.target.value)}
                 />
@@ -220,18 +249,20 @@ export default function AccountSettingsPage() {
               <div>
                 <FieldLabel htmlFor="sPhone">Phone</FieldLabel>
                 <Input
-                  id="sPhone"
+                  id="sPhone" type="tel" autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                 />
               </div>
             </div>
-            <Button type="submit">Save Profile</Button>
+            <Button type="submit" loading={busy === "profile"}>Save Profile</Button>
+            </fieldset>
           </form>
-        </Card>
+        </section>
 
-        <Card className="space-y-4">
-          <div className="flex items-center justify-between">
+        <div className="space-y-6">
+        <Card id="verification" material="glass" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-accent" />
               Two-step verification
@@ -240,21 +271,20 @@ export default function AccountSettingsPage() {
               {data.user.mfa_enabled ? "Enabled" : "Not Enabled"}
             </Badge>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            Protect your vault with a standard RFC 6238 6-digit authenticator app (Google
-            Authenticator, Authy, 1Password).
+          <p className="text-base text-ink-muted leading-relaxed">
+            Use a six-digit code from your authenticator app alongside your password when you sign in.
           </p>
 
           {data.user.mfa_enabled ? (
-            <form className="space-y-3" onSubmit={disableMfa}>
+            <form className="space-y-3" onSubmit={event => { event.preventDefault(); void perform("mfa", () => disableMfa(event)); }}>
               <FieldLabel htmlFor="disablePassword">Current password</FieldLabel>
               <Input id="disablePassword" type="password" name="password" autoComplete="current-password" required />
               <FieldLabel htmlFor="disableCode">New 6-digit authenticator code</FieldLabel>
               <OtpInput id="disableCode" name="code" required />
-              <Button variant="danger" type="submit">Disable MFA</Button>
+              <Button disabled={!!busy} variant="danger" type="submit">Disable MFA</Button>
             </form>
           ) : mfaSetup ? (
-            <form onSubmit={confirmMfa} className="space-y-3">
+            <form onSubmit={event => { event.preventDefault(); void perform("mfa", confirmMfa); }} className="space-y-3">
               <Callout tone="info" heading="Add DigitalEstate to your authenticator">
                 {mfaSetup.qr && <Image src={mfaSetup.qr} unoptimized alt="Authenticator setup QR code" width={180} height={180} />}
                 <CopyButton text={mfaSetup.secret} label="Copy manual setup key" />
@@ -268,21 +298,25 @@ export default function AccountSettingsPage() {
                   onValueChange={setTotpCode}
                 />
               </div>
-              <Button type="submit" className="w-full">
+              <Button disabled={!!busy} type="submit" className="w-full">
                 <ShieldCheck className="w-4 h-4" /> Verify &amp; Enable MFA
               </Button>
             </form>
           ) : (
-            <Button onClick={beginMfa}>
+            <Button disabled={!!busy} onClick={() => void perform("mfa", beginMfa)}>
               <KeyRound className="w-4 h-4" /> Set Up Authenticator App
             </Button>
           )}
           {mfaResult && <Callout tone={data.user.mfa_enabled ? "success" : "warning"} role="status">{mfaResult}</Callout>}
         </Card>
-      </div>
-
-      <Card className="space-y-3">
-        <h2 className="text-base font-semibold">Active Sessions</h2>
+        <section id="preferences" className="space-y-3">
+          <h2>Preferences</h2>
+          <p className="text-ink-muted">Choose a language or turn on Easy mode for larger text and controls.</p>
+          <AccessibilityControls className="text-sm" />
+        </section>
+        </div>
+      <section id="sessions" className="space-y-3">
+        <h2 className="text-base font-semibold">Active sessions</h2>
         {data.sessions.length === 0 ? (
           <p className="text-xs text-[var(--text-secondary)]">
             Managed by external auth provider.
@@ -292,16 +326,15 @@ export default function AccountSettingsPage() {
             {data.sessions.map((s) => (
               <div
                 key={s.id}
-                className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm"
               >
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono">{s.ipAddress ? `Network ····${s.ipAddress.slice(-4)}` : "Network unavailable"}</span>
                     {s.isCurrent && <Badge tone="emerald">Current Session</Badge>}
                   </div>
-                  <p className="text-[var(--text-secondary)] truncate max-w-md mt-0.5">
-                    {s.userAgent} • Signed in {formatDateTime(s.createdAt)}
-                  </p>
+                  <p className="my-1 text-ink-muted">Signed in {formatDateTime(s.createdAt)}</p>
+                  <details><summary className="cursor-pointer text-accent">Device details</summary><p className="mt-2 text-ink-muted">{s.userAgent}</p></details>
                 </div>
                 {!s.isCurrent && (
                   <ConfirmedAction trigger={<Button type="button" size="sm" variant="secondary">Sign out session</Button>}
@@ -312,14 +345,15 @@ export default function AccountSettingsPage() {
             ))}
           </div>
         )}
-      </Card>
-      <Card className="space-y-3">
+      </section>
+      <section className="space-y-3">
         <h2 className="font-sans text-2xl font-semibold">Password and session access</h2>
         <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-accent underline">Request a password reset</Link>
         {data.sessions.length > 0 && <div><ConfirmedAction trigger={<Button type="button" variant="danger">Sign out everywhere</Button>}
           heading="Sign out on all devices?" consequence="Every active session, including this one, will end."
           confirmLabel="Sign out everywhere" typedValue="SIGN OUT" onConfirm={signOutEverywhere} /></div>}
-      </Card>
+      </section>
+      </div>
     </div>
   );
 }

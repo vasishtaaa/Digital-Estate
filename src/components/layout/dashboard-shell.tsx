@@ -148,11 +148,6 @@ export function DashboardShell({
   const links = groups.flatMap((group) => group.links);
   const currentLink = links.find((link) => isCurrent(pathname, link.href));
   const leaf = pathname === "/dashboard/vault/new" ? "Add asset" : pathname.startsWith("/dashboard/vault/") ? "Asset details" : null;
-  const fullWidth = isCurrent(pathname, "/dashboard/vault") ||
-    [
-      "/dashboard", "/dashboard/legacy-messages", "/dashboard/beneficiaries", "/dashboard/verifiers",
-      "/dashboard/trust-graph", "/dashboard/checkins", "/dashboard/requests", "/dashboard/emergency-card",
-    ].includes(pathname);
   const crumbs = scope !== "owner" || pathname === "/dashboard"
     ? [{ label: contextLabel }]
     : [{ label: "My estate", href: "/dashboard" }, { label: currentLink?.label ?? "Workspace", href: leaf ? currentLink?.href : undefined },
@@ -285,7 +280,7 @@ export function DashboardShell({
         Skip to content
       </a>
       <div className="flex min-h-dvh bg-bg text-ink">
-        <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col self-start border-r border-line bg-surface motion-safe:transition-[width] motion-safe:duration-[var(--dur-2)] lg:flex", collapsed ? "w-[4.5rem]" : "w-60")}>
+        <aside aria-label="Workspace sidebar" className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col self-start border-r border-line bg-surface motion-safe:transition-[width] motion-safe:duration-[var(--dur-2)] lg:flex", collapsed ? "w-[4.5rem]" : "w-60")}>
           <div className={cn("flex min-h-16 items-center justify-between gap-1 border-b border-line px-3", collapsed && "justify-center px-1")}>
             {!collapsed && <Link href="/dashboard"><DigitalEstateLogo size={27} /></Link>}
             <IconButton type="button" aria-expanded={!collapsed} aria-controls="dashboard-sidebar" aria-label={collapsed ? "Open sidebar" : "Close sidebar"} onClick={() => setCollapsed((value) => !value)}>
@@ -302,7 +297,7 @@ export function DashboardShell({
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="de-glass sticky top-0 z-30 border-b">
-            <div className={cn("mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-(--gutter) py-2", !fullWidth && "max-w-(--content-width)")}>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-(--gutter) py-2">
               <Link href="/dashboard" aria-label="DigitalEstate home" className="lg:hidden"><DigitalEstateLogo size={26} showWordmark={false} /></Link>
               <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
                 <Breadcrumbs items={crumbs} className="text-xs uppercase tracking-[.12em]" />
@@ -331,7 +326,7 @@ export function DashboardShell({
             </div>
           </header>
 
-          <main id="main" tabIndex={-1} className={cn("mx-auto w-full flex-1 px-(--gutter) pb-24 pt-5 lg:pb-8", !fullWidth && "max-w-(--content-width)")} key={selection?.estateId ?? "workspace"}>
+          <main id="main" tabIndex={-1} className="w-full flex-1 px-(--gutter) pb-24 pt-5 lg:pb-8" key={selection?.estateId ?? "workspace"}>
             <OfflineNotice />
             {children}
           </main>

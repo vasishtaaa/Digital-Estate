@@ -1,10 +1,15 @@
 "use client";
 
+import layout from "../safety.module.css";
+import styles from "../account.module.css";
+
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { AuditTimeline } from "@/components/estate/audit-timeline";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { PageHeader } from "@/components/ui/page-header";
+
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AuditLogEntry } from "@/types/database";
 
@@ -37,12 +42,19 @@ export default function ActivityLogsPage() {
   }, [cursor, retry]);
 
   return (
-    <div className="space-y-5">
-      <PageHeader heading="Security & Audit Logs" description="Review recorded activity for files, people, and access requests." />
+    <div className={layout.page}>
+      <header className={layout.heading}>
+        <div><p>Security &amp; audit logs</p><h1>Activity</h1>
+          <div className="text-ink-muted">Follow changes to your vault, the people you trust and their requests.</div>
+        </div>
+        <Link href="/dashboard/settings#sessions">Review signed-in devices <ArrowRight size={16} aria-hidden /></Link>
+      </header>
+      <div className={styles.ledger}>
       {failed && <Callout tone="danger" role="alert" heading="Could not load activity">
         <Button type="button" variant="secondary" onClick={() => { setLoading(true); setRetry((value) => value + 1); }}>Try again</Button>
       </Callout>}
-      {loading && !logs.length ? <Skeleton className="h-80" /> : <AuditTimeline now={now} logs={logs} sticky="top-16" />}
+      {failed && !logs.length ? null : loading && !logs.length ? <Skeleton className="h-80" /> : <AuditTimeline now={now} logs={logs} sticky="top-16" />}
+      </div>
       {next && !failed && <Button type="button" variant="secondary" loading={loading} onClick={() => { setLoading(true); setCursor(next); }}>Load older events</Button>}
     </div>
   );

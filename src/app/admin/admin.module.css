@@ -19,7 +19,7 @@
 }
 
 .topbarInner, .navigation, .content {
-  max-width: 84rem;
+  width: 100%;
   margin-inline: auto;
   padding-inline: clamp(1rem, 4vw, 2.5rem);
 }
@@ -83,7 +83,8 @@
   color: var(--ink);
   background: var(--brass-soft);
 }
-.hero h1 { font-size: clamp(1.8rem, 4vw, 3.2rem); line-height: 1.06; letter-spacing: -.046em; font-weight: 650; }
+.hero h1 { font: 450 clamp(2.2rem, 3.6vw, 4.6rem)/1.08 var(--de-editorial); letter-spacing: -.038em; }
+.hero p:first-child { color: var(--accent); text-transform: uppercase; letter-spacing: .14em; font-size: .75rem; margin-bottom: .55rem; }
 .hero p { margin-top: .7rem; max-width: 52ch; color: var(--ink-muted); font-size: .875rem; }
 .demo { flex: none; padding: .35rem .65rem; border: 1px solid var(--brass); border-radius: .35rem; background: var(--surface); color: var(--brass); font-size: .75rem; font-weight: 600; }
 
@@ -116,4 +117,8 @@
   .workspace { --admin-header-offset: 11rem; }
   .navigation { flex-wrap: wrap; gap: .1rem .25rem; padding-inline: .6rem; }
   .navigationLink { padding-inline: .45rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navigationLink { transition: color var(--dur-2), background-color var(--dur-2); }
 }

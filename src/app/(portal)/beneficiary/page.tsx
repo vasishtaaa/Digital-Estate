@@ -1,5 +1,8 @@
 "use client";
 
+import panel from "@/app/(portal)/role.module.css";
+import layout from "@/app/(portal)/dashboard/safety.module.css";
+
 import { TranslatedText } from "@/components/ui/translated-text";
 import type { RequestEvidenceSummary } from "@/lib/api/request-summary";
 
@@ -113,10 +116,25 @@ export default function BeneficiaryPortalPage() {
   const scopeEstateId = useEstateSelection("beneficiary");
   const [estates, setEstates] = useState<BeneficiaryEstateView[]>([]);
   const [requests, setRequests] = useState<BeneficiaryRequestView[]>([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(0);
   const [tab, setTab] = useState("assets");
   const [requestStep, setRequestStep] = useState(0);
+  const [claiming, setClaiming] = useState("");
+  const requestForm = React.useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const form = requestForm.current;
+    if (!form) return;
+    const current = form.querySelector<HTMLElement>("fieldset:not([hidden]) legend, section[aria-label='Review request']");
+    current?.focus();
+  }, [requestStep]);
+
+  useEffect(() => {
+    if (!requests.some(item => item.status === "approved" && item.waiting_period_ends_at && Date.parse(item.waiting_period_ends_at) > now)) return;
+    const timer = setTimeout(() => setNow(Date.now()), 1000);
+    return () => clearTimeout(timer);
+  }, [requests, now]);
 
   const [selectedEstateId, setSelectedEstateId] = useState("");
   const [reason, setReason] = useState<
@@ -142,6 +160,8 @@ export default function BeneficiaryPortalPage() {
         if (eRes.ok && rRes.ok) {
           const eData = await eRes.json();
           const rData = await rRes.json();
+          if (cancelled) return;
+          setFailed(false);
           const estateList: BeneficiaryEstateView[] = eData.estates || [];
           const requestList: BeneficiaryRequestView[] = rData.requests || [];
           const matching = scopeEstateId ? estateList.filter((estate) => estate.estateId === scopeEstateId) : estateList;
@@ -149,7 +169,7 @@ export default function BeneficiaryPortalPage() {
           setNow(Date.now());
           setRequests(scopeEstateId ? requestList.filter((request) => request.estate_id === scopeEstateId) : requestList);
           const firstAccepted = matching.find(
-            (x: BeneficiaryEstateView) => x.membershipStatus === "accepted"
+            (x: BeneficiaryEstateView) => x.membershipStatus === "accepted" && x.assignedAssets.length > 0
           );
           if (firstAccepted) {
             setSelectedEstateId((prev) => prev || firstAccepted.estateId);
@@ -159,23 +179,25 @@ export default function BeneficiaryPortalPage() {
                 : firstAccepted.assignedAssets.map((a: AssignedAssetView) => a.id)
             );
           }
-        }
+        } else setFailed(true);
         setLoading(false);
       })
       .catch(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) { setFailed(true); setLoading(false); }
       });
     return () => {
       cancelled = true;
     };
   }, [reloadKey, scopeEstateId]);
 
-  const activeEstate = estates.find((e) => e.estateId === selectedEstateId);
+  const activeEstate = estates.find((e) => e.estateId === selectedEstateId && e.membershipStatus === "accepted");
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (requestStep < 3) { setRequestStep((value) => value + 1); return; }
-    if (!selectedEstateId || selectedAssetIds.length === 0) {
+    if (!activeEstate || activeEstate.membershipStatus !== "accepted" || !selectedAssetIds.length ||
+        selectedAssetIds.some(id => !activeEstate.assignedAssets.some(asset => asset.id === id))) {
       toast({
         kind: "error",
         title: "Select at least one assigned asset to request",
@@ -184,81 +206,97 @@ export default function BeneficiaryPortalPage() {
     }
 
     setSubmitting(true);
-    const res = await fetch("/api/requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        estateId: selectedEstateId,
-        reason,
-        explanation,
-        assetIds: selectedAssetIds,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setSubmitting(false);
-      toast({ kind: "error", title: "Submission blocked", description: data.error });
-      return;
-    }
-
-    if (evidenceFile) {
-      const fd = new FormData();
-      fd.append("file", evidenceFile);
-      fd.append("documentType", evidenceType);
-      fd.append("description", "Supporting documentation submitted with emergency request.");
-      const evRes = await fetch(`/api/requests/${data.request.id}/evidence`, {
+    let created = false;
+    try {
+      const res = await fetch("/api/requests", {
         method: "POST",
-        body: fd,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          estateId: selectedEstateId,
+          reason,
+          explanation,
+          assetIds: selectedAssetIds,
+        }),
       });
-      if (!evRes.ok) {
-        const evErr = await evRes.json().catch(() => ({}));
-        toast({
-          kind: "error",
-          title: "Request created, but evidence upload rejected",
-          description: evErr.error,
-        });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast({ kind: "error", title: "Submission blocked", description: data.error });
+        return;
       }
-    }
 
-    setSubmitting(false);
-    setExplanation("");
-    setEvidenceFile(null);
-    toast({
-      kind: "success",
-      title: "Emergency access request submitted",
-      description: "Owner and independent trusted verifiers have been notified.",
-    });
-    setRequestStep(0);
-    await load();
+      created = true;
+      if (evidenceFile) {
+        const fd = new FormData();
+        fd.append("file", evidenceFile);
+        fd.append("documentType", evidenceType);
+        fd.append("description", "Supporting documentation submitted with emergency request.");
+        const evRes = await fetch(`/api/requests/${data.request.id}/evidence`, {
+          method: "POST",
+          body: fd,
+        });
+        if (!evRes.ok) {
+          const evErr = await evRes.json().catch(() => ({}));
+          toast({
+            kind: "error",
+            title: "Request created, but evidence upload rejected",
+            description: evErr.error,
+          });
+          return;
+        }
+      }
+      toast({ kind: "success", title: "Emergency access request submitted" });
+    } catch {
+      toast({ kind: "error", title: created ? "Request created, but evidence upload was interrupted" : "Submission couldn’t be confirmed", description: "Review your requests before trying again." });
+      return;
+    } finally {
+      setSubmitting(false);
+      if (created) {
+        setExplanation("");
+        setEvidenceFile(null);
+        const file = requestForm.current?.querySelector<HTMLInputElement>('input[type="file"]');
+        if (file) file.value = "";
+        setRequestStep(0);
+      }
+      load();
+    }
   };
 
   const finalizeRelease = async (requestId: string) => {
-    const res = await fetch(`/api/requests/${requestId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "release" }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast({ kind: "error", title: "Waiting period active", description: data.error });
-      return;
+    if (claiming) return;
+    setClaiming(requestId);
+    try {
+      const res = await fetch(`/api/requests/${requestId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "release" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast({ kind: "error", title: "Waiting period active", description: data.error });
+        return;
+      }
+      toast({ kind: "success", title: "Authorized assets unlocked!" });
+      load();
+    } catch {
+      toast({ kind: "error", title: "Could not confirm the release. Check your requests." });
+    } finally {
+      setClaiming("");
     }
-    toast({ kind: "success", title: "Authorized assets unlocked!" });
-    await load();
   };
 
+  if (failed && !loading) return <div role="alert" className="space-y-3">
+    <p>We couldn’t load your estates and requests.</p>
+    <Button type="button" onClick={() => { setLoading(true); load(); }}>Try again</Button>
+  </div>;
   if (loading) return <Skeleton className="h-96 w-full" />;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight"><TranslatedText name="beneficiaryTitle" /></h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          View estates that nominated you, inspect your explicitly assigned records,
-          submit emergency access requests, and access released documents.
-        </p>
-      </div>
-
+    <div className={layout.page}>
+      <header className={layout.heading}>
+        <div><p>Shared with you</p><h1><TranslatedText name="beneficiaryTitle" /></h1>
+          <div className="text-ink-muted">See what each person set aside for you, follow your requests and read released letters.</div>
+        </div>
+      </header>
       {estates.length === 0 ? (
         <EmptyState
           icon={<FolderKey className="w-5 h-5" />}
@@ -267,19 +305,19 @@ export default function BeneficiaryPortalPage() {
         />
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList aria-label="Beneficiary workspace">
+          <TabsList className={layout.tabs + " de-glass"} aria-label="Beneficiary workspace">
             <TabsTrigger value="assets">Assigned assets</TabsTrigger>
             <TabsTrigger value="request">Request access</TabsTrigger>
             <TabsTrigger value="messages">Messages for you</TabsTrigger>
           </TabsList>
-          <TabsContent value={tab} className="space-y-4">
+          <TabsContent value={tab} className={tab === "request" ? panel.application : "space-y-4"}>
           {/* Associated Estates & Assigned Assets */}
           <div className="space-y-4">
             {estates.map((est) => (
               <Card key={est.estateId} className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-semibold">{est.estateName}</h2>
                       <Badge
                         tone={est.membershipStatus === "accepted" ? "emerald" : "amber"}
@@ -288,7 +326,7 @@ export default function BeneficiaryPortalPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-[var(--text-secondary)]">
-                      Owner: {est.ownerName} • Your relationship: {est.relationship}
+                      {est.ownerName} · {est.relationship}
                     </p>
                   </div>
                 </div>
@@ -299,7 +337,7 @@ export default function BeneficiaryPortalPage() {
                     No assets have been assigned to you on this estate.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className={panel.assets}>
                     {est.assignedAssets.map((asset) => (
                       <div
                         key={asset.id}
@@ -400,20 +438,24 @@ export default function BeneficiaryPortalPage() {
 
           {/* Submit Emergency Access Request */}
           {tab === "request" && activeEstate && activeEstate.assignedAssets.length > 0 && (
-            <Card>
-              <form onSubmit={handleSubmitRequest} className="space-y-4">
+            <Card className={panel.form}>
+              <form ref={requestForm} onSubmit={handleSubmitRequest} className="space-y-4">
                 <h2 className="font-sans text-2xl font-semibold">Submit Emergency Access Request</h2>
                 <Stepper aria-label="Access request steps" steps={requestSteps} current={requestStep} />
                 <fieldset hidden={requestStep !== 0} disabled={requestStep !== 0} className="space-y-3">
-                  <legend className="font-medium">Choose assets</legend>
+                  <legend tabIndex={-1} className="font-medium">Choose assets</legend>
                   <FieldLabel htmlFor="reqEstate">Estate</FieldLabel>
                   <Select id="reqEstate" value={selectedEstateId} onChange={(event) => {
                     const id = event.currentTarget.value;
                     setSelectedEstateId(id);
+                    setExplanation("");
+                    setEvidenceFile(null);
+                    setEvidenceType("medical_record");
+                    setReason("incapacitated");
                     const match = estates.find((estate) => estate.estateId === id);
                     setSelectedAssetIds(match?.assignedAssets.map((asset) => asset.id) ?? []);
                   }}>
-                    {estates.filter((estate) => estate.membershipStatus === "accepted").map((estate) =>
+                    {estates.filter((estate) => estate.membershipStatus === "accepted" && estate.assignedAssets.length > 0).map((estate) =>
                       <option key={estate.estateId} value={estate.estateId}>{estate.estateName}</option>)}
                   </Select>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -429,7 +471,7 @@ export default function BeneficiaryPortalPage() {
                   </div>
                 </fieldset>
                 <fieldset hidden={requestStep !== 1} disabled={requestStep !== 1} className="space-y-3">
-                  <legend className="font-medium">Tell us what happened</legend>
+                  <legend tabIndex={-1} className="font-medium">Tell us what happened</legend>
                   <FieldLabel htmlFor="reqReason">Emergency reason</FieldLabel>
                   <Select id="reqReason" value={reason} onChange={(event) => setReason(event.currentTarget.value as typeof reason)}>
                     <option value="incapacitated">Owner incapacitated</option><option value="medical_emergency">Medical emergency</option>
@@ -440,18 +482,18 @@ export default function BeneficiaryPortalPage() {
                     placeholder="Provide verifiable context for the trusted verifiers..." />
                 </fieldset>
                 <fieldset hidden={requestStep !== 2} disabled={requestStep !== 2} className="space-y-3">
-                  <legend className="font-medium">Add supporting evidence (optional)</legend>
+                  <legend tabIndex={-1} className="font-medium">Add supporting evidence (optional)</legend>
                   <FieldLabel htmlFor="evType">Evidence type</FieldLabel>
                   <Select id="evType" value={evidenceType} onChange={(event) => setEvidenceType(event.currentTarget.value)}>
                     <option value="medical_record">Medical documentation</option><option value="death_certificate">Death certificate</option>
                     <option value="legal_affidavit">Legal affidavit</option><option value="other">Other supporting record</option>
                   </Select>
                   <FieldLabel htmlFor="evFile">Choose a private PDF, image, or text file</FieldLabel>
-                  <input id="evFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt"
+                  <input id="evFile" key={selectedEstateId} type="file" accept=".pdf,.png,.jpg,.jpeg,.txt"
                     onChange={(event) => setEvidenceFile(event.currentTarget.files?.[0] ?? null)} className="block w-full text-sm text-ink-muted" />
                   <p className="text-sm text-ink-muted">The estate’s trusted verifiers review the supporting document.</p>
                 </fieldset>
-                {requestStep === 3 && <section aria-label="Review request" className="space-y-2 rounded-lg bg-surface-muted p-4">
+                {requestStep === 3 && <section tabIndex={-1} aria-label="Review request" className="space-y-2 rounded-lg bg-surface-muted p-4">
                   <h3 className="font-semibold">Review your request</h3>
                   <p className="text-sm">Estate · {activeEstate.estateName}</p>
                   <ul className="ml-5 list-disc text-sm">
@@ -502,11 +544,11 @@ export default function BeneficiaryPortalPage() {
                         waitingEndsAt={r.status === "approved" ? r.waiting_period_ends_at : undefined} now={now} />
                       <p className="text-[var(--text-secondary)]">{r.explanation}</p>
                       {r.status === "approved" && (
-                        <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <span className="text-brass">
                             Waiting period ends: {formatDateTime(r.waiting_period_ends_at)}
                           </span>
-                          <Button size="sm" onClick={() => finalizeRelease(r.id)}>
+                          <Button size="sm" loading={claiming === r.id} disabled={!!claiming || !r.waiting_period_ends_at || !(Date.parse(r.waiting_period_ends_at) <= now)} onClick={() => finalizeRelease(r.id)}>
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Claim Released Access
                           </Button>

@@ -12,12 +12,12 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)]">
       <PublicHeader />
-      <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-(--gutter) py-12">
+      <main id="main" className="w-full flex-1 space-y-10 px-(--gutter) py-12">
         <div className="space-y-4 border-b border-[var(--border)] pb-8">
           <p className="text-xs font-mono uppercase tracking-[0.16em] text-accent">
             About DigitalEstate
           </p>
-          <h1 className="font-editorial text-4xl tracking-tight">
+          <h1 className="font-editorial text-[clamp(2.25rem,4vw,4.6rem)] leading-tight tracking-tight">
             <TranslatedText name="aboutHeading" />
           </h1>
           <p className="text-[var(--text-secondary)] leading-relaxed max-w-2xl">

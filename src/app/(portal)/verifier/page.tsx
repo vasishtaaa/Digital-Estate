@@ -1,5 +1,8 @@
 "use client";
 
+import panel from "@/app/(portal)/role.module.css";
+import layout from "@/app/(portal)/dashboard/safety.module.css";
+
 import { useAccessibility } from "@/components/providers/accessibility-provider";
 import { useEffect, useState } from "react";
 import { useEstateSelection } from "@/components/layout/estate-context";
@@ -12,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldLabel } from "@/components/ui/field-label";
-import { PageHeader } from "@/components/ui/page-header";
+
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,8 +77,14 @@ export default function VerifierConsolePage() {
   const focused = data?.requests[0];
 
   return (
-    <div className="space-y-5">
-      <PageHeader heading={t("verifierTitle")} description="Review the evidence and record your independent decision." />
+    <div className={layout.page}>
+      <header className={layout.heading}>
+        <div><p>Independent review</p><h1>{t("verifierTitle")}</h1>
+          <div className="text-ink-muted">Review the evidence and record your independent decision.</div>
+        </div>
+      </header>
+      <div className={layout.review}>
+      <div className={panel.queue}>
       {error && <Callout tone="danger" role="alert" heading="Could not load verification requests">
         <Button type="button" variant="secondary" onClick={() => { setError(false); setReload((value) => value + 1); }}>Try again</Button>
       </Callout>}
@@ -94,7 +103,7 @@ export default function VerifierConsolePage() {
                 <FieldLabel htmlFor={`comment-${request.id}`}>Verification review comment</FieldLabel>
                 <Textarea id={`comment-${request.id}`} rows={3} value={comments[request.id] ?? ""}
                   onChange={(event) => setComments((current) => ({ ...current, [request.id]: event.target.value }))} />
-                <div className="grid gap-2 sm:grid-cols-3">{decisions.map((decision) => (
+                <div className={panel.decisions}>{decisions.map((decision) => (
                   <ConfirmedAction key={decision.value} heading={`${decision.label} for ${request.estateName}?`}
                     consequence={decision.detail} confirmLabel={decision.confirm} onConfirm={() => vote(request.id, decision.value, decision.fallback)}
                     trigger={<Button type="button" variant="secondary">{decision.label}</Button>} />
@@ -106,12 +115,21 @@ export default function VerifierConsolePage() {
           <EvidenceList items={request.evidence.map((item) => ({ id: item.id, type: item.document_type, filename: item.original_filename, bytes: item.file_size_bytes, href: `/api/evidence/${item.id}` }))} />
         </RequestCard>
       ))}
+      </div>
+      <aside className="space-y-6">
+        <div className={layout.guide + " de-glass"}>
+          <h2>Before you vote</h2>
+          <p>Check who made the request and whether the evidence supports their explanation. If a detail is missing, ask for more evidence.</p>
+          <p>Your role lets you review the request. The owner’s vault files stay private.</p>
+        </div>
       {history.length > 0 && <section className="space-y-3" aria-label="Verification history">
         <h2 className="font-sans text-2xl font-semibold">Verification history</h2>
         <ul className="divide-y divide-line">{history.map((request) => <li key={request.id} className="flex items-center justify-between gap-2 py-2">
           <span>{request.estateName}</span><StatusPill tone={request.status === "approved" || request.status === "access_granted" ? "emerald" : "rose"}>{request.status.replaceAll("_", " ")}</StatusPill>
         </li>)}</ul>
       </section>}
+      </aside>
+      </div>
     </div>
   );
 }
