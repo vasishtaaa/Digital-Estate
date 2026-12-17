@@ -29,9 +29,48 @@ const CONTROLS = [
   },
 ];
 
+const STRIDE_ROWS = [
+  {
+    category: "Spoofing",
+    threat: "An attacker attempts to impersonate a user or verifier.",
+    mitigation: "Session authentication, role checks, and active per-asset grants are enforced server-side.",
+  },
+  {
+    category: "Tampering",
+    threat: "Uploaded or stored content is modified without authorization.",
+    mitigation: "Mutating requests use schema validation and Origin checks, while authenticated downloads enforce access control.",
+  },
+  {
+    category: "Repudiation",
+    threat: "A user denies performing a sensitive action.",
+    mitigation: "Relevant security events are restricted by authenticated server-side access and recorded where audit logging is enabled.",
+  },
+  {
+    category: "Information disclosure",
+    threat: "Private files or access details are exposed.",
+    mitigation: "Encrypted storage, isolated asset routes, least-privilege grants, and restrictive file response headers limit disclosure.",
+  },
+  {
+    category: "Denial of service",
+    threat: "Malformed uploads or excessive requests exhaust service resources.",
+    mitigation: "A 20 MB upload cap, file validation, and server-side request controls reduce abuse.",
+  },
+  {
+    category: "Elevation of privilege",
+    threat: "A beneficiary or verifier attempts to gain unauthorized roles or data access.",
+    mitigation: "API routes verify both the session role and the active grant for the requested asset.",
+  },
+];
+
+const LIMITATIONS = [
+  "Revoking a grant prevents future downloads but cannot erase a file already copied to a recipient's device.",
+  "The server runtime can access files while decrypting and serving authorized releases.",
+  "Administrators can operate the service but must not be able to use it to decrypt private user documents.",
+];
+
 export default function SecurityPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg)]">
+    <div className="min-h-screen flex flex-col bg-bg">
       <PublicHeader />
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 space-y-10 px-(--gutter) py-12">
         <div className="space-y-3 border-b border-[var(--border)] pb-8">
@@ -63,6 +102,49 @@ export default function SecurityPage() {
             </tbody>
           </table>
         </EditorialContents>
+
+        <section aria-labelledby="stride-heading" className="space-y-4">
+          <div>
+            <p className="text-xs font-mono uppercase tracking-[0.16em] text-accent">
+              Threat Analysis
+            </p>
+            <h2 id="stride-heading" className="mt-1 text-xl font-semibold">STRIDE Threat Model</h2>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line text-ink-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-3">Category</th>
+                  <th scope="col" className="px-4 py-3">Threat vector</th>
+                  <th scope="col" className="px-4 py-3">Mitigation</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {STRIDE_ROWS.map((row) => (
+                  <tr key={row.category}>
+                    <th scope="row" className="whitespace-nowrap px-4 py-3 align-top font-semibold text-accent">
+                      {row.category}
+                    </th>
+                    <td className="px-4 py-3 align-top">{row.threat}</td>
+                    <td className="px-4 py-3 align-top text-ink-muted">{row.mitigation}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="limitations-heading" className="space-y-4">
+          <div>
+            <p className="text-xs font-mono uppercase tracking-[0.16em] text-brass">
+              Trust Boundaries
+            </p>
+            <h2 id="limitations-heading" className="mt-1 text-xl font-semibold">Honest Limitations</h2>
+          </div>
+          <ul className="list-disc space-y-3 rounded-xl border border-line bg-surface p-5 pl-9 text-sm leading-relaxed text-ink-muted">
+            {LIMITATIONS.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </section>
       </main>
       <PublicFooter />
     </div>

@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity, BadgeCheck, CreditCard, HandHeart, Bell, ChevronDown, Clock, Ellipsis, FileHeart, FlaskConical, LayoutDashboard,
+  Activity, HandHeart, Bell, ChevronDown, Clock, Ellipsis, FileHeart, FlaskConical, LayoutDashboard,
   Lock, LogOut, Network, PanelLeftClose, PanelLeftOpen, QrCode, Search, Settings,
   ShieldAlert, ShieldCheck, SlidersHorizontal, UserCheck, Users, Vault,
 } from "lucide-react";
@@ -44,8 +44,6 @@ const navigationLabels: Record<string, MessageKey> = {
   "/dashboard/beneficiaries": "beneficiaries",
   "/dashboard/verifiers": "trustedVerifiers",
   "/dashboard/trust-graph": "trustGraph",
-  "/dashboard/nominees": "nomineeChecker",
-  "/dashboard/subscriptions": "subscriptions",
   "/delegated/tasks": "delegatedTasks",
   "/dashboard/checkins": "safetyCheckins",
   "/dashboard/requests": "emergencyRequests",
@@ -69,8 +67,6 @@ const ownerGroups = [
     { href: "/dashboard/trust-graph", label: "Trust Graph", icon: Network },
   ] },
   { label: "Planning", links: [
-    { href: "/dashboard/nominees", label: "Nominee checker", icon: BadgeCheck },
-    { href: "/dashboard/subscriptions", label: "Subscriptions", icon: CreditCard },
     { href: "/delegated/tasks", label: "Delegated tasks", icon: HandHeart },
   ] },
   { label: "Safety", links: [
