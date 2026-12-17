@@ -115,7 +115,7 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
     metrics: {
       totalAssets: assets.length,
       totalEncryptedFiles: files.length,
-      totalBeneficiaries: beneficiaries.filter((b) => b.status !== "revoked").length,
+      totalBeneficiaries: beneficiaries.filter((b) => b.status === "accepted" || b.status === "invited").length,
       acceptedBeneficiaries: beneficiaries.filter((b) => b.status === "accepted").length,
       totalVerifiers: verifiers.filter((v) => v.status !== "revoked").length,
       acceptedVerifiers: verifiers.filter((v) => v.status === "accepted").length,
