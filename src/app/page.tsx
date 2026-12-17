@@ -1,16 +1,17 @@
-import { TranslatedText } from "@/components/ui/translated-text";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Clock, FileLock2, ListChecks, LockKeyhole, Users } from "lucide-react";
+import { ArrowUpRight, CirclePlay, LockKeyhole, ShieldCheck, Users } from "lucide-react";
+import { TranslatedText } from "@/components/ui/translated-text";
 import { PublicHeader } from "@/components/layout/public-header";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PolicySpecimen } from "@/components/landing/policy-specimen";
+import { VaultDial } from "@/components/landing/vault-dial";
 import s from "./landing.module.css";
 
 const trust = [
-  { label: "AES-256-GCM encryption", icon: FileLock2 },
-  { label: "Multi-person verification", icon: Users },
-  { label: "Waiting period", icon: Clock },
-  { label: "Audit history", icon: ListChecks },
+  { label: "Private by default", detail: "Files stay encrypted", icon: LockKeyhole },
+  { label: "Chosen by you", detail: "Assign each file separately", icon: Users },
+  { label: "Verified access", detail: "Review before release", icon: ShieldCheck },
 ];
 
 const questions = [
@@ -19,11 +20,15 @@ const questions = [
   { question: "Can I stop an access request?", answer: "You can cancel it before files are released. Your activity history records the decision." },
 ];
 
+function CreateVault() {
+  return <Link className={s.primary} href="/register"><TranslatedText name="createYourVault" /> <ArrowUpRight size={18} aria-hidden /></Link>;
+}
+
 export default function LandingPage() {
   return (
     <>
       <a className={s.skip} href="#main"><TranslatedText name="landingSkip" /></a>
-      <PublicHeader showSkip={false} />
+      <PublicHeader showSkip={false} fullWidth />
       <div className={s.progress} aria-hidden="true" data-scroll-progress />
       <main id="main" className={s.main}>
         <section className={s.hero}>
@@ -31,44 +36,35 @@ export default function LandingPage() {
             <h1><TranslatedText name="protectWhatMatters" /> <span className={s.heroAccent}><TranslatedText name="passItOn" /></span></h1>
             <p><TranslatedText name="homeDescription" /></p>
             <div className={s.actions}>
-              <Link className={s.primary} href="/register"><TranslatedText name="createYourVault" /> <ArrowUpRight size={18} aria-hidden /></Link>
-              <a className={s.secondary} href="#example"><TranslatedText name="seeHowAccessWorks" /> <ArrowDown size={16} aria-hidden /></a>
+              <CreateVault />
+              <a className={s.secondary} href="#example"><CirclePlay size={19} aria-hidden /><TranslatedText name="seeHowAccessWorks" /></a>
             </div>
             <div className={s.signIn}><TranslatedText name="alreadyHaveVault" /> <Link href="/login" aria-label="Sign in to your vault"><TranslatedText name="signIn" /></Link></div>
           </div>
-          <div className={s.accessBackdrop}>
-            <figure className={s.envelope}>
-              <div className={s.flap} aria-hidden="true" />
-              <div className={`${s.letter} de-glass`}>
-                <FileLock2 size={22} aria-hidden />
-                <div><small>Life insurance policy</small><strong>A. Vance</strong></div>
-              </div>
-              <figcaption className={s.pocket}>
-                <span><strong>Vance Family Archive</strong><small>Example estate</small></span>
-                <span className={s.sealed}><LockKeyhole size={15} aria-hidden /> Sealed</span>
-              </figcaption>
-            </figure>
+          <div className={s.art}>
+            <Image src="/brand/black-seal.webp" alt="A family photograph tucked into a black envelope with a gold seal" fill preload unoptimized />
           </div>
         </section>
         <ul aria-label="Vault safeguards" className={s.trust}>
-          {trust.map(({ label, icon: Icon }) => <li key={label}><Icon aria-hidden className="size-5 shrink-0 text-accent" />{label}</li>)}
+          {trust.map(({ label, detail, icon: Icon }) => (
+            <li key={label}>
+              <Icon aria-hidden size={26} strokeWidth={1.4} />
+              <div><strong>{label}</strong><span>{detail}</span></div>
+            </li>
+          ))}
         </ul>
-        <section className={s.chapters} aria-labelledby="plan-heading">
-          <div className={s.chapterHeading}>
-            <h2 id="plan-heading"><TranslatedText name="chapterTitle" /></h2>
+        <section id="example" className={s.example} aria-labelledby="family-story">
+          <div className={s.memory}>
+            <Image src="/brand/vance-album.webp" alt="A grandfather and child walking hand in hand at sunset" fill unoptimized />
           </div>
-          <ul className={s.steps}>
-            <li><FileLock2 aria-hidden /><h3><TranslatedText name="chapterOne" /></h3><p>Start with the policy, deed, or instructions someone would need to find first.</p></li>
-            <li><Users aria-hidden /><h3><TranslatedText name="chapterTwo" /></h3><p>Assign each record to a beneficiary and invite trusted people to verify access requests.</p></li>
-            <li><Clock aria-hidden /><h3><TranslatedText name="chapterThree" /></h3><p>Choose your check-in schedule, the approvals required, and how long a release must wait.</p></li>
-          </ul>
+          <div>
+            <h2 id="family-story"><TranslatedText name="exampleTitle" /></h2>
+            <p>Where would Marcus look for the life insurance policy? His wife, Eleanor, saved it in her vault and named him as the recipient. Follow the fictional Vance family through each step.</p>
+            <PolicySpecimen />
+          </div>
         </section>
-        <section id="example" className={`${s.example} de-glass`}>
-          <div className={s.intro}>
-            <h2><TranslatedText name="exampleTitle" /></h2>
-            <p>Follow one family’s example. Select a stage to see when a spouse can open a life insurance policy and what stays private for a sibling.</p>
-          </div>
-          <PolicySpecimen />
+        <section id="access-preview" className={s.chapters} aria-labelledby="plan-heading">
+          <VaultDial />
         </section>
         <section className={s.questions} aria-labelledby="landing-questions">
           <h2 id="landing-questions">Common questions</h2>
@@ -81,10 +77,10 @@ export default function LandingPage() {
         </section>
         <section className={s.start}>
           <h2><TranslatedText name="startWithOneDocument" /></h2>
-          <Link className={s.primary} href="/register"><TranslatedText name="createYourVault" /> <ArrowUpRight size={18} aria-hidden /></Link>
+          <CreateVault />
         </section>
       </main>
-      <PublicFooter />
+      <PublicFooter fullWidth />
     </>
   );
 }

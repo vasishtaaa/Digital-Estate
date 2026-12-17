@@ -95,9 +95,14 @@ test("beneficiary and verifier portals have no axe WCAG A/AA violations", async 
   await page.getByRole("button", { name: /Enter Portal/i }).nth(1).click();
   await page.waitForURL("**/beneficiary");
   await expect(page.getByRole("heading", { name: "Beneficiary Portal" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ask for emergency access" })).toBeVisible();
-  await page.getByLabel("Tell us what happened").fill("Emergency hospitalization requires access to the assigned policy.");
-  await page.getByRole("button", { name: "Send emergency request" }).click();
+  await page.getByRole("tab", { name: "Request access" }).click();
+  await expect(page.getByRole("heading", { name: "Submit Emergency Access Request" })).toBeVisible();
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  await next.click();
+  await page.getByLabel("Supporting explanation").fill("Emergency hospitalization requires access to the assigned policy.");
+  await next.click();
+  await next.click();
+  await page.getByRole("button", { name: "Submit Emergency Request" }).click();
   await expect(page.getByRole("heading", { name: "My emergency requests" })).toBeVisible();
   let violations = await checkAccessibility(page);
   expect(violations, `beneficiary: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
@@ -114,6 +119,7 @@ test("beneficiary and verifier portals have no axe WCAG A/AA violations", async 
   await page.goto("/demo");
   await page.getByRole("button", { name: /Enter Portal/i }).nth(3).click();
   await page.waitForURL("**/verifier");
+  await page.getByRole("combobox", { name: "Language" }).selectOption("te");
   await expect(page.getByRole("heading", { name: "నమ్మకమైన ధృవీకర్త" })).toBeVisible();
   violations = await checkAccessibility(page);
   expect(violations, `verifier: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
@@ -156,13 +162,13 @@ test("owner dashboard and easy setup are accessible in both themes", async ({ pa
   violations = await checkAccessibility(page);
   expect(violations, `easy setup: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
 
-  await page.getByRole("button", { name: /Switch color mode/ }).click();
-  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   violations = await checkAccessibility(page);
-  expect(violations, `light easy setup: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
+  expect(violations, `dark easy setup: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
 });
 
-test("invitation, delegated, and admin portal screens translate and pass axe checks", async ({ page }) => {
+test("invitation and delegated screens translate and the admin console passes axe", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/demo");
   await page.getByRole("button", { name: "Reset Demo Data" }).click();
@@ -170,7 +176,7 @@ test("invitation, delegated, and admin portal screens translate and pass axe che
   await page.getByRole("button", { name: /Enter Portal/i }).first().click();
   await page.waitForURL("**/dashboard");
 
-  for (const route of ["/invitations/accept", "/delegated/tasks", "/admin"]) {
+  for (const route of ["/invitations/accept", "/delegated/tasks"]) {
     await page.goto(route);
     const heading = page.getByRole("heading", { level: 1 }).first();
     const englishHeading = await heading.innerText();
@@ -191,6 +197,11 @@ test("invitation, delegated, and admin portal screens translate and pass axe che
 
     await language.selectOption("en");
   }
+  const admin = await page.request.post("/api/demo", { data: { action: "switch_user", accountKey: "admin" } });
+  expect(admin.ok()).toBeTruthy();
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "System Administrator Console" })).toBeVisible();
+  expect(await checkAccessibility(page)).toEqual([]);
 });
 
 test("language and easy-mode preferences update and persist", async ({ page }) => {

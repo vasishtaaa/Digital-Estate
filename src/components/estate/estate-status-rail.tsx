@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import { Check, Circle } from "lucide-react";
-import { RelativeTime } from "@/components/ui/relative-time";
+import { Deadline } from "@/components/ui/deadline";
 import { Seal } from "@/components/ui/seal";
-import { StatusPill } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 import type { EstateStatus } from "@/types/database";
 
@@ -26,25 +25,31 @@ interface RailProps {
   className?: string;
 }
 
-export function EstateStatusRail({ status, graceEndsAt, waitingEndsAt, dueAt, now, perspective = "owner", action, className }: RailProps) {
+export function estateStage({ status, dueAt, graceEndsAt, waitingEndsAt }: Omit<RailProps, "now">) {
   const index = status === "access_released" ? 5
     : status === "verification_required" ? waitingEndsAt ? 4 : 3
     : status === "checkin_overdue" ? graceEndsAt ? 2 : 1 : 0;
   const stage = stages[index];
   const when = index === 4 ? waitingEndsAt : index === 2 ? graceEndsAt : index < 2 ? dueAt : null;
   const whenLabel = index === 4 ? "Waiting period ends" : index === 2 ? "Grace period ends" : "Check-in due";
-  const stateLabel = status === "locked" ? "Locked" : status.replaceAll("_", " ");
   const currentLabel = status === "locked" ? "Locked" : stage.label;
 
+  return { index, stage, when, whenLabel, currentLabel };
+}
+
+export function EstateStatusRail({ status, graceEndsAt, waitingEndsAt, dueAt, perspective = "owner", action, className }: RailProps) {
+  const { index, stage, when, whenLabel, currentLabel } = estateStage({ status, dueAt, graceEndsAt, waitingEndsAt });
+
   return (
-    <section className={cn("space-y-4 rounded-xl border border-line bg-surface px-4 py-5 sm:px-5", className)} aria-label="Estate status">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="font-sans text-2xl font-semibold">{currentLabel}</h2>
-          <p className="max-w-[68ch] text-ink-muted">{status === "locked" ? "The estate is locked. Access stays restricted." : stage.description}</p>
-        </div>
-        <StatusPill tone={status === "locked" ? "rose" : index === 0 ? "emerald" : index === 5 ? "sky" : "amber"}>{stateLabel}</StatusPill>
+    <section className={cn("space-y-4 rounded-(--radius-card) border border-line p-(--space-panel)", className)} aria-label="Estate status">
+      <div>
+        <h2 className="font-editorial text-3xl">{currentLabel}</h2>
+        <p className="max-w-[68ch] text-ink-muted">{status === "locked" ? "The estate is locked. Access stays restricted." : stage.description}</p>
       </div>
+      {status !== "locked" && <p className="text-sm text-ink-muted">{perspective === "beneficiary" && index === 0 ? "You can see assigned records. Their contents stay sealed." : stage.next}</p>}
+      {perspective === "owner" && (index === 3 || index === 4) && <p className="text-sm font-medium text-ink">You can cancel the request until access is released.</p>}
+      {when && <p className="text-sm text-ink-muted">{whenLabel} <Deadline date={when} /></p>}
+      {perspective === "owner" && status !== "locked" && index < 5 && action}
       <ol role="list" aria-label="Release stages" className="grid gap-1.5 md:grid-cols-6">
         {stages.map(({ key, label }, position) => {
           const current = position === index && status !== "locked";
@@ -62,10 +67,6 @@ export function EstateStatusRail({ status, graceEndsAt, waitingEndsAt, dueAt, no
           );
         })}
       </ol>
-      {status !== "locked" && <p className="text-sm text-ink-muted">{stage.next}</p>}
-      {perspective === "owner" && (index === 3 || index === 4) && <p className="text-sm font-medium text-ink">You can cancel the request until access is released.</p>}
-      {when && <p className="text-sm text-ink-muted">{whenLabel} <RelativeTime date={when} now={now} /></p>}
-      {perspective === "owner" && status !== "locked" && index < 5 && action}
     </section>
   );
 }

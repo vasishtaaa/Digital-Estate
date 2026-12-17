@@ -11,7 +11,7 @@ export function TabsList({ className, ...props }: ComponentProps<typeof Radix.Li
 }
 
 export function TabsTrigger({ className, ...props }: ComponentProps<typeof Radix.Trigger>) {
-  return <Radix.Trigger className={cn("min-h-11 rounded-t-md border-b-2 border-transparent px-3 text-sm text-ink-muted hover:text-ink data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-ink disabled:cursor-not-allowed disabled:opacity-55", className)} {...props} />;
+  return <Radix.Trigger className={cn("min-h-11 rounded-t-md border-b-2 border-transparent px-3 text-sm text-ink-muted hover:bg-surface-muted hover:text-ink motion-safe:transition-colors data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-ink disabled:cursor-not-allowed disabled:opacity-55", className)} {...props} />;
 }
 
 export function TabsContent({ className, ...props }: ComponentProps<typeof Radix.Content>) {

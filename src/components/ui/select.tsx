@@ -10,7 +10,7 @@ export const SelectValue = Radix.Value;
 
 export function SelectTrigger({ className, children, ...props }: ComponentProps<typeof Radix.Trigger>) {
   return (
-    <Radix.Trigger className={cn("inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-line-strong bg-surface-muted px-3 text-left text-sm text-ink data-[placeholder]:text-ink-muted disabled:cursor-not-allowed disabled:opacity-55", className)} {...props}>
+    <Radix.Trigger className={cn("de-control de-field inline-flex items-center justify-between gap-2 text-left data-[placeholder]:text-ink-muted", className)} {...props}>
       {children}
       <Radix.Icon asChild><ChevronDown aria-hidden className="size-4 shrink-0 text-ink-muted" /></Radix.Icon>
     </Radix.Trigger>

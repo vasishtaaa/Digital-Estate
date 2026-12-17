@@ -28,8 +28,9 @@ export function PublicCardContent({
       <div className="mx-auto w-full max-w-lg space-y-6">
         <AccessibilityControls className="justify-end" />
         <div className="flex justify-center">
-          <Link href="/" aria-label="DigitalEstate home">
+          <Link href="/">
             <DigitalEstateLogo />
+            <span className="sr-only"> home</span>
           </Link>
         </div>
 

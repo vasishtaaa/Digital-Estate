@@ -1,7 +1,7 @@
 import { PublicAnalytics } from "@/components/providers/public-analytics";
 import { AccessibilityProvider } from "@/components/providers/accessibility-provider";
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { PageMotion } from "@/components/layout/page-motion";
@@ -9,15 +9,24 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { ToastProvider } from "@/components/providers/toast-provider";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 
-const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
+const inter = localFont({
+  src: "./fonts/inter/files/inter-latin-wght-normal.woff2", variable: "--font-inter", weight: "100 900",
+});
+const editorial = localFont({
+  src: "./fonts/newsreader/files/newsreader-latin-wght-normal.woff2", variable: "--font-newsreader",
+  weight: "200 800", adjustFontFallback: "Times New Roman",
+});
+const mono = localFont({
+  src: "./fonts/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2", variable: "--font-jetbrains-mono",
+  weight: "100 800", preload: false,
+});
 
 // Each document must use the nonce generated for its own request.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
-    default: "DigitalEstate — Protect what matters. Preserve what remains.",
+    default: "DigitalEstate — Protect what matters. Pass it on.",
     template: "%s | DigitalEstate",
   },
   description:
@@ -43,7 +52,7 @@ export default async function RootLayout({
     <html
       lang="en"
       data-theme={theme === "system" ? undefined : theme}
-      className={`${inter.variable} ${mono.variable}`}
+      className={`${inter.variable} ${editorial.variable} ${mono.variable}`}
     >
       <body className="antialiased selection:bg-accent-soft selection:text-ink">
         <svg aria-hidden="true" width="0" height="0" className="pointer-events-none absolute">

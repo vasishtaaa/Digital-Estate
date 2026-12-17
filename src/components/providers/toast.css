@@ -22,7 +22,7 @@
 
 .estate-toasts [data-sonner-toast] [data-icon] { color: var(--toast-status); }
 .estate-toasts [data-sonner-toast] [data-title] { font-weight: 550; line-height: 1.45; }
-.estate-toasts [data-sonner-toast] [data-description] { color: var(--ink-muted); }
+.estate-toasts [data-sonner-toast][data-styled="true"] [data-description] { color: var(--ink-muted); }
 
 .estate-toasts [data-sonner-toast][data-styled="true"] [data-close-button] {
   inset: 9px 7px auto auto;

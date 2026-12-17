@@ -4,21 +4,21 @@ import { LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium motion-safe:transition-colors disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-0",
+  "de-control inline-flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold",
   {
     variants: {
       variant: {
-        primary: "bg-accent text-on-accent hover:bg-accent-hover",
+        primary: "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-pressed",
         secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-muted",
         ghost: "text-ink-muted hover:bg-surface-muted hover:text-ink",
-        danger: "border border-danger bg-danger-soft text-danger",
+        danger: "border border-danger bg-danger-soft text-danger focus-visible:outline-danger",
         outline: "border border-accent bg-accent-soft text-accent hover:bg-surface-muted",
         link: "text-accent underline underline-offset-4 hover:text-accent-hover",
       },
       size: {
-        sm: "px-3 py-1.5 text-xs sm:min-h-8",
-        md: "px-4 py-2 sm:min-h-9",
-        lg: "px-5 py-2.5 sm:min-h-11",
+        sm: "px-3 py-2 text-sm",
+        md: "px-4 py-2",
+        lg: "min-h-12 px-5 py-3 text-base",
         icon: "size-11 shrink-0 p-0",
       },
     },

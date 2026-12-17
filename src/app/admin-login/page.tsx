@@ -112,7 +112,7 @@ export default function AdminLoginPage() {
                 </label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-emerald-500 hover:underline"
+                  className="text-xs text-accent hover:underline"
                 >
                   Forgot password?
                 </Link>
@@ -153,7 +153,7 @@ export default function AdminLoginPage() {
           <div className="mt-5 pt-4 border-t border-[var(--border)] flex flex-col gap-2 text-xs text-center">
             <p className="text-[var(--text-secondary)]">
               Not an administrator?{" "}
-              <Link href="/login" className="text-emerald-500 font-medium hover:underline">
+              <Link href="/login" className="text-accent font-medium hover:underline">
                 Return to personal sign in
               </Link>
             </p>

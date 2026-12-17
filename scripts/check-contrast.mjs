@@ -59,7 +59,7 @@ for (const [theme, palette] of [["Light", light], ["Dark", dark]]) {
     for (const foreground of ["ink", "ink-muted", ...statuses, "accent-hover"]) {
       check(theme, palette, foreground, surface, 4.5);
     }
-    for (const indicator of ["focus", "line-strong"]) {
+    for (const indicator of ["focus", "line-strong", "danger"]) {
       check(theme, palette, indicator, surface, 3);
     }
     for (const status of statuses) {
@@ -70,6 +70,7 @@ for (const [theme, palette] of [["Light", light], ["Dark", dark]]) {
   }
   check(theme, palette, "on-accent", "accent", 4.5);
   check(theme, palette, "on-accent", "accent-hover", 4.5);
+  check(theme, palette, "on-accent", "accent-pressed", 4.5);
 }
 
 if (failures.length) {

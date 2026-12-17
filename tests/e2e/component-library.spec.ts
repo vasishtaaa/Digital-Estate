@@ -1,5 +1,48 @@
 import { expect, test } from "@playwright/test";
 
+test("admin entry keeps its shield and label together across themes", async ({ page }, info) => {
+  for (const width of [360, 1360]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ colorScheme: width === 360 ? "light" : "dark", reducedMotion: "reduce" });
+    await page.goto("/login");
+    await page.evaluate(() => document.fonts.ready);
+    const entry = page.getByRole("link", { name: "Sign in as admin" });
+    await expect(entry).toHaveAttribute("href", "/admin-login");
+    const offset = await entry.evaluate((link) => {
+      const icon = link.querySelector("svg")!.getBoundingClientRect();
+      const label = document.createRange();
+      label.selectNodeContents(link.lastChild!);
+      const text = label.getBoundingClientRect();
+      return Math.abs(icon.top + icon.height / 2 - text.top - text.height / 2);
+    });
+    expect(offset).toBeLessThan(3);
+    await page.screenshot({ path: info.outputPath(`login-${width}.png`) });
+  }
+});
+
+test("fusion materials preserve focus, touch targets and reduced transparency", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/dev/ui");
+  const samples = page.getByRole("region", { name: "Material samples" });
+  const lens = samples.locator(".de-lens");
+  await expect(lens).toHaveCSS("backdrop-filter", /estate-glass-refraction/);
+  const trigger = samples.getByRole("button", { name: "Review sample access" });
+  expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await trigger.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Marcus Vance" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await page.emulateMedia({ contrast: "more" });
+  await expect(lens).toHaveCSS("backdrop-filter", "none");
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.getByRole("button", { name: "Saving" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Saving" })).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("#sample-archive")).toHaveCSS("font-size", "16px");
+});
+
 test("design system controls accept keyboard input and return focus after overlays", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto("/dev/ui");

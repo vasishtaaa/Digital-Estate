@@ -10,7 +10,7 @@ export function ThemeControl({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      className={cn("de-glass inline-grid size-11 shrink-0 place-items-center rounded-xl border text-ink hover:border-accent! motion-safe:transition-[color,border-color,transform] motion-safe:duration-[var(--dur-2)] active:scale-95", className)}
+      className={cn("de-glass de-lens inline-grid size-11 shrink-0 place-items-center rounded-full border text-ink hover:border-accent! motion-safe:transition-[color,border-color,transform] motion-safe:duration-[var(--dur-2)] motion-safe:active:scale-[.98]", className)}
       onClick={() => {
         const explicit = document.documentElement.dataset.theme;
         const dark = explicit === "dark" || (!explicit && matchMedia("(prefers-color-scheme: dark)").matches);

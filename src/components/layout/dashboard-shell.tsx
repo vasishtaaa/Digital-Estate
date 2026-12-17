@@ -25,6 +25,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { THEMES } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -151,6 +152,7 @@ export function DashboardShell({
   const links = groups.flatMap((group) => group.links);
   const currentLink = links.find((link) => isCurrent(pathname, link.href));
   const leaf = pathname === "/dashboard/vault/new" ? "Add asset" : pathname.startsWith("/dashboard/vault/") ? "Asset details" : null;
+  const fullWidth = pathname === "/dashboard" || isCurrent(pathname, "/dashboard/vault");
   const crumbs = scope !== "owner" || pathname === "/dashboard"
     ? [{ label: contextLabel }]
     : [{ label: "My estate", href: "/dashboard" }, { label: currentLink?.label ?? "Workspace", href: leaf ? currentLink?.href : undefined },
@@ -242,18 +244,28 @@ export function DashboardShell({
           const key = navigationLabels[href];
           const label = key && language !== "en" ? t(key) : original;
           const current = isCurrent(pathname, href);
-          return (
+          const link = (
             <Link
               key={href} href={href} prefetch={href === "/dashboard" || href === "/dashboard/vault" ? undefined : false}
-              aria-current={current ? "page" : undefined} aria-label={compact ? label : undefined} title={compact ? label : undefined}
+              aria-current={current ? "page" : undefined} aria-label={compact ? label : undefined}
               onClick={mobile ? () => setMobileOpen(false) : undefined}
               className={cn(
                 "flex min-h-11 items-center gap-2.5 rounded-lg border border-transparent px-2 text-sm text-ink-muted hover:bg-surface-muted hover:text-ink",
-                compact && "justify-center px-0", current && "border-accent bg-accent-soft font-semibold text-accent"
+                compact && "justify-center px-0 data-[state$=open]:bg-accent-soft data-[state$=open]:text-accent", current && "border-accent bg-accent-soft font-semibold text-accent"
               )}
             >
               <Icon aria-hidden className="size-4 shrink-0" />{!compact && <span>{label}</span>}
             </Link>
+          );
+          if (!compact) return link;
+          return (
+            <Tooltip key={href}>
+              <TooltipTrigger asChild>{link}</TooltipTrigger>
+              <TooltipContent side="right" sideOffset={16} hideWhenDetached
+                className="de-glass de-sidebar-label rounded-xl border px-3.5 py-2 text-sm font-semibold text-ink">
+                {label}
+              </TooltipContent>
+            </Tooltip>
           );
         })}
       </nav>
@@ -282,21 +294,23 @@ export function DashboardShell({
           </div>
           <div className={cn("border-b border-line p-3", collapsed && "px-2")}>{contextMenu(collapsed)}</div>
           <div id="dashboard-sidebar" className={cn("flex-1 space-y-3 overflow-x-hidden overflow-y-auto p-3", collapsed && "px-2")}>
-            {groupLinks(collapsed)}
+            <TooltipProvider delayDuration={150} skipDelayDuration={350}>
+              {groupLinks(collapsed)}
+            </TooltipProvider>
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="de-glass sticky top-0 z-30 border-b">
-            <div className="mx-auto flex max-w-(--content-width) flex-wrap items-center justify-between gap-x-3 gap-y-1 px-(--gutter) py-2">
+            <div className={cn("mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-(--gutter) py-2", !fullWidth && "max-w-(--content-width)")}>
               <Link href="/dashboard" aria-label="DigitalEstate home" className="lg:hidden"><DigitalEstateLogo size={26} showWordmark={false} /></Link>
               <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
                 <Breadcrumbs items={crumbs} className="text-xs uppercase tracking-[.12em]" />
                 {user.is_demo_account && <Badge tone="amber">Demo</Badge>}
               </div>
               <div className="ml-auto flex items-center gap-1">
-                {scope === "owner" && <Link href="/dashboard#check-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "whitespace-nowrap")}>Check in now</Link>}
-                <Button type="button" ref={paletteTrigger} variant="ghost" aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K" className="h-11 px-2 sm:min-h-11"
+                {scope === "owner" && pathname !== "/dashboard" && <Link href="/dashboard#check-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "whitespace-nowrap")}>Check in now</Link>}
+                <Button type="button" ref={paletteTrigger} variant="ghost" aria-label="Ctrl + K Open command palette" aria-keyshortcuts="Control+K Meta+K" className="h-11 px-2 sm:min-h-11"
                   onClick={() => { paletteFocus.current = paletteTrigger.current; setPaletteOpen(true); }}>
                   <Search aria-hidden className="size-4" />
                   <kbd aria-hidden="true" className="hidden font-sans text-xs tracking-wide text-ink-muted lg:inline">Ctrl + K</kbd>
@@ -317,7 +331,7 @@ export function DashboardShell({
             </div>
           </header>
 
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-(--content-width) flex-1 px-(--gutter) pb-24 pt-5 lg:pb-8" key={selection?.estateId ?? "workspace"}>
+          <main id="main" tabIndex={-1} className={cn("mx-auto w-full flex-1 px-(--gutter) pb-24 pt-5 lg:pb-8", !fullWidth && "max-w-(--content-width)")} key={selection?.estateId ?? "workspace"}>
             <OfflineNotice />
             {children}
           </main>

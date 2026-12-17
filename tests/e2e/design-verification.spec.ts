@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const origin = "http://127.0.0.1:3100";
 const themes = ["light", "dark"] as const;
 const publicRoutes = ["/", "/about", "/how-it-works", "/security", "/demo", "/login", "/register", "/forgot-password", "/reset-password", "/dev/ui"];
 const ownerRoutes = [
@@ -56,9 +55,9 @@ async function assetAndCard(page: Page) {
 }
 
 for (const theme of themes) {
-  test(`route accessibility in ${theme}`, async ({ page, context }, info) => {
+  test(`route accessibility in ${theme}`, async ({ page, context, baseURL }, info) => {
     test.setTimeout(180000);
-    await context.addCookies([{ name: "de-theme", value: theme, url: origin }]);
+    await context.addCookies([{ name: "de-theme", value: theme, url: baseURL! }]);
     await page.setViewportSize({ width: 360, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     const findings: Array<{ route: string; impact: string | null | undefined; id: string; targets: unknown[] }> = [];
@@ -66,6 +65,9 @@ for (const theme of themes) {
 
     async function scan(route: string, label = route, status = 200) {
       await openPage(page, route, status);
+      if (route === "/dashboard/vault") {
+        await expect(page.getByRole("region", { name: "Vault assets" }).getByRole("link").first()).toBeVisible();
+      }
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
       checked++;
       for (const item of results.violations) {
@@ -93,9 +95,9 @@ for (const theme of themes) {
     expect(findings.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   });
 
-  test(`key visual states in ${theme}`, async ({ page, context }) => {
+  test(`key visual states in ${theme}`, async ({ page, context, baseURL }) => {
     test.setTimeout(180000);
-    await context.addCookies([{ name: "de-theme", value: theme, url: origin }]);
+    await context.addCookies([{ name: "de-theme", value: theme, url: baseURL! }]);
     await page.emulateMedia({ reducedMotion: "reduce" });
 
     async function record(name: string) {
@@ -104,7 +106,8 @@ for (const theme of themes) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} at ${width}px`).toBeLessThanOrEqual(width);
         if (width === 375 || width === 1440 || width === 1920) continue;
         await expect(page).toHaveScreenshot(`${name}-${theme}-${width}.png`, {
-          animations: "disabled", fullPage: false, maxDiffPixelRatio: 0.02,
+          animations: "disabled", caret: "initial",
+          fullPage: false, maxDiffPixelRatio: 0.02,
           mask: [page.locator("time"), page.locator(".tabular-nums"), page.locator("[aria-label^='Notifications,'] > span")],
         });
       }
@@ -112,10 +115,26 @@ for (const theme of themes) {
 
     await openPage(page, "/"); await record("landing");
     await openPage(page, "/login"); await record("login");
+    await openPage(page, "/register"); await record("register");
     await demo(page, "reset");
-    await openPage(page, "/dashboard"); await record("dashboard-active");
+    await openPage(page, "/dashboard");
+    await page.setViewportSize({ width: 360, height: 800 });
+    const checkIn = page.locator("#check-in");
+    await expect(checkIn).toBeInViewport({ ratio: 1 });
+    const shortcuts = page.getByRole("navigation", { name: "Mobile shortcuts" });
+    await expect(shortcuts).toBeVisible();
+    expect(await checkIn.evaluate(el => el.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(await shortcuts.evaluate(el => el.getBoundingClientRect().top));
+    await record("dashboard-active");
+    const dashboard = page.getByRole("main");
+    expect(await dashboard.evaluate(el => window.innerWidth - el.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
+    await expect(dashboard.getByRole("heading", { name: "Your people" })).toBeVisible();
+    await expect(dashboard.getByRole("link", { name: "Review assignment" })).toHaveAttribute("href", /^\/dashboard\/vault\/[^/]+$/);
+    await dashboard.getByText("How access is released").click();
+    await expect(dashboard.getByRole("list", { name: "Release stages" })).toBeVisible();
     await openPage(page, "/dashboard/vault");
     await expect(page.getByRole("searchbox", { name: "Search assets" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Unassigned/ })).toBeEnabled();
     await record("vault");
     const dynamic = await assetAndCard(page);
     await openPage(page, dynamic.card); await record("emergency-card");
@@ -123,11 +142,19 @@ for (const theme of themes) {
     await page.route("**/api/dashboard/overview", async (route) => {
       const response = await route.fetch();
       const overview = await response.json();
-      if (overview.checkinSettings) overview.checkinSettings.grace_expires_at = null;
+      // The demo jumps straight to grace while retaining the next scheduled date.
+      overview.checkinSettings.grace_expires_at = null;
+      overview.checkinSettings.next_checkin_due_at = new Date(Date.now() - 3_600_000).toISOString();
       await route.fulfill({ response, json: overview });
-    }, { times: 1 });
-    await openPage(page, "/dashboard"); await record("dashboard-missed");
-    await openPage(page, "/dashboard"); await record("dashboard-grace");
+    });
+    await openPage(page, "/dashboard");
+    await expect(page.getByRole("heading", { name: "Check-in missed" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Safety check-in" })).toContainText("Overdue");
+    await record("dashboard-missed");
+    await page.unroute("**/api/dashboard/overview");
+    await openPage(page, "/dashboard");
+    await expect(page.getByRole("heading", { name: "Grace period", exact: true })).toBeVisible();
+    await record("dashboard-grace");
     const requestId = await prepareRequest(page);
     await openPage(page, "/beneficiary"); await record("beneficiary");
     await demo(page, "switch_user", { accountKey: "owner" });

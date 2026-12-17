@@ -1,0 +1,141 @@
+.page {
+  --gutter: clamp(1rem, 4vw, 4rem);
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  background: var(--bg);
+}
+.skip { position: fixed; inset: -6rem auto auto 1rem; padding: .8rem; background: var(--surface); z-index: 10; }
+.skip:focus { top: .5rem; }
+.tools, .back, .settings { display: flex; align-items: center; }
+.tools { gap: .75rem; }
+
+.panel .brand { display: inline-flex; margin-bottom: clamp(1.25rem, 4vh, 3rem); }
+.formSide .tools { width: min(100%, clamp(28rem, 32vw, 38rem)); margin-inline: auto; }
+.formSide .back { margin-left: auto; }
+
+.back, .settings { justify-content: center; min-height: 44px; font-size: .875rem; font-weight: 550; gap: .5rem; }
+.settings { width: 44px; border: 1px solid var(--glass-edge); border-radius: 50%; cursor: pointer; }
+.options {
+  margin: 0;
+  position: fixed;
+  inset: auto var(--gutter) max(5.5rem, 12vh) auto;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border-radius: var(--radius-card);
+  color: var(--ink);
+  background: var(--surface-raised);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--shadow-2);
+}
+.layout { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); }
+.seal {
+  background: #050403 url("/brand/vault-seal.webp") center / contain no-repeat;
+}
+.album {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: end;
+  padding: var(--gutter);
+  background: #070604;
+  color: #fffaf0;
+}
+.album::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to top, #0d0804 0%, rgb(17 10 3 / .78) 15%, transparent 53%),
+    url("/brand/vance-album.webp") center 46% / cover;
+}
+.layout aside p, .panel h1 {
+  font-family: var(--de-editorial);
+  letter-spacing: -.05em;
+  line-height: 1.03;
+  font-weight: 440;
+  text-wrap: balance;
+}
+.layout aside p { font-size: clamp(3.15rem, 5.5vw, 8.25rem); }
+.layout aside em { font-style: normal; color: #f1cf8d; }
+.formSide { display: grid; grid-template-rows: 1fr auto; gap: 2rem; align-items: center; padding: clamp(2rem, 5vh, 5rem) var(--gutter); min-width: 0; }
+.panel { width: min(100%, clamp(28rem, 32vw, 38rem)); min-width: 0; margin-inline: auto; }
+.panel h1 { font-size: clamp(2.65rem, 4vw, 5rem); }
+.intro { margin-top: .65rem; font-size: 1rem; line-height: 1.55; color: var(--ink-muted); text-wrap: pretty; }
+.form { display: grid; gap: 1.15rem; margin-top: 1.8rem; grid-template-columns: minmax(0,1fr); }
+.form input:not([type=checkbox]) { min-height: 3rem; }
+.hint { color: var(--ink-muted); font-size: .84rem; line-height: 1.5; margin-top: .55rem; }
+.error { padding: .8rem; border: 1px solid var(--danger); border-radius: var(--radius-control); color: var(--danger); background: var(--danger-soft); font-size: .9rem; }
+.form .password { padding-right: 6rem; }
+.password::-ms-reveal { display: none; }
+.passwordToggle {
+  position: absolute;
+  inset-block: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-width: 5.3rem;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-size: .82rem;
+  font-weight: 550;
+}
+.passwordToggle:hover { background: var(--accent-soft); }
+.passwordToggle:disabled { cursor: default; opacity: .5; }
+.form .submit { width: 100%; min-height: 3.15rem; font-size: 1rem; margin-top: .25rem; }
+.admin { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; font-size: .875rem; color: var(--ink-muted); }
+.register { border-top: 1px solid var(--line); margin-top: 1.3rem; padding-top: 1.15rem; font-size: .925rem; line-height: 1.6; color: var(--ink-muted); }
+.inlineLink { font-weight: 600; color: var(--accent); }
+.back:hover, .admin:hover, .inlineLink:hover { text-decoration: underline; text-underline-offset: .22em; }
+@media (max-height: 850px) {
+  .formSide { padding-block: 1.25rem; }
+  .form { gap: .8rem; margin-top: 1.1rem; }
+  .register { margin-top: 1rem; padding-top: .9rem; }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .layout { grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); }
+}
+@media (min-width: 761px) and (max-height: 930px) {
+  .album + .formSide { padding-block: 1rem; gap: .9rem; }
+  .album + .formSide .brand { margin-bottom: 1rem; }
+  .album + .formSide .form { margin-top: 1rem; gap: .75rem; }
+  .album + .formSide .register { margin-top: .85rem; padding-top: .75rem; }
+}
+@media (min-width: 761px) and (max-height: 800px) {
+  .album + .formSide .form input { min-height: 44px; }
+  .album + .formSide .form label { margin-bottom: .2rem; }
+  .album + .formSide .panel h1 { font-size: 2.6rem; }
+  .album + .formSide .intro { margin-top: .3rem; }
+}
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: clamp(7rem, 22vw, 10rem) 1fr; }
+  .layout aside { padding-block: 1rem; align-items: center; }
+  .layout aside p { font-size: clamp(1.8rem, 6vw, 2.6rem); }
+  .layout:has(.seal) { grid-template-rows: auto 1fr; }
+  .layout .seal { height: clamp(7rem, 21vw, 10rem); background-size: auto 130%; }
+  .panel .brand { margin-bottom: 1rem; }
+  .album::before {
+    background: linear-gradient(to right, #0d0804 31%, transparent 72%),
+      url("/brand/vance-album.webp") right 44% / 69% auto no-repeat;
+  }
+  .formSide { gap: 1.25rem; align-items: start; padding-block: 1.5rem 1.75rem; }
+  .form { gap: .8rem; margin-top: 1.1rem; }
+  .form label { margin-bottom: .3rem; }
+  .form .passwordToggle { min-width: 4.65rem; }
+  .tools { gap: .36rem; }
+  .back { min-width: 44px; }
+  .back svg { display: none; }
+  .panel h1 { font-size: clamp(2.35rem, 8vw, 3rem); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: arrive 320ms var(--ease); }
+  @keyframes arrive { from { opacity: .8; transform: translateY(7px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Don't interpolate desktop dimensions across the mobile breakpoint. */
+  .page, .page * { transition-property: none; }
+}

@@ -23,7 +23,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export default function DelegatedTasksPage() {
-  const { language } = useAccessibility();
+  const { language, t } = useAccessibility();
   const [tasks, setTasks] = useState<DelegatedTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export default function DelegatedTasksPage() {
   return (
     <div className="max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Delegated Tasks</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("delegatedTasks")}</h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Temporary, owner-authorized task scope. This view never grants access
           to vault assets, files, accounts, or credentials.

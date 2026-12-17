@@ -4,15 +4,18 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldPlus } from "lucide-react";
-import { AuthShell } from "@/components/layout/auth-shell";
+import { AccountAccess } from "@/components/layout/account-access";
+import styles from "@/components/layout/account-access.module.css";
 import { ResendConfirmation, type Confirmation } from "@/components/resend-confirmation";
 import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { Callout } from "@/components/ui/callout";
 import { PasswordInput } from "@/components/ui/password-input";
+import { useAccessibility } from "@/components/providers/accessibility-provider";
 import { useToast } from "@/components/providers/toast-provider";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { t, language } = useAccessibility();
   const { toast } = useToast();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -69,86 +72,87 @@ export default function RegisterPage() {
 
   if (confirmation) {
     return (
-      <AuthShell heading="Verify your email" description="Your account is ready for verification.">
-        <div className="space-y-5">
+      <AccountAccess mode="register" heading="Verify your email" description="Your account is ready for verification.">
+        <div className="mt-6 space-y-5">
           <p className="break-all font-semibold">{email}</p>
           <ResendConfirmation email={email} initial={confirmation} />
           <Link href="/login" className="inline-block font-semibold text-accent hover:underline">Sign in</Link>
         </div>
-      </AuthShell>
+      </AccountAccess>
     );
   }
 
   return (
-    <AuthShell heading="Create your DigitalEstate" description="Set up an encrypted vault and choose a safety check-in schedule.">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <Callout tone="danger" role="alert">
-                {error}
-              </Callout>
-            )}
+    <AccountAccess mode="register" heading={t("createYourVault")} description={t("createEstateDescription")}>
+      <form onSubmit={handleSubmit} className={styles.form}>
+        {error && (
+          <Callout tone="danger" role="alert">
+            {error}
+          </Callout>
+        )}
 
-            <div>
-              <FieldLabel htmlFor="fullName">Full name</FieldLabel>
-              <Input
-                id="fullName"
-                autoComplete="name"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Aarav Sharma"
-              />
-            </div>
+        <div>
+          <FieldLabel htmlFor="fullName">{t("fullName")}</FieldLabel>
+          <Input
+            id="fullName"
+            autoComplete="name"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Your full name"
+          />
+        </div>
 
-            <div>
-              <FieldLabel htmlFor="email">Email address</FieldLabel>
-              <Input
-                id="email"
-                autoComplete="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="aarav@example.com"
-              />
-            </div>
+        <div>
+          <FieldLabel htmlFor="email">{t("emailAddress")}</FieldLabel>
+          <Input
+            id="email"
+            autoComplete="email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@example.com"
+          />
+        </div>
 
-            <div>
-              <FieldLabel htmlFor="estateName">Estate vault name (optional)</FieldLabel>
-              <Input
-                id="estateName"
-                value={estateName}
-                onChange={(e) => setEstateName(e.target.value)}
-                placeholder="Sharma Family Digital Estate"
-              />
-            </div>
+        <div>
+          <FieldLabel htmlFor="estateName">{language === "en" ? "Estate vault name (optional)" : t("estateName")}</FieldLabel>
+          <Input
+            id="estateName"
+            value={estateName}
+            onChange={(e) => setEstateName(e.target.value)}
+            placeholder="Family archive"
+          />
+        </div>
 
-            <div>
-              <FieldLabel htmlFor="password">
-                Password (min 10 chars, uppercase, lowercase, number)
-              </FieldLabel>
-              <PasswordInput
-                id="password"
-                autoComplete="new-password"
-                showStrength
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
+        <div>
+          <FieldLabel htmlFor="password">{t("password")}</FieldLabel>
+          <PasswordInput
+            id="password"
+            autoComplete="new-password"
+            aria-describedby="password-help"
+            minLength={10}
+            showStrength
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <p id="password-help" className={styles.hint}>{language === "en" ? "Use at least 10 characters with uppercase and lowercase letters and a number." : t("passwordRequirements")}</p>
+        </div>
 
-            <Button type="submit" className="w-full" loading={loading}>
-              <ShieldPlus className="w-4 h-4" />
-              {loading ? "Provisioning Encrypted Vault..." : "Create Estate Account"}
-            </Button>
-          </form>
+        <Button type="submit" className={styles.submit} loading={loading}>
+          {!loading && <ShieldPlus size={18} aria-hidden />}
+          {loading ? "Creating your vault…" : language === "en" ? "Create Estate Account" : t("createEstateAccount")}
+        </Button>
+      </form>
 
-          <p className="mt-5 pt-4 border-t border-[var(--border)] text-xs text-center text-[var(--text-secondary)]">
-            Already registered?{" "}
-            <Link href="/login" className="text-accent font-medium hover:underline">
-              Sign in
-            </Link>
-          </p>
-    </AuthShell>
+      <p className={styles.register}>
+        {t("alreadyRegistered")}{" "}
+        <Link href="/login" className={styles.inlineLink}>
+          Sign in
+        </Link>
+      </p>
+    </AccountAccess>
   );
 }

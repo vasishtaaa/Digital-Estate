@@ -1,5 +1,7 @@
 "use client";
 
+import s from "../vault.module.css";
+
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -156,7 +158,7 @@ export default function AssetDetailsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className={s.editor + " space-y-6"}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Link
           href="/dashboard/vault"
@@ -174,15 +176,15 @@ export default function AssetDetailsPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{asset.name}</h1>
+        <h1 className="w-full">{asset.name}</h1>
         <Badge tone="emerald">{ASSET_CATEGORY_LABELS[asset.category]}</Badge>
         <Badge tone="zinc">AES-256-GCM</Badge>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2 self-start">
           <form onSubmit={handleSave} className="space-y-4">
-            <h2 className="text-base font-semibold">Asset Metadata</h2>
+            <h2 className="text-base font-semibold">Asset details</h2>
             <div>
               <FieldLabel htmlFor="name">Asset Name</FieldLabel>
               <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />

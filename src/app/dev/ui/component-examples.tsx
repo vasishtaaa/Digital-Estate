@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { LockKeyhole, Search } from "lucide-react";
 import { ThemeControl } from "@/components/layout/theme-control";
 import { EstateExamples } from "./estate-examples";
 import {
@@ -46,6 +46,30 @@ export function ComponentExamples() {
         action={<ThemeControl />}
         meta={<Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Design system" }]} />}
       />
+
+      <section aria-label="Material samples" className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
+        <Card material="priority" className="space-y-4">
+          <div className="flex items-center gap-2 text-sm text-accent"><LockKeyhole aria-hidden className="size-4" /> Sealed</div>
+          <h2>Vance family archive</h2>
+          <p className="text-ink-muted">Eleanor assigned her life insurance policy to Marcus. The contents stay private until release.</p>
+          <Dialog>
+            <DialogTrigger asChild><Button type="button">Review sample access</Button></DialogTrigger>
+            <DialogContent heading="Marcus Vance" description="Sample access after release">
+              <p>Marcus can view and download the policy. Other family records stay sealed.</p>
+            </DialogContent>
+          </Dialog>
+        </Card>
+        <div className="grid content-center gap-4">
+          <Card material="glass" className="flex items-center justify-between gap-3">
+            <span>Liquid glass</span>
+            <Seal state="sealed" decorative className="de-glass de-lens" />
+          </Card>
+          <Card material="raised" className="space-y-1">
+            <h3 className="font-semibold">Raised surface</h3>
+            <p className="text-sm text-ink-muted">Use for an inspector or an overlay.</p>
+          </Card>
+        </div>
+      </section>
 
       <Section aria-labelledby="actions">
         <h2 id="actions">Actions</h2>

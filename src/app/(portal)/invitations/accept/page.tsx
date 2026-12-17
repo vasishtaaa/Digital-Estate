@@ -1,5 +1,6 @@
 "use client";
 
+import { TranslatedText } from "@/components/ui/translated-text";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, MailOpen, X } from "lucide-react";
@@ -70,7 +71,7 @@ function InvitationsContent() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Estate Invitations</h1>
+        <h1 className="text-2xl font-semibold tracking-tight"><TranslatedText name="estateInvitations" /></h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
           Accept or decline beneficiary nominations and trusted verifier appointments.
         </p>

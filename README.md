@@ -59,13 +59,19 @@ DigitalEstate is a full-stack secure digital legacy and conditional asset manage
 
 ## Quick Start (Local Evaluation Mode)
 
+### Run with Docker Compose
+
+Run `docker compose up --build` and open [the demo](http://localhost:3000/demo). Select **Reset Demo Data** to seed the example accounts. Compose publishes the development server on loopback only. SQLite, encrypted files and generated development keys share the `evaluation` volume. Use fictional data only. Run `docker compose down` to stop while retaining data. Adding `-v` permanently deletes the volume and its keys.
+
+### Run with Node.js 24 and npm
+
 Local Evaluation Mode requires no external cloud services and runs entirely on local `node:sqlite` + encrypted disk storage.
 
 1. **Clone the repository and install dependencies:**
    ```bash
    git clone https://github.com/vasishtaaa/Digital-Estate.git
    cd Digital-Estate
-   npm install
+   npm ci
    ```
 
 2. **Create `.env.local` from `.env.example`:**
@@ -78,7 +84,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
      Copy-Item .env.example .env.local
      ```
 
-3. **Generate strong 64-character hex secrets** for `VAULT_ENCRYPTION_KEY` and `AUTH_SESSION_SECRET` in `.env.local`:
+3. **Run this twice to generate independent 64-character hex secrets** for `VAULT_ENCRYPTION_KEY` and `AUTH_SESSION_SECRET` in `.env.local`:
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
@@ -147,6 +153,7 @@ npm run start        # Run production server
 npm run typecheck    # Run TypeScript compiler checks (tsc --noEmit)
 npm run lint         # Run ESLint across the repository
 npm test             # Run Vitest unit & integration test suite
+npm run test:coverage # Check src/lib coverage and write coverage/index.html
 npm run test:e2e     # Run Playwright end-to-end browser suite
 bash verify-fixes.sh # Check remediation markers and run focused regression tests
 npm run db:seed-demo # Seed local evaluation demonstration dataset
@@ -210,3 +217,11 @@ Registration creates the primary estate. Dashboard reads leave accounts without 
 The beneficiary overview lists released letter titles. Opening a letter checks access again and decrypts its body on demand.
 
 Local email verification links expire 24 hours after issue. Opening the link shows a confirmation button. Submitting it verifies the email address once.
+
+## Verification from a clean checkout
+
+Use Node.js 24 and run `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test:coverage` and `npm run build`. These checks need no local environment file. Vitest measures all TypeScript in `src/lib` and requires 65% lines, 61% statements, 57% functions and 55% branches.
+
+Install Google Chrome and leave port 3100 free for `npm run test:e2e`. The browser suite starts an isolated development server and stores disposable data under `test-results/`. Visual baselines use Windows Chrome. GitHub Actions also checks dependencies with npm audit and starts the Compose service on each pull request and push to main.
+
+Successful GitHub Production deployment events trigger a smoke test of the public landing and login pages at https://digital-estate-nu.vercel.app. Update .github/workflows/production.yml if the production domain changes.

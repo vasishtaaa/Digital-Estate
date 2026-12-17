@@ -32,6 +32,14 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page.getByRole("banner")).toHaveCSS("backdrop-filter", /estate-glass-refraction/);
   await page.getByRole("button", { name: "Close sidebar" }).click();
   await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);
+  const legacy = page.locator("#dashboard-sidebar").getByRole("link", { name: "Legacy Messages" });
+  const label = page.getByRole("tooltip", { name: "Legacy Messages" });
+  await legacy.hover();
+  await expect(label).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(label).toBeHidden();
+  await legacy.focus();
+  await expect(label).toBeVisible();
   await page.getByRole("button", { name: "Open sidebar" }).click();
   await expect(page.getByRole("navigation", { name: "My estate" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Switch to dark mode" })).toBeVisible();

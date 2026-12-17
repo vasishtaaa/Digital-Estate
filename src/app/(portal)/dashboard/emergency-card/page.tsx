@@ -199,7 +199,7 @@ export default function EmergencyCardPage() {
                     type="checkbox"
                     checked={showBloodGroup}
                     onChange={(event) => setShowBloodGroup(event.target.checked)}
-                    className="accent-emerald-500"
+                    className="accent-accent"
                   />
                   {t("showBloodGroupPublicly")}
                 </label>
@@ -217,7 +217,7 @@ export default function EmergencyCardPage() {
                     type="checkbox"
                     checked={showAllergies}
                     onChange={(event) => setShowAllergies(event.target.checked)}
-                    className="accent-emerald-500"
+                    className="accent-accent"
                   />
                   {t("showAllergiesPublicly")}
                 </label>
@@ -296,7 +296,7 @@ export default function EmergencyCardPage() {
                   type="checkbox"
                   checked={showEmergencyContacts}
                   onChange={(event) => setShowEmergencyContacts(event.target.checked)}
-                  className="accent-emerald-500"
+                  className="accent-accent"
                 />
                 {t("showEmergencyContactsPublicly")}
               </label>
@@ -318,7 +318,7 @@ export default function EmergencyCardPage() {
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="accent-emerald-500"
+                className="accent-accent"
               />
               <label htmlFor="cardActive" className="text-sm">
                 {t("enablePublicQrAccess")}
@@ -346,7 +346,7 @@ export default function EmergencyCardPage() {
         <Card className="flex flex-col items-center justify-between text-center gap-4">
           <div className="space-y-1">
             <div className="flex items-center justify-center gap-2">
-              <QrCode className="w-4 h-4 text-emerald-500" />
+              <QrCode className="w-4 h-4 text-accent" />
               <h2 className="text-base font-semibold">{t("liveQrPass")}</h2>
             </div>
             <div role="status">
@@ -378,14 +378,14 @@ export default function EmergencyCardPage() {
               href={publicUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline"
             >
               {t("openPublicCardView")} <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           )}
 
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-[11px] text-[var(--text-secondary)] flex items-start gap-2 text-left">
-            <Shield className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+            <Shield className="w-4 h-4 text-accent shrink-0 mt-0.5" />
             <span>
               {t("qrTokenPrivacyNotice")}
             </span>

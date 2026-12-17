@@ -87,7 +87,7 @@ export function EasySetupWizard() {
       <div className="flex flex-wrap gap-3">
         <Link
           href={current.href}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 font-semibold text-[#0B0B0C] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 font-semibold text-on-accent hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
         >
           {t(current.action)} <ArrowRight className="size-4" aria-hidden="true" />
         </Link>

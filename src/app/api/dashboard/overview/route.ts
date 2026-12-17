@@ -1,3 +1,4 @@
+import { dashboardPreview } from "@/lib/services/dashboard-preview";
 import { jsonError, jsonOk, withRateLimit } from "@/lib/api/http";
 import { NextRequest } from "next/server";
 import { getDbRepo } from "@/lib/db/repository";
@@ -110,6 +111,7 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
       is_demo_account: auth.user.is_demo_account,
     },
     estate,
+    preview: dashboardPreview(assets, beneficiaries, permissions),
     metrics: {
       totalAssets: assets.length,
       totalEncryptedFiles: files.length,

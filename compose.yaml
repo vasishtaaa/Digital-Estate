@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - evaluation:/app/.digitalestate
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/demo').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 15s
+      timeout: 30s
+      retries: 5
+      start_period: 60s
+volumes:
+  evaluation:

@@ -73,6 +73,29 @@ describe("owner dashboard overview", () => {
     expect(buildScopedTrustGraph).not.toHaveBeenCalled();
   });
 
+  it("shows current assignments once without sharing contact details or revoked links", async () => {
+    repo.listBeneficiariesByEstate.mockResolvedValueOnce([
+      { id: "b", full_name: "Fictional Recipient", email: "private@example.test", relationship: "Partner", status: "accepted" },
+      { id: "former", full_name: "Removed", status: "revoked" },
+      { id: "invited", full_name: "Invited", status: "invited" },
+    ]);
+    repo.listAssetPermissionsByEstate.mockResolvedValueOnce([
+      { asset_id: "dummy", beneficiary_id: "b" },
+      { asset_id: "dummy", beneficiary_id: "b" },
+      { asset_id: "dummy", beneficiary_id: "former" },
+      { asset_id: "dummy", beneficiary_id: "invited", revoked_at: "2026-01-01" },
+      { asset_id: "removed", beneficiary_id: "b" },
+    ]);
+    const { preview } = await (await GET(request())).json();
+    expect(preview.people).toEqual([
+      { id: "b", name: "Fictional Recipient", relationship: "Partner", status: "accepted", count: 1 },
+      { id: "invited", name: "Invited", status: "invited", count: 0 },
+    ]);
+    expect(preview.records).toEqual([
+      { id: "dummy", name: "Fictional asset", category: "other", recipient: "Fictional Recipient", count: 1 },
+    ]);
+  });
+
   it("keeps the empty overview private without loading estate data", async () => {
     getOwnerEstate.mockResolvedValueOnce(null);
     const response = await GET(request());

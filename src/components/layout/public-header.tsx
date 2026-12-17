@@ -16,7 +16,7 @@ const NAV_LINKS = [
 
 ] as const;
 
-export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
+export function PublicHeader({ showSkip = true, fullWidth = false }: { showSkip?: boolean; fullWidth?: boolean }) {
   const { t } = useAccessibility();
   const menuButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -32,7 +32,7 @@ export function PublicHeader({ showSkip = true }: { showSkip?: boolean }) {
         }
       }}
       className="de-glass sticky top-0 z-40 border-b">
-      <div className="mx-auto flex h-[4.25rem] max-w-[84rem] items-center justify-between px-[clamp(1rem,4vw,4rem)]">
+      <div className={`flex h-[4.25rem] items-center justify-between px-[clamp(1rem,4vw,4rem)] ${fullWidth ? "" : "mx-auto max-w-[84rem]"}`}>
         <Link href="/" className="shrink-0 whitespace-nowrap">
           <DigitalEstateLogo className="max-[350px]:[&>span]:sr-only max-[420px]:[&>span>span:last-child]:sr-only" />
         </Link>

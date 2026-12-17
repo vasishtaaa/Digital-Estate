@@ -5,10 +5,11 @@ export { Badge, type BadgeTone } from "./badge";
 export { Breadcrumbs } from "./breadcrumbs";
 export { Button, buttonVariants, type ButtonProps } from "./button";
 export { Callout } from "./callout";
-export { Card } from "./card";
+export { Card, type CardProps } from "./card";
 export { Checkbox } from "./checkbox";
 export { Combobox } from "./combobox";
 export { CopyButton } from "./copy-button";
+export { Deadline } from "./deadline";
 export { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./dialog";
 export {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel,

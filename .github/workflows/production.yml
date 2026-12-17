@@ -1,0 +1,17 @@
+name: Production smoke test
+on:
+  deployment_status:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check production landing and login pages
+        run: |
+          for path in / /login; do
+            curl --fail --silent --show-error --location --max-time 20 --retry 3 --retry-all-errors "https://digital-estate-nu.vercel.app$path" -o page.html
+            grep -qi 'DigitalEstate' page.html
+          done

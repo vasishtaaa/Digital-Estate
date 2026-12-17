@@ -21,9 +21,9 @@ export function AssetCard({ name, category, institution, sensitivity, fileCount,
   const institutionTail = institution?.trim().slice(-4);
 
   return (
-    <article className={cn("grid min-w-0 gap-3 rounded-xl border border-line bg-surface p-4", compact && "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-center")}>
+    <article className={cn("grid min-w-0 gap-4 border-line p-4 focus-within:border-focus", compact ? "border-b sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-center" : "rounded-(--radius-card) border bg-surface")}>
       <div className="flex min-w-0 items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-muted text-accent"><Icon aria-hidden className="size-5" /></span>
+        <span className="mt-1 shrink-0 text-accent"><Icon aria-hidden className="size-5" /></span>
         <div className="min-w-0">
           <p className="text-xs text-ink-muted">{ASSET_CATEGORY_LABELS[category]}</p>
           <h3 className="break-words font-semibold"><Link href={href} className="text-ink hover:text-accent hover:underline">{name}</Link></h3>

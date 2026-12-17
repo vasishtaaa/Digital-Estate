@@ -23,7 +23,7 @@ export function OtpInput({ value, defaultValue = "", onValueChange, onChange, on
   }
 
   return (
-    <div className={cn("group relative grid w-fit max-w-full grid-cols-6 gap-1.5 rounded-lg focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus", className)}>
+    <div className={cn("group relative grid w-full max-w-[18.5rem] grid-cols-6 gap-1.5 rounded-lg focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus", className)}>
       <input
         {...props}
         type="text"
@@ -52,7 +52,7 @@ export function OtpInput({ value, defaultValue = "", onValueChange, onChange, on
         <span
           aria-hidden
           className={cn(
-            "grid h-11 w-9 place-items-center rounded-md border border-line-strong bg-surface-muted font-mono text-lg tabular-nums text-ink sm:w-11",
+            "grid h-11 w-full max-w-9 place-items-center rounded-md border border-line-strong bg-surface-muted font-mono text-lg tabular-nums text-ink sm:max-w-11",
             index === code.length && "group-focus-within:border-focus"
           )}
           key={index}

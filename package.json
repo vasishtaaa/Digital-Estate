@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:rotate-keys": "rolldown src/scripts/rotate-keys.ts --platform node --format cjs --external next/headers,@supabase/ssr,@supabase/supabase-js --file build/rotate-keys.cjs && node -e \"require('./build/rotate-keys.cjs').rotateKeys().then(n=>console.log(n, 'records rotated')).catch(()=>{console.error('Rotation stopped. Retain all keys and backups.'); process.exitCode=1})\"",
-    "db:seed-demo": "node --experimental-strip-types src/scripts/seed-demo.ts"
+    "db:seed-demo": "node --experimental-strip-types src/scripts/seed-demo.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
@@ -29,6 +30,7 @@
     "@radix-ui/react-tooltip": "^1.2.8",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
+    "@vercel/analytics": "^2.0.1",
     "@xyflow/react": "^13.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -36,15 +38,14 @@
     "lucide-react": "^1.83.0",
     "next": "^16.4.6",
     "nodemailer": "^10.6.4",
+    "pdfjs-dist": "^4.10.38",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.2",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.3.1",
-    "zod": "^4.6.7",
-    "@vercel/analytics": "^2.0.1",
-    "pdfjs-dist": "^4.10.38"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -54,11 +55,15 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "axe-core": "^4.14.1",
     "eslint": "^9.39.0",
     "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.8.3",
-    "vitest": "^5.1.2",
-    "axe-core": "^4.14.1"
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
