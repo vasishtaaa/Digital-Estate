@@ -17,9 +17,8 @@ DigitalEstate is a full-stack secure digital legacy and conditional asset manage
 - **Interactive DigitalEstate Trust Graph:** Permission-scoped `@xyflow/react` relationship graph connecting estate owners, assets, beneficiaries, verifiers, and active emergency requests.
 - **Estate Readiness Score (0–100):** Rule-based breakdown across asset coverage, assigned beneficiaries, appointed verifiers, check-in configuration, and account security posture.
 - **Encrypted Personal Legacy Messages & Revocable QR Emergency Cards:** Conditional personal messages encrypted at rest, plus random-token public emergency cards (`/emergency-card/[token]`) that expose only owner-selected blood group, allergy, and emergency-contact fields and log public views.
-- **Asset Discovery & Nominee Review:** Extract institution, asset category, and masked reference from pasted text or an ephemeral PDF parse; the owner confirms every suggestion before it enters the vault. Compare institutional nominees with accepted plan beneficiaries.
-- **Family Readiness Tools:** Track recurring payments and cancellation priorities, follow insurance/bank/EPF claim checklists, and review stale records and verifier response risks annually.
-- **Time-Boxed Incapacity Delegation:** Owners explicitly activate delegates for selected task categories for up to 30 days. Delegates receive no vault, file, account, or payment-system access.
+- **Time-Boxed Task Delegation Portal:** Authenticated `/delegated/tasks` view allowing active delegates to inspect only tasks explicitly authorized by an estate owner without vault, file, or payment access.
+
 - **Append-Only Audit Logs:** Protected activity trail recording authentication, vault operations, check-ins, verification votes, grant releases, and misuse reports.
 - **Isolated Demonstration Mode (`/demo`):** Interactive development evaluation panel for testing multi-role workflows (hard-disabled whenever `NODE_ENV=production` or Supabase is configured).
 
@@ -29,7 +28,7 @@ DigitalEstate is a full-stack secure digital legacy and conditional asset manage
 
 | Role | Primary Routes | Scope & Boundaries |
 | :--- | :--- | :--- |
-| **Estate Owner** | `/dashboard`, `/dashboard/vault`, `/dashboard/beneficiaries`, `/dashboard/verifiers`, `/dashboard/checkins`, `/dashboard/requests`, `/dashboard/trust-graph`, `/dashboard/legacy-messages`, `/dashboard/emergency-card`, `/dashboard/asset-discovery`, `/dashboard/nominees`, `/dashboard/incapacity`, `/dashboard/subscriptions`, `/dashboard/claim-checklists`, `/dashboard/annual-review`, `/dashboard/activity`, `/dashboard/notifications`, `/dashboard/settings` | Full estate lifecycle management, owner-confirmed inventory updates, emergency-card field selection, task-limited delegation, and annual review. |
+| **Estate Owner** | `/dashboard`, `/dashboard/vault`, `/dashboard/beneficiaries`, `/dashboard/verifiers`, `/dashboard/checkins`, `/dashboard/requests`, `/dashboard/trust-graph`, `/dashboard/legacy-messages`, `/dashboard/emergency-card`, `/dashboard/activity`, `/dashboard/notifications`, `/dashboard/settings` | Full estate lifecycle management, encrypted uploads, permission grants/revocations, emergency-card field selection, and request cancellation. |
 | **Beneficiary** | `/beneficiary`, `/invitations/accept` | Accepts invitations, submits emergency access requests with private evidence, tracks status, and accesses only authorized released assets. |
 | **Trusted Verifier** | `/verifier`, `/invitations/accept` | Reviews emergency requests and private supporting evidence, casts approve/reject/request-info votes, and views verification history without gaining vault contents access. |
 | **Temporary Delegate** | `/delegated/tasks` | Views only tasks explicitly authorized by an owner while the delegation remains active. |
@@ -104,8 +103,8 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 ## Connecting Supabase Cloud (Production)
 
 1. Create a Supabase project at [https://supabase.com](https://supabase.com).
-2. Run all eight required migrations in order inside the Supabase SQL Editor:
-   1. `supabase/migrations/001_schema.sql` — 20 relational tables, constraints, and triggers
+2. Run all nine required migrations in order inside the Supabase SQL Editor:
+   1. `supabase/migrations/001_schema.sql` — 20 core relational tables, constraints, and triggers (extended with `005` demo tables, `006` `rate_limits` and 4 summary views, and `008` `estate_feature_records`)
    2. `supabase/migrations/002_storage_and_rls.sql` — Private storage buckets (`vault-files`, `evidence-files`, `legacy-attachments`) and Row-Level Security policies
    3. `supabase/migrations/003_verification_engine.sql` — Transactional verification and waiting-period release RPC functions
    4. `supabase/migrations/004_secure_workflow.sql` — Restricts workflow RPCs to `service_role` and locks down direct table writes
@@ -113,6 +112,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
    6. `supabase/migrations/006_security_hardening.sql` — Server-only writes and workflow safeguards
    7. `supabase/migrations/007_reuse_deleted_email.sql` — Allow fresh signup after Auth deletion while preserving the old vault
    8. `supabase/migrations/008_phase_five_features.sql` — Emergency card preferences and estate feature records
+   9. `supabase/migrations/009_hardening_followup.sql` — Validate owner FKs, pin trigger search_path, and constrain feature records
 
    On staging, follow `supabase/tests/rls-hardening.md` to check historical data and validate constraints. Run `supabase/verify_hardening.sql` and require every row to pass before deploying. Never skip 004, which restricts voting and release to the service role.
 
@@ -125,12 +125,12 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 
 ```text
 ├── docs/                  # Architecture, ER diagrams, module specs, security & test docs
-├── public/brand/          # Brand SVG mark and wordmark assets
+├── public/brand/          # Brand SVG mark, wordmark, and WebP seal assets
 ├── src/
 │   ├── app/               # Next.js App Router pages, portals, and API route handlers
 │   ├── components/        # UI primitives, shell layouts, Trust Graph, and demo components
 │   ├── lib/
-│   │   ├── db/            # Repository abstraction + Supabase & node:sqlite adapters
+│   │   ├── db/            # Repository abstraction + modular Supabase & node:sqlite adapters
 │   │   ├── security/      # AES-256-GCM / HKDF crypto, TOTP MFA, rate limiting, upload checks
 │   │   ├── services/      # Vault, check-ins, verification engine, graph, legacy, emergency card
 │   │   ├── storage/       # Private encrypted storage adapter
@@ -138,7 +138,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 │   │   └── validation/    # Zod request/input schemas
 │   ├── scripts/           # Local evaluation demo seed script
 │   └── types/             # TypeScript database and domain types
-├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–008)
+├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–009)
 └── tests/                 # Vitest unit/integration tests and Playwright E2E test suite
 ```
 
@@ -193,7 +193,7 @@ On a Vercel plan that supports hourly jobs, set `CHECKIN_SCHEDULER=vercel` in Pr
 Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires SMTP or Resend delivery credentials. Only development registration responses include a verification preview.
 
 ### Authenticator security
-Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply migration 006 before using this version with Supabase.
+Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply all required migrations (`001`–`009`, including `006_security_hardening.sql`, `008_phase_five_features.sql`, and `009_hardening_followup.sql`) before using this version with Supabase.
 
 ### Emergency access decisions
 A rejection ends review only if the remaining eligible verifiers cannot meet the required approval count. Approval closes voting and starts the waiting period once. Release requires a current quorum and active permissions. Messages restricted to incapacity or death remain sealed for other emergencies. Cancellation and release are mutually exclusive.
