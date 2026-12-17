@@ -24,6 +24,9 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page.getByText("Signing you in", { exact: true })).toBeVisible();
   resume();
   await expect(page.getByRole("heading", { name: "Welcome back, Mira" })).toBeVisible({ timeout: 20000 });
+  const setup = page.getByRole("list", { name: "Set up your vault, one step at a time" });
+  await expect(setup.getByRole("link")).toHaveCount(3);
+  await expect(setup.getByRole("link").first()).toHaveAttribute("href", "/dashboard/vault/new");
   await page.getByRole("button", { name: "I’m OK, check in", exact: true }).press("Enter");
   await expect(page.getByText("Safety check-in confirmed", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Quick access" }).getByRole("link")).toHaveCount(4);

@@ -1,5 +1,7 @@
 "use client";
 
+import s from "../safety.module.css";
+
 import { useEffect, useState } from "react";
 import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
 import type { AccessRequest } from "@/types/database";
@@ -13,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldLabel } from "@/components/ui/field-label";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,10 +33,23 @@ type OwnerRequest = AccessRequest & {
 
 const openStatuses = new Set(["submitted", "awaiting_verification", "under_review", "additional_evidence_required"]);
 
+const stages = {
+  open: ["Open", "New requests appear here while your verifiers review the evidence."],
+  waiting: ["Waiting", "Approved requests appear here until access is released or cancelled."],
+  active: ["Active", "You can revoke access to individual records here while a grant is active."],
+  closed: ["Closed", "Past requests with no remaining access appear here."],
+};
+
+function stageOf(request: OwnerRequest) {
+  if (request.activeGrants?.length) return "active";
+  if (openStatuses.has(request.status)) return "open";
+  return request.status === "approved" ? "waiting" : "closed";
+}
+
 export default function OwnerRequestsPage() {
   const { toast } = useToast();
   const [data, setData] = useState<{ requests: OwnerRequest[]; now: number } | null>(null);
-  const [filter, setFilter] = useState("open");
+  const [filter, setFilter] = useState<keyof typeof stages>("open");
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [dialog, setDialog] = useState<{ id: string; action: "cancel" | "release" } | null>(null);
@@ -78,21 +94,40 @@ export default function OwnerRequestsPage() {
     setReload((value) => value + 1);
   }
 
-  const visible = data?.requests.filter((request) => filter === "open" ? openStatuses.has(request.status)
-    : filter === "waiting" ? request.status === "approved" : !openStatuses.has(request.status) && request.status !== "approved");
+  const [clock, setClock] = useState(0);
+  const now = Math.max(clock, data?.now ?? 0);
+  const waiting = data?.requests.some(r => r.status === "approved" && !r.pastDeadline &&
+    r.waiting_period_ends_at && Date.parse(r.waiting_period_ends_at) > now);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [waiting]);
+
+  const visible = data?.requests.filter(request => stageOf(request) === filter);
 
   return (
-    <div className="space-y-5">
-      <PageHeader heading="Emergency Access Requests" description="Review who is asking for access and follow each verification decision." />
-      <Tabs value={filter} onValueChange={setFilter}>
-        <TabsList aria-label="Request status"><TabsTrigger value="open">Open</TabsTrigger><TabsTrigger value="waiting">Waiting</TabsTrigger><TabsTrigger value="closed">Closed</TabsTrigger></TabsList>
+    <div className={s.page}>
+      <header className={s.heading}>
+        <div><p>Emergency access</p><h1>Emergency Access Requests</h1></div>
+        <Link href="/dashboard/verifiers">Your trusted verifiers <ArrowRight size={16} aria-hidden /></Link>
+      </header>
+      <div className={s.review}>
+      <Tabs value={filter} onValueChange={value => setFilter(value as keyof typeof stages)}>
+        <TabsList aria-label="Request status" className={s.tabs + " de-glass"}>
+          {Object.entries(stages).map(([key, [label]]) => (
+            <TabsTrigger key={key} value={key}>{label} {data && <span>{data.requests.filter(r => stageOf(r) === key).length}</span>}</TabsTrigger>
+          ))}
+        </TabsList>
         <TabsContent value={filter} className="space-y-4">
       {failed && <Callout tone="danger" heading="Could not load requests" role="alert"><Button type="button" variant="secondary" onClick={() => { setFailed(false); setReload((value) => value + 1); }}>Try again</Button></Callout>}
       {!data && !failed && <Skeleton className="h-60" />}
-      {visible?.length === 0 && <EmptyState title="No requests in this view" description="Requests appear here when they reach this stage." />}
+      {visible?.length === 0 && <EmptyState title={filter === "active" ? "No active grants" : "No requests in this view"} description={stages[filter][1]} />}
       {visible?.map((request) => {
         const { id, status, beneficiaryName } = request;
         const canCancel = openStatuses.has(status) || status === "approved";
+        const canRelease = status === "approved" && !request.pastDeadline &&
+          request.waiting_period_ends_at && Date.parse(request.waiting_period_ends_at) <= now;
         const evidence = request.evidence.map((item) => ({
           id: item.id, filename: item.original_filename, type: item.document_type, bytes: item.file_size_bytes, href: `/api/evidence/${item.id}`,
         }));
@@ -101,7 +136,7 @@ export default function OwnerRequestsPage() {
             approvals={request.votes.filter((vote) => vote.decision === "approve").length} required={request.required_approvals_snapshot}
             waitingEndsAt={request.waiting_period_ends_at} waitingHours={request.waiting_period_hours_snapshot} now={data!.now}
             actions={canCancel && <div className="flex flex-wrap gap-2">
-              {(["cancel", ...(status === "approved" && !request.pastDeadline ? ["release"] : [])] as const).map((item) => {
+              {(["cancel", ...(canRelease ? ["release"] : [])] as const).map((item) => {
                 const action = item === "cancel" ? "cancel" : "release";
                 const release = action === "release";
                 const label = release ? "Release access" : "Cancel request";
@@ -138,7 +173,7 @@ export default function OwnerRequestsPage() {
               {request.activeGrants.map((grant) => {
                 const assetName = request.requestedAssets.find((asset) => asset.id === grant.assetId)?.name ?? "Assigned asset";
                 return <div key={grant.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2">
-                  <span>{assetName}</span>
+                  <div>{assetName}<p className="text-sm text-ink-muted">Expires {new Date(grant.expiresAt).toLocaleString()}</p></div>
                   <ConfirmedAction trigger={<Button type="button" size="sm" variant="danger">Revoke access</Button>}
                     heading={`Revoke access to ${assetName}?`} consequence={`${beneficiaryName} will lose access to this asset.`}
                     confirmLabel="Revoke access" onConfirm={() => revokeGrant(grant.id)} />
@@ -150,6 +185,13 @@ export default function OwnerRequestsPage() {
       })}
         </TabsContent>
       </Tabs>
+      <aside className={s.guide + " de-glass"}>
+        <h2>What can they open?</h2>
+        <p>Check the name and the records in each request. You can cancel before release, even after your verifiers approve.</p>
+        <p>Once access begins, open Active to see when it ends or revoke it for a single record.</p>
+        <Link href="/dashboard/trust-graph">See who’s connected <ArrowRight size={16} aria-hidden /></Link>
+      </aside>
+      </div>
     </div>
   );
 }

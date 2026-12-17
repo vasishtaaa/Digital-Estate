@@ -1,5 +1,7 @@
 "use client";
 
+import s from "../safety.module.css";
+
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Plus, QrCode, RefreshCw, Shield, Trash2 } from "lucide-react";
@@ -15,6 +17,10 @@ import {
 import { useToast } from "@/components/providers/toast-provider";
 import { useAccessibility } from "@/components/providers/accessibility-provider";
 
+import { AlertDialog } from "@/components/ui/alert-dialog";
+
+type SharedFields = { show_blood_group: boolean; show_allergies: boolean; show_emergency_contacts: boolean };
+
 export default function EmergencyCardPage() {
   const { toast } = useToast();
   const { t } = useAccessibility();
@@ -23,6 +29,9 @@ export default function EmergencyCardPage() {
   const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [savedActive, setSavedActive] = useState<boolean | null>(null);
+  const [savedFields, setSavedFields] = useState<SharedFields>();
+  const [edited, setEdited] = useState(false);
+  const [rotating, setRotating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -56,6 +65,7 @@ export default function EmergencyCardPage() {
         if (res.ok) {
           const data = await res.json();
           if (cancelled) return;
+          setSavedFields(data.card);
           setSavedActive(data.card ? Boolean(data.card.is_active && !data.card.revoked_at) : null);
           if (data.estate?.id) setEstateId(data.estate.id);
           setQrDataUrl(data.qrDataUrl);
@@ -100,39 +110,42 @@ export default function EmergencyCardPage() {
     setSaving(true);
     setSaveError(false);
     try {
-    const res = await fetch("/api/emergency-card", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        estateId,
-        preferredName,
-        emergencyContacts,
-        bloodGroup,
-        allergies,
-        generalInstructions: instructions,
-        showBloodGroup,
-        showAllergies,
-        showEmergencyContacts,
-        isActive,
-        rotateToken,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setSaveError(true);
-      toast({ kind: "error", title: t("saveFailed"), recovery: t("emergencyCardSaveUnconfirmed") });
-      return;
-    }
-    if (!data.card) throw new Error(t("missingSavedCard"));
-    setSavedActive(Boolean(data.card.is_active && !data.card.revoked_at));
-    setQrDataUrl(data.qrDataUrl);
-    setPublicUrl(data.publicUrl);
-    toast({
-      kind: "success",
-      title: rotateToken
-        ? t("qrTokenRotated")
-        : t("emergencyCardUpdated"),
-    });
+      const res = await fetch("/api/emergency-card", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          estateId,
+          preferredName,
+          emergencyContacts,
+          bloodGroup,
+          allergies,
+          generalInstructions: instructions,
+          showBloodGroup,
+          showAllergies,
+          showEmergencyContacts,
+          isActive,
+          rotateToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSaveError(true);
+        toast({ kind: "error", title: t("saveFailed"), recovery: t("emergencyCardSaveUnconfirmed") });
+        return;
+      }
+      if (!data.card) throw new Error(t("missingSavedCard"));
+      setSavedFields(data.card);
+      setEdited(false);
+      setRotating(false);
+      setSavedActive(Boolean(data.card.is_active && !data.card.revoked_at));
+      setQrDataUrl(data.qrDataUrl);
+      setPublicUrl(data.publicUrl);
+      toast({
+        kind: "success",
+        title: rotateToken
+          ? t("qrTokenRotated")
+          : t("emergencyCardUpdated"),
+      });
     } catch {
       setSaveError(true);
       toast({ kind: "error", title: t("saveNotConfirmed"), recovery: t("emergencyCardRefreshBeforeShare") });
@@ -154,19 +167,17 @@ export default function EmergencyCardPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className={s.page}>
+      <header className={s.heading}><div><p>{t("emergencyCard")}</p>
         <h1 className="text-2xl font-semibold tracking-tight">
           {t("qrEmergencyInformationCard")}
         </h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          {t("qrCardDescription")}
-        </p>
-      </div>
+        <div className="text-ink-muted">{t("qrCardDescription")}</div>
+      </div></header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
-          <form
+      <div className={s.review}>
+        <div className={s.editor}>
+          <form onChange={() => setEdited(true)}
             onSubmit={(e) => {
               e.preventDefault();
               save(false);
@@ -174,6 +185,7 @@ export default function EmergencyCardPage() {
             className="space-y-4"
           >
             <fieldset disabled={saving} className="space-y-4 min-w-0">
+            <h2>What should a responder know?</h2>
             <div>
               <FieldLabel htmlFor="prefName">{t("ownerOnlyCardLabel")}</FieldLabel>
               <Input
@@ -224,20 +236,18 @@ export default function EmergencyCardPage() {
               </div>
             </div>
 
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <FieldLabel>{t("emergencyContacts")}</FieldLabel>
+            <div className="space-y-3 border-t border-line pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2>{t("emergencyContacts")}</h2>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   disabled={emergencyContacts.length >= 4}
-                  onClick={() =>
-                    setEmergencyContacts((contacts) => [
+                  onClick={() => { setEdited(true); setEmergencyContacts((contacts) => [
                       ...contacts,
                       { name: "", phone: "" },
-                    ])
-                  }
+                    ]); }}
                 >
                   <Plus className="size-4" /> {t("addContact")}
                 </Button>
@@ -280,11 +290,9 @@ export default function EmergencyCardPage() {
                       type="button"
                       variant="ghost"
                       aria-label={`${t("remove")} ${t("emergencyContact")} ${index + 1}`}
-                      onClick={() =>
-                        setEmergencyContacts((contacts) =>
+                      onClick={() => { setEdited(true); setEmergencyContacts((contacts) =>
                           contacts.filter((_, itemIndex) => itemIndex !== index)
-                        )
-                      }
+                        ); }}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -325,25 +333,23 @@ export default function EmergencyCardPage() {
               </label>
             </div>
 
-            <div className="flex flex-wrap gap-2 pt-2">
+            <div className={s.saveBar + " de-glass"}>
               <Button type="submit" disabled={saving || !estateId}>{saving ? t("savingEllipsis") : t("saveGenerateQr")}</Button>
               {publicUrl && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={saving || !estateId}
-                  onClick={() => save(true)}
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  {t("rotateToken")}
-                </Button>
+                <AlertDialog open={rotating} onOpenChange={setRotating}
+                  trigger={<Button type="button" variant="secondary" disabled={saving || !estateId}>
+                    <RefreshCw className="size-4" />{t("rotateToken")}
+                  </Button>}
+                  heading="Replace this QR code?"
+                  description="This saves your edits and stops the old link from working. Replace any printed copies you’ve shared."
+                  confirmLabel={t("rotateToken")} busy={saving} onConfirm={() => void save(true)} />
               )}
             </div>
             </fieldset>
           </form>
-        </Card>
+        </div>
 
-        <Card className="flex flex-col items-center justify-between text-center gap-4">
+        <Card material="glass" className={s.pass}>
           <div className="space-y-1">
             <div className="flex items-center justify-center gap-2">
               <QrCode className="w-4 h-4 text-accent" />
@@ -355,7 +361,7 @@ export default function EmergencyCardPage() {
             {saveError && (
               <Button variant="secondary" onClick={reloadCard}>{t("refreshSavedStatus")}</Button>
             )}
-            {!saveError && savedActive !== null && isActive !== savedActive && (
+            {!saveError && edited && (
               <p className="text-xs text-[var(--text-secondary)]">{t("visibilityAfterSave")}</p>
             )}
           </div>
@@ -384,7 +390,15 @@ export default function EmergencyCardPage() {
             </Link>
           )}
 
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-[11px] text-[var(--text-secondary)] flex items-start gap-2 text-left">
+          {canShare && savedFields && <div className="text-sm" aria-live="polite">
+            <strong>Shared on scan</strong>
+            <p className="text-ink-muted">{[
+              savedFields.show_blood_group && t("bloodGroup"),
+              savedFields.show_allergies && "Allergies",
+              savedFields.show_emergency_contacts && t("emergencyContacts"),
+            ].filter(Boolean).join(" · ") || "No optional fields"}</p>
+          </div>}
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--text-secondary)] flex items-start gap-2 text-left">
             <Shield className="w-4 h-4 text-accent shrink-0 mt-0.5" />
             <span>
               {t("qrTokenPrivacyNotice")}

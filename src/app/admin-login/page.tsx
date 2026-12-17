@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { WorkspaceLoader } from "@/components/layout/workspace-loader";
 import { ShieldCheck } from "lucide-react";
-import { DigitalEstateLogo } from "@/components/brand/logo";
-import { Button, Card, FieldLabel, Input } from "@/components/ui/primitives";
+import { AccountAccess } from "@/components/layout/account-access";
+import styles from "@/components/layout/account-access.module.css";
+import { OtpInput } from "@/components/ui/otp-input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 
 export default function AdminLoginPage() {
@@ -65,102 +68,49 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
+    <>
       {(loading || opening) && (
         <div className="fixed inset-0 z-40 grid place-items-center bg-[var(--bg)]">
           <WorkspaceLoader label={opening ? "Authenticated. Opening administrator console…" : mfaStep ? "Verifying your code" : "Authenticating administrator"} />
         </div>
       )}
-      <div inert={loading || opening} className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <Link href="/" className="inline-flex justify-center">
-            <DigitalEstateLogo />
-          </Link>
-          <h1 className="text-2xl font-semibold tracking-tight pt-2">
-            Administrator sign in
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Restricted access for authorized DigitalEstate administrators.
-          </p>
-        </div>
-
-        <Card>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
-                {error}
-              </div>
-            )}
-
+      <AccountAccess mode="login" busy={loading || opening}
+        heading={mfaStep ? "Verify your sign-in" : "Administrator sign in"}
+        description={mfaStep ? "Enter the six-digit code from your authenticator app." : "Restricted access for authorized DigitalEstate administrators."}>
+        <form onSubmit={handleSubmit} className={styles.form}>
+          {error && <div role="alert" className={styles.error}>{error}</div>}
+          {mfaStep ? <div>
+            <FieldLabel htmlFor="totpCode">6-Digit Authenticator Code</FieldLabel>
+            <OtpInput id="totpCode" autoFocus required value={totpCode} onValueChange={setTotpCode} />
+            <button type="button" className={styles.inlineLink + " mt-3 min-h-11 text-sm"} onClick={() => {
+              setMfaStep(false);
+              setTotpCode("");
+              setError(null);
+            }}>Use a different sign-in</button>
+          </div> : <>
             <div>
               <FieldLabel htmlFor="email">Email address</FieldLabel>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                disabled={mfaStep}
-              />
+              <Input id="email" type="email" autoComplete="username" required value={email}
+                onChange={e => setEmail(e.target.value)} placeholder="name@example.com" />
             </div>
-
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="password" className="text-xs font-medium text-[var(--text-secondary)]">
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-accent hover:underline"
-                >
-                  Forgot password?
-                </Link>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <label htmlFor="password" className="font-medium">Password</label>
+                <Link href="/forgot-password" className={styles.inlineLink}>Forgot password?</Link>
               </div>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                disabled={mfaStep}
-              />
+              <PasswordInput id="password" autoComplete="current-password" required
+                value={password} onChange={e => setPassword(e.target.value)} />
             </div>
-
-            {mfaStep && (
-              <div>
-                <FieldLabel htmlFor="totpCode">6-Digit Authenticator Code</FieldLabel>
-                <Input
-                  id="totpCode"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  required
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="123456"
-                />
-              </div>
-            )}
-
-            <Button type="submit" className="w-full" disabled={loading}>
-              <ShieldCheck className="w-4 h-4" />
-              {loading ? "Authenticating..." : mfaStep ? "Verify & Sign In" : "Sign in as administrator"}
-            </Button>
-          </form>
-
-          <div className="mt-5 pt-4 border-t border-[var(--border)] flex flex-col gap-2 text-xs text-center">
-            <p className="text-[var(--text-secondary)]">
-              Not an administrator?{" "}
-              <Link href="/login" className="text-accent font-medium hover:underline">
-                Return to personal sign in
-              </Link>
-            </p>
-
-          </div>
-        </Card>
-      </div>
-    </div>
+          </>}
+          <Button type="submit" className={styles.submit} disabled={loading}>
+            <ShieldCheck size={18} aria-hidden />
+            {mfaStep ? "Verify & Sign In" : "Sign in as administrator"}
+          </Button>
+        </form>
+        <div className={styles.register}>
+          <Link href="/login" className={styles.inlineLink}>Return to personal sign in</Link>
+        </div>
+      </AccountAccess>
+    </>
   );
 }

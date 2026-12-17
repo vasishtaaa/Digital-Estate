@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ShieldPlus } from "lucide-react";
 import { AccountAccess } from "@/components/layout/account-access";
 import styles from "@/components/layout/account-access.module.css";
@@ -15,6 +15,8 @@ import { useToast } from "@/components/providers/toast-provider";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const invited = useSearchParams().get("next") === "/invitations/accept";
+  const signInHref = invited ? "/login?next=/invitations/accept" : "/login";
   const { t, language } = useAccessibility();
   const { toast } = useToast();
   const [fullName, setFullName] = useState("");
@@ -66,7 +68,7 @@ export default function RegisterPage() {
         ? "Check Notifications for your development email verification link."
         : "Check your inbox to verify your email address.",
     });
-    router.push("/dashboard");
+    router.push(invited ? "/invitations/accept" : "/dashboard");
     router.refresh();
   };
 
@@ -76,14 +78,15 @@ export default function RegisterPage() {
         <div className="mt-6 space-y-5">
           <p className="break-all font-semibold">{email}</p>
           <ResendConfirmation email={email} initial={confirmation} />
-          <Link href="/login" className="inline-block font-semibold text-accent hover:underline">Sign in</Link>
+          <Link href={signInHref} className="inline-block font-semibold text-accent hover:underline">Sign in</Link>
         </div>
       </AccountAccess>
     );
   }
 
   return (
-    <AccountAccess mode="register" heading={t("createYourVault")} description={t("createEstateDescription")}>
+    <AccountAccess mode="register" heading={t("createYourVault")}
+      description={invited ? "Use the email address that received the invitation. Verify it to see your invitations." : t("createEstateDescription")}>
       <form onSubmit={handleSubmit} className={styles.form}>
         {error && (
           <Callout tone="danger" role="alert">
@@ -149,7 +152,7 @@ export default function RegisterPage() {
 
       <p className={styles.register}>
         {t("alreadyRegistered")}{" "}
-        <Link href="/login" className={styles.inlineLink}>
+        <Link href={signInHref} className={styles.inlineLink}>
           Sign in
         </Link>
       </p>

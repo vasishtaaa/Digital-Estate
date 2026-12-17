@@ -32,10 +32,12 @@ export async function updateSupabaseSession(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
-  if (!user && (pathname === "/admin" || pathname.startsWith("/admin/"))) {
+  const invitation = pathname === "/invitations/accept";
+  if (!user && (invitation || pathname === "/admin" || pathname.startsWith("/admin/"))) {
     const target = request.nextUrl.clone();
-    target.pathname = "/admin-login";
+    target.pathname = invitation ? "/login" : "/admin-login";
     target.search = "";
+    if (invitation) target.searchParams.set("next", pathname);
     const redirect = NextResponse.redirect(target);
     response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
     return redirect;
