@@ -2,7 +2,7 @@
 
 ## 1. Normalization & Relational Architecture
 
-DigitalEstate implements a normalized relational schema (3NF) across **20 core tables** defined in [`supabase/migrations/001_schema.sql`](../supabase/migrations/001_schema.sql), protected by **Row-Level Security (RLS)** and private storage policies in [`supabase/migrations/002_storage_and_rls.sql`](../supabase/migrations/002_storage_and_rls.sql), and governed by atomic verification RPCs in [`supabase/migrations/003_verification_engine.sql`](../supabase/migrations/003_verification_engine.sql).
+DigitalEstate implements a normalized relational schema (3NF) across **20 core tables** defined in [`supabase/migrations/001_schema.sql`](../supabase/migrations/001_schema.sql), extended with scoped demo tables (`005_scoped_demo.sql`: `demo_estates`, `demo_records`), hardening & rate-limit infrastructure (`006_security_hardening.sql`: `rate_limits`, 4 `beneficiary_*_summary` views), and Phase 5 feature storage (`008_phase_five_features.sql`: `estate_feature_records` and extended `emergency_cards` visibility columns), protected by **Row-Level Security (RLS)** and private storage policies in [`supabase/migrations/002_storage_and_rls.sql`](../supabase/migrations/002_storage_and_rls.sql), and governed by atomic verification RPCs in [`supabase/migrations/003_verification_engine.sql`](../supabase/migrations/003_verification_engine.sql)–[`007_reuse_deleted_email.sql`](../supabase/migrations/007_reuse_deleted_email.sql).
 
 For zero-config local evaluation without external cloud credentials, [`src/lib/db/sqlite-schema.ts`](../src/lib/db/sqlite-schema.ts) mirrors the relational schema in Node.js `node:sqlite` with `PRAGMA foreign_keys = ON`, `UNIQUE` constraints, `CHECK` constraints, and append-only database triggers on `audit_logs`.
 
@@ -74,5 +74,6 @@ Apply in order from `supabase/migrations/`. Never skip the service-role restrict
 6. `006_security_hardening.sql`
 7. `007_reuse_deleted_email.sql`
 8. `008_phase_five_features.sql`
+9. `009_hardening_followup.sql`
 
 Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.

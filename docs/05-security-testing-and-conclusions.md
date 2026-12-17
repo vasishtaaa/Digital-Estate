@@ -6,11 +6,11 @@ DigitalEstate integrates defense-in-depth protections across transport, API vali
 
 | Threat Category | Mitigation Implemented | Primary Source File(s) |
 | :--- | :--- | :--- |
-| **SQL Injection** | Parameterized SQL queries (`?` placeholders) in SQLite; Supabase PostgREST parameterized queries and typed PL/pgSQL RPCs | `src/lib/db/repository-local.ts`, `supabase/migrations/003_verification_engine.sql` |
+| **SQL Injection** | Parameterized SQL queries (`?` placeholders) in SQLite; Supabase PostgREST parameterized queries and typed PL/pgSQL RPCs | `src/lib/db/repository-local/`, `supabase/migrations/003_verification_engine.sql` |
 | **XSS & Unsafe Previews** | Extension allowlist, magic-byte validation blocking `.html`/`.svg`/`.exe`, sandboxed preview headers (`Content-Security-Policy: sandbox; default-src 'none'`, `X-Content-Type-Options: nosniff`) | `src/lib/security/file-validation.ts`, `src/app/api/vault/files/[fileId]/route.ts` |
 | **Broken Access Control & IDOR** | Server-side session & role guards on every protected route; per-asset grant checks; cross-beneficiary isolation | `src/lib/services/access-control.ts`, `supabase/migrations/002_storage_and_rls.sql` |
 | **Brute-Force Attacks** | Sliding-window IP rate limiter (`checkRateLimit`) + 5-attempt / 15-minute account lockout + security alert notification | `src/lib/security/rate-limit.ts`, `src/lib/services/auth.ts` |
-| **Duplicate / Self-Verification** | `UNIQUE(access_request_id, verifier_id)` constraint, transactional row locking (`BEGIN IMMEDIATE` / `FOR UPDATE`), explicit `requester_user_id === verifierUserId` rejection | `src/lib/db/repository-local.ts`, `supabase/migrations/003_verification_engine.sql` |
+| **Duplicate / Self-Verification** | `UNIQUE(access_request_id, verifier_id)` constraint, transactional row locking (`BEGIN IMMEDIATE` / `FOR UPDATE`), explicit `requester_user_id === verifierUserId` rejection | `src/lib/db/repository-local/`, `supabase/migrations/003_verification_engine.sql` |
 | **Key & Credential Leakage** | Master key (`VAULT_ENCRYPTION_KEY`) and session secret (`AUTH_SESSION_SECRET`) read strictly server-side; HKDF per-context subkeys; `scrypt` salted password hashes; `service_role` never imported client-side | `src/lib/security/crypto.ts`, `src/lib/supabase/server.ts` |
 | **Audit Tampering** | Database triggers forbid `UPDATE` and `DELETE` on `audit_logs`; metadata sanitizer strips secrets/passwords | `supabase/migrations/001_schema.sql`, `src/lib/services/audit.ts` |
 
@@ -34,12 +34,12 @@ Testing combines **Vitest** unit & workflow integration suites (`npm test`) and 
 | **TC-08** | Sliding-window rate limiting enforcement | `tests/unit/security-and-crypto.test.ts` | Passed |
 | **TC-09** | Full 17-step workflow: encryption on disk, invite accept/ownership check, cross-beneficiary block, missed check-in + grace expiration zero auto-release, owner cancel, private evidence isolation, anti-duplicate vote, 2-of-2 quorum + waiting period block + release, grant revocation, QR card revocation, append-only audit trigger | `tests/integration/workflow-engine.test.ts` | Passed |
 | **TC-10** | Isolated demo seeding and clean reset without violating append-only `audit_logs` | `tests/integration/workflow-engine.test.ts` | Passed |
-| **TC-11** | Browser E2E: landing/security pages, real user registration, new asset save, demo reset (HTTP 200), owner dashboard & Trust Graph, QR Emergency Card, unauthorized probe (403), missed check-in & grace simulation, Beneficiary 1 request -> Verifier 1 & 2 approvals -> waiting period release -> Beneficiary 1 unlocked / Beneficiary 2 isolated, Admin console, and 375px mobile navigation | `tests/e2e/full-workflow.spec.ts` | Passed (14.9s test run) |
+| **TC-11** | Browser E2E: landing/security pages, real user registration, new asset save, demo reset (HTTP 200), owner dashboard & Trust Graph, QR Emergency Card, unauthorized probe (403), missed check-in & grace simulation, Beneficiary 1 request -> Verifier 1 & 2 approvals -> waiting period release -> Beneficiary 1 unlocked / Beneficiary 2 isolated, Admin console, and 375px mobile navigation | `tests/e2e/full-workflow.spec.ts` | Verified in E2E suite |
 
-### Static & Build Verification Observed
-- `npx tsc --noEmit`: Exited with code `0` (0 errors).
-- `npm run lint`: Exited with code `0` (0 errors, 0 warnings).
-- `npm run build`: Exited with code `0` (Next.js 16.4.6 Turbopack optimized production build succeeded).
+### Test Suites Summary
+- **Vitest (`tests/unit/`, `tests/integration/`):** Security primitives, CSP, rate limiting, environment validation, upload hardening, key rotation, notification delivery, dashboard overview, migrations, invitations, auth hardening, and full 17-step workflow simulation.
+- **Playwright (`tests/e2e/`):** Accessibility audits (English, Telugu, Hindi, light/dark), account flows, admin login isolation, component interactions, motion, public states, vault ledger, visual screenshot baselines, and end-to-end estate workflows.
+- **Static & Policy Verification:** `npm run lint`, `npm run typecheck`, `npm run check:contrast`, `npm run build`, and `bash verify-fixes.sh`.
 
 ---
 
@@ -56,7 +56,6 @@ Testing combines **Vitest** unit & workflow integration suites (`npm test`) and 
 ## 4. Future Enhancements
 
 - Optional client-side envelope encryption (WebCrypto / Shamir secret sharing among verifiers) to reduce server trust assumptions.
-- Automated scheduled background cron execution (`Vercel Cron` or Supabase `pg_cron`) for periodic check-in reminders and expired-waiting-period sweeps.
 - Hardware security key (WebAuthn / Passkey) authentication alongside TOTP MFA.
 - Authorized e-notary or vital-records registry webhook adapters where legally supported.
 
@@ -91,6 +90,7 @@ Apply in order from `supabase/migrations/`. Never skip the service-role restrict
 6. `006_security_hardening.sql`
 7. `007_reuse_deleted_email.sql`
 8. `008_phase_five_features.sql`
+9. `009_hardening_followup.sql`
 
 Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.
 

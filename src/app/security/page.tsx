@@ -110,7 +110,12 @@ export default function SecurityPage() {
             </p>
             <h2 id="stride-heading" className="mt-1 text-xl font-semibold">STRIDE Threat Model</h2>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div
+            role="group"
+            aria-label="STRIDE Threat Model table"
+            tabIndex={0}
+            className="overflow-x-auto rounded-xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+          >
             <table className="w-full text-left text-sm">
               <thead className="border-b border-line text-ink-muted">
                 <tr>
