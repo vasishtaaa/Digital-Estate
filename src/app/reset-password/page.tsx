@@ -3,6 +3,7 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { TranslatedText } from "@/components/ui/translated-text";
 import { AccountAccess } from "@/components/layout/account-access";
 import styles from "@/components/layout/account-access.module.css";
 import { Button, FieldLabel, Input, Skeleton } from "@/components/ui/primitives";
@@ -82,7 +83,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <AccountAccess mode="login" heading="Set a new password" description="Choose a new password for your vault.">
+    <AccountAccess mode="login" heading={<TranslatedText name="resetHeading" />} description="Choose a new password for your vault.">
       <Suspense fallback={<Skeleton className="h-40" />}>
         <ResetPasswordForm />
       </Suspense>

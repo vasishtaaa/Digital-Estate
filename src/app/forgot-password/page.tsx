@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { TranslatedText } from "@/components/ui/translated-text";
 import { AccountAccess } from "@/components/layout/account-access";
 import styles from "@/components/layout/account-access.module.css";
 import { Button, FieldLabel, Input } from "@/components/ui/primitives";
@@ -46,7 +47,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <AccountAccess mode="login" heading="Recover account access" description="Enter the email address connected to your vault.">
+    <AccountAccess mode="login" heading={<TranslatedText name="recoverHeading" />} description="Enter the email address connected to your vault.">
       <form onSubmit={submit} className={styles.form}>
         <div>
           <FieldLabel htmlFor="email">Registered email address</FieldLabel>
