@@ -15,7 +15,7 @@ The original roadmap defines the scope of each phase. The existing Phase 8 dashb
 | 05 · Signature illustration | Complete for the chosen vault dial | [Hairline study](illustrations/hairline-vault-dial.html), source and still are present. The landing version maps the dial to the access preview. |
 | 06 · Flagship landing | Complete locally | The [landing baseline](flagship-phase-6-7.md) documents the responsive layout, family story and simulated access choices. The visual suite covers both themes. |
 | 07 · Authentication and onboarding | Partial | Sign-in, registration, two-factor and confirmation states share AccountAccess. Forgot and reset password use the older AuthShell. Admin sign-in has a separate card. EasySetupWizard appears only in Easy mode. Verify the first session and recovery paths together, including existing users and invited users. |
-| 08 · Complete application redesign | Partial | The [overview](flagship-phase-8.md) and [vault](flagship-phase-9.md) have dedicated layouts. Four of 16 dashboard routes use the full-width shell. Review the remaining owner, recipient, verifier, delegated and administrator experiences. |
+| 08 · Complete application redesign | Partial | The [overview](flagship-phase-8.md) and [vault](flagship-phase-9.md) have dedicated layouts. Four of 14 dashboard routes use the full-width shell. Review the remaining owner, recipient, verifier, delegated and administrator experiences. |
 | 09 · Motion and microinteractions | Partial | Route transitions, theme switching, landing interactions, sidebar labels and reduced-motion support exist. There is no recorded end-to-end interaction review across the remaining screens. Check keyboard focus, touch, dialogs, pending actions, errors and reduced motion on each workflow. |
 | 10 · CodeRabbit engineering review | Blocked | CodeRabbit CLI reported signed out. No CodeRabbit analysis or findings were obtained. |
 | 11 · Visual and functional verification | Partial evidence | Prior targeted tests cover selected routes, visual states and workflows. Recheck the finished app across roles, device sizes, keyboard and language settings. |
@@ -24,12 +24,12 @@ The original roadmap defines the scope of each phase. The existing Phase 8 dashb
 ## Outstanding work in order
 
 1. Complete the account recovery and first-session review. Check that the existing Easy mode setup remains reachable without assuming everyone uses it.
-2. Review all twelve remaining owner routes. The current width condition in `src/components/layout/dashboard-shell.tsx` covers only the overview and vault subtree.
+2. Review the ten remaining owner routes. The current width condition in `src/components/layout/dashboard-shell.tsx` covers only the overview and vault subtree.
    - Letters and people — Legacy Messages, Beneficiaries, Trusted Verifiers and Trust Graph.
-   - Planning and safety — Nominees, Subscriptions, Safety Check-ins, Access Requests and Emergency Card.
+   - Planning and safety — Safety Check-ins, Access Requests and Emergency Card (plus `/delegated/tasks`).
    - Account — Notifications, Activity and Settings.
 3. Check beneficiary and verifier portals, invitations, delegated tasks, administration and supporting public pages against the same design system. A shared shell alone does not establish page-level completion.
-4. Resolve the beneficiary count discrepancy. The dashboard overview API counts every non-revoked beneficiary, including declined invitations. The preview helper includes only accepted and invited people. Test a declined-only estate and an estate with more than three active people before changing the summary. The preview is intentionally limited to three.
+4. Resolved on release branch: `src/app/api/dashboard/overview/route.ts` now counts only `accepted` and `invited` beneficiaries (`totalBeneficiaries`), matching `dashboardPreview` (`src/lib/services/dashboard-preview.ts`), with regression tests for declined-only and >3 active beneficiaries in `tests/unit/dashboard-overview.test.ts`.
 5. Complete the motion review and run CodeRabbit on the intended changes after sign-in. Review the scope for sensitive files first. Repeat final visual and functional tests against the reviewed revision before preview and release.
 
 ## Evidence boundaries

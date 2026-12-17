@@ -8,17 +8,19 @@
 
 ## Completed Phases
 - [x] **Phase 1 — Foundation:** Next.js 16.4.6 + React 19.3.1 + TypeScript + Tailwind CSS v4 + original non-copyright SVG brand logo (`public/brand/`, `src/app/icon.svg`, `src/components/brand/logo.tsx`) + `.env.example`.
-- [x] **Phase 2 — Database & Auth:** 20-table PostgreSQL migrations with RLS + atomic RPCs, mirrored relational SQLite schema, registration, login, email verification, password recovery, TOTP MFA, session management, and rate limiting.
+- [x] **Phase 2 — Database & Auth:** 20 core PostgreSQL tables plus add-on demo, rate-limit, and feature tables with RLS and atomic RPCs (`001`–`009`), mirrored relational SQLite schema, registration, login, email verification, password recovery, TOTP MFA, session management, and rate limiting.
 - [x] **Phase 3 — Core Functionality:** Digital Vault across 11 asset categories, AES-256-GCM encrypted file upload/preview/download with magic-byte validation, beneficiary & verifier invitations, and per-asset View/Download permissions.
 - [x] **Phase 4 — Emergency Workflow:** Dead Man's Switch (`7/15/30/60/90/custom` intervals, grace periods, zero auto-release), private encrypted evidence, transactional Multi-Person Verification Engine, waiting period enforcement, owner cancellation, grant revocation, and trigger-protected append-only `audit_logs`.
 - [x] **Phase 5 — Advanced Features:** Scoped `@xyflow/react` DigitalEstate Trust Graph, rule-based 0–100 Estate Readiness Score, encrypted Personal Legacy Messages, Notifications + Dev Email Simulator, revocable QR Emergency Information Cards, and isolated University Demo Control Panel (`/demo`).
-- [x] **Phase 6 — UI Refinement:** Dark (`#09090B` / `#18181B` / `#10B981`) and Light theme support, responsive mobile navigation, loading skeletons, empty states, and inline confirmation feedback.
+- [x] **Phase 6 — UI Refinement:** Crownstone dual-theme support (`#000000` / `#141311` / `#EDCB8A` dark and `#FAF7EF` / `#FFFEFA` / `#795013` light), responsive mobile navigation, loading skeletons, empty states, and inline confirmation feedback.
 - [x] **Phase 7 — Testing:**
-  - `npm test` (Vitest): **2 test files passed, 10/10 tests passed**.
-  - `npx tsc --noEmit`: **0 errors**.
-  - `npm run lint`: **0 errors, 0 warnings**.
-  - `npm run build`: **Succeeded (Next.js 16.4.6 production build)**.
-  - `npm run test:e2e` (Playwright Chrome): **1/1 full E2E spec passed (14.9s)**.
+  - `npm run test:coverage`: Vitest unit and integration suites (`tests/unit/`, `tests/integration/`)
+  - `npm run typecheck`: `tsc --noEmit`
+  - `npm run lint`: `eslint .`
+  - `npm run check:contrast`: WCAG contrast checks in light and dark themes
+  - `npm run build`: Next.js 16.4.6 production build
+  - `npm run test:e2e`: Playwright Chrome accessibility, visual baseline, and workflow suites (`tests/e2e/`)
+  - `bash verify-fixes.sh`: static security markers and targeted regression checks
 - [x] **Phase 8 — Documentation:** Full documentation suite (`docs/01` through `docs/05`) with Mermaid diagrams and `README.md`.
 
 ## Known Constraints & Operational Notes
@@ -46,6 +48,7 @@ Apply in order from `supabase/migrations/`. Never skip the service-role restrict
 6. `006_security_hardening.sql`
 7. `007_reuse_deleted_email.sql`
 8. `008_phase_five_features.sql`
+9. `009_hardening_followup.sql`
 
 Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.
 
@@ -54,7 +57,7 @@ A rejection ends review only if the remaining eligible verifiers cannot meet the
 
 Local password hashes upgrade on successful login. Vault records carry a key ID and new encrypted files authenticate their record ID. Operators can migrate existing encrypted data with the key rotation utility.
 
-Asset metadata encryption and removal of direct authenticated asset reads require migration 006 in Supabase.
+Asset metadata encryption, removal of direct authenticated asset reads, and Phase 5 features (`estate_feature_records` and emergency card visibility flags) require all migrations `001`–`009` in Supabase (`006_security_hardening.sql`, `008_phase_five_features.sql`, and `009_hardening_followup.sql`).
 
 Uploads now enforce byte limits while reading the request and reserve estate storage before saving encrypted files. Evidence uploads accept up to ten files per open request.
 

@@ -19,7 +19,7 @@ flowchart TB
   end
 
   subgraph Data["Persistence & Storage Layer (Dual Adapter)"]
-    PG["Supabase PostgreSQL (20 Tables + RLS + RPCs) OR Local node:sqlite"]
+    PG["Supabase PostgreSQL (20 Core + 3 Add-on Tables, 4 Views, RLS & RPCs) OR Local node:sqlite"]
     STORAGE["Private Storage Buckets (vault-files, evidence-files, legacy-attachments)"]
     AUDIT["Append-Only audit_logs (Trigger-Protected)"]
   end
