@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { loginDestination } from "@/lib/login-destination";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { WorkspaceLoader } from "@/components/layout/workspace-loader";
 import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { AccountAccess } from "@/components/layout/account-access";
@@ -16,6 +16,7 @@ import styles from "@/components/layout/account-access.module.css";
 
 export default function LoginPage() {
   const router = useRouter();
+  const invited = useSearchParams().get("next") === "/invitations/accept";
   const { t, language } = useAccessibility();
   const { toast } = useToast();
   const [email, setEmail] = useState("");
@@ -91,7 +92,7 @@ export default function LoginPage() {
         heading={mfaStep ? "Verify your sign-in" : t("signIn")}
         description={mfaStep
           ? "Enter the six-digit code from your authenticator app."
-          : t("signInDescription")}
+          : invited ? "Sign in with the email address that received your invitation." : t("signInDescription")}
       >
         <form onSubmit={handleSubmit} className={styles.form}>
           {error && (
@@ -188,7 +189,7 @@ export default function LoginPage() {
         <div className={styles.register}>
           <p>
             New to DigitalEstate?{" "}
-            <Link href="/register" className={styles.inlineLink}>
+            <Link href={invited ? "/register?next=/invitations/accept" : "/register"} className={styles.inlineLink}>
               {t("createAccount")}
             </Link>
           </p>

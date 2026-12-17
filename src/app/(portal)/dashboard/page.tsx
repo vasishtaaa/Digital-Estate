@@ -12,7 +12,7 @@ import { useToast } from "@/components/providers/toast-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
-import { EasySetupWizard } from "@/components/accessibility/easy-setup-wizard";
+import { EasySetupWizard, FirstVaultSteps } from "@/components/accessibility/easy-setup-wizard";
 import { Progress } from "@/components/ui/progress";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Section } from "@/components/ui/section";
@@ -164,7 +164,7 @@ export default function OwnerDashboardPage() {
                 </Link>
               </li>;
             })}
-          </ul> : <p>Start with one record someone might need, like an insurance policy or a property deed.</p>}
+          </ul> : <FirstVaultSteps />}
           {metrics.totalAssets > records.length && <Link className={s.more} href="/dashboard/vault">View all {metrics.totalAssets} assets <ArrowRight size={16} aria-hidden /></Link>}
         </section>
         <section className={s.album} aria-labelledby="story-heading">

@@ -5,6 +5,7 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, MailOpen, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Callout } from "@/components/ui/callout";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatDateTime } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ function InvitationsContent() {
   const tokenFromUrl = params.get("token");
   const [invitations, setInvitations] = useState<InvitationView[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<"verify" | "retry" | null>(null);
 
   const [reloadKey, setReloadKey] = useState(0);
   const load = useCallback(() => setReloadKey((k) => k + 1), []);
@@ -34,12 +36,17 @@ function InvitationsContent() {
         if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
+          if (cancelled) return;
           setInvitations(data.invitations || []);
-        }
+          setLoadError(null);
+        } else setLoadError(res.status === 403 ? "verify" : "retry");
         setLoading(false);
       })
       .catch(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoadError("retry");
+          setLoading(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -61,7 +68,7 @@ function InvitationsContent() {
     }
     toast({
       kind: "success",
-      title: `Invitation ${payload.decision}ed`,
+      title: payload.decision === "accept" ? "Invitation accepted" : "Invitation declined",
     });
     await load();
   };
@@ -77,7 +84,12 @@ function InvitationsContent() {
         </p>
       </div>
 
-      {tokenFromUrl && (
+      {loadError && <Callout tone="warning" role="alert"
+        heading={loadError === "verify" ? "Verify your email to see invitations" : "Could not load invitations"}>
+        {loadError === "verify" && <p>Open the verification link in your email, then check again.</p>}
+        <Button type="button" variant="secondary" onClick={() => { setLoading(true); load(); }}>Check again</Button>
+      </Callout>}
+      {!loadError && tokenFromUrl && (
         <Card className="border-accent/40 bg-accent-soft flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">You have an estate invitation</p>
@@ -103,7 +115,7 @@ function InvitationsContent() {
         </Card>
       )}
 
-      {invitations.length === 0 ? (
+      {!loadError && (invitations.length === 0 ? (
         <EmptyState
           icon={<MailOpen className="w-5 h-5" />}
           title="No invitations found for your email"
@@ -161,7 +173,7 @@ function InvitationsContent() {
             </Card>
           ))}
         </div>
-      )}
+      ))}
     </div>
   );
 }

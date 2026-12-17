@@ -136,6 +136,11 @@ for (const theme of themes) {
     await expect(page.getByRole("searchbox", { name: "Search assets" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Unassigned/ })).toBeEnabled();
     await record("vault");
+    for (const route of ["legacy-messages", "beneficiaries", "verifiers"]) {
+      await openPage(page, "/dashboard/" + route);
+      await expect(page.locator("main form").first()).toBeVisible();
+      await record(route);
+    }
     const dynamic = await assetAndCard(page);
     await openPage(page, dynamic.card); await record("emergency-card");
     await demo(page, "simulate_missed_checkin");

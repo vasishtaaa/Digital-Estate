@@ -1,6 +1,9 @@
 "use client";
 
+import s from "../safety.module.css";
+
 import React, { useEffect, useMemo, useState } from "react";
+import { Select, SelectTrigger, SelectValue, SelectItem, SelectContent } from "@/components/ui/select";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -30,6 +33,9 @@ function formatSimulationTime(timestamp: number | null, unavailable: string): st
 
 function EmergencySimulator({ data }: { data: PlanSimulationData }) {
   const { t } = useAccessibility();
+  useEffect(() => {
+    if (window.location.hash === "#simulation") document.getElementById("simulation")?.scrollIntoView();
+  }, []);
   const eligibleBeneficiaries = data.beneficiaries.filter(
     (beneficiary) => beneficiary.status === "accepted" && beneficiary.hasAccount
   );
@@ -62,7 +68,7 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
       : graceExpiresAt + data.waitingPeriodHours * 3_600_000;
 
   return (
-    <Card className="space-y-5">
+    <Card id="simulation" className={s.simulation + " space-y-5"}>
       <div className="flex items-start gap-3">
         <FlaskConical className="mt-0.5 size-5 shrink-0 text-[var(--accent-hover)]" />
         <div>
@@ -80,24 +86,15 @@ function EmergencySimulator({ data }: { data: PlanSimulationData }) {
         >
           {t("simulateEmergencyFor")}
         </label>
-        <select
-          id="simulation-beneficiary"
-          value={beneficiaryId}
-          onChange={(event) => setBeneficiaryId(event.target.value)}
-          className="min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"
-        >
-          {data.beneficiaries.length === 0 && (
-            <option value="">{t("noBeneficiariesListed")}</option>
-          )}
-          {data.beneficiaries.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
+        <Select value={beneficiaryId} onValueChange={setBeneficiaryId} disabled={!data.beneficiaries.length}>
+          <SelectTrigger id="simulation-beneficiary"><SelectValue placeholder={t("noBeneficiariesListed")} /></SelectTrigger>
+          <SelectContent className="de-glass max-w-[calc(100vw-2rem)]">
+            {data.beneficiaries.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
 
-      <ol className="space-y-3">
+      <ol className={s.steps}>
         <li className="rounded-xl border border-[var(--border)] p-4">
           <p className="font-semibold">1. {t("normalOperation")} <span className="font-normal text-[var(--text-secondary)]">— {t("now")}</span></p>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -294,18 +291,18 @@ export default function TrustGraphPage() {
         : "rose";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("planIntelligenceTrustGraph")}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          {t("planIntelligenceDescription")}
-        </p>
-      </div>
-
+    <div className={s.page}>
+      <header className={s.heading}>
+        <div><p>{t("trustGraph")}</p><h1>{t("planIntelligenceTrustGraph")}</h1>
+          <div className="text-ink-muted">{t("planIntelligenceDescription")}</div>
+        </div>
+        {simulation && <a href="#simulation">{t("emergencySimulator")} <ArrowRight size={16} aria-hidden /></a>}
+      </header>
+      <section aria-label={t("interactiveTrustGraph")}>
+        <TrustGraphCanvas graph={graphWithIssues} heightClass={s.map} showMiniMap={false} />
+      </section>
       {planHealth && (
-        <section aria-labelledby="plan-health-heading" className="space-y-4">
+        <section aria-labelledby="plan-health-heading" className={s.health}>
           <Card className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -316,7 +313,7 @@ export default function TrustGraphPage() {
                   {t("planHealthDescription")}
                 </p>
               </div>
-              <Badge tone={scoreTone}>{planHealth.score} / 100</Badge>
+              <p className={s.score}>{planHealth.score} <small>/ 100</small></p>
             </div>
             <div
               role="progressbar"
@@ -379,10 +376,7 @@ export default function TrustGraphPage() {
         </section>
       )}
 
-      <section aria-label={t("interactiveTrustGraph")}>
-        <h2 className="mb-3 text-lg font-semibold">{t("trustGraph")}</h2>
-        <TrustGraphCanvas graph={graphWithIssues} heightClass="h-[620px]" />
-      </section>
+
 
       {simulation ? (
         <EmergencySimulator data={simulation} />

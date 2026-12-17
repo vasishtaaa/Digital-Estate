@@ -33,6 +33,25 @@ const steps: Array<{
   },
 ];
 
+export function FirstVaultSteps() {
+  const { easyMode, t } = useAccessibility();
+  if (easyMode) return <p>{t("wizardStepOneDescription")}</p>;
+
+  return (
+    <ol aria-label={t("wizardTitle")}>
+      {steps.map((item, index) => (
+        <li key={item.title}>
+          <Link href={item.href}>
+            <span aria-hidden className="font-mono text-sm text-accent">0{index + 1}</span>
+            <div><strong>{t(item.title)}</strong><small>{t(item.description)}</small></div>
+            <ArrowRight size={17} aria-hidden />
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function EasySetupWizard() {
   const { easyMode, t } = useAccessibility();
   const [step, setStep] = useState(0);
