@@ -35,7 +35,7 @@ UNION ALL
 SELECT role_name || ' cannot modify ' || relation,
   NOT has_any_column_privilege(role_name,relation,'INSERT')
     AND NOT has_any_column_privilege(role_name,relation,'UPDATE')
-    AND NOT has_any_column_privilege(role_name,relation,'DELETE')
+    AND NOT has_table_privilege(role_name,relation,'DELETE')
 FROM clients CROSS JOIN (VALUES ('public.estate_feature_records')) t(relation)
 UNION ALL
 SELECT signature || ' uses a restricted search path and role grants', COALESCE((
