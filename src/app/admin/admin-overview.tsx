@@ -256,7 +256,12 @@ export function AdminOverview({ readOnly }: { readOnly: boolean }) {
           {data.auditLogs.length === 0 && (
             <p className="text-xs text-[var(--text-secondary)]">No audit events to display.</p>
           )}
-          <div className="divide-y divide-[var(--border)] max-h-80 overflow-y-auto">
+          <div
+            role="group"
+            aria-label="Recent security audit events list"
+            tabIndex={0}
+            className="divide-y divide-[var(--border)] max-h-80 overflow-y-auto focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2"
+          >
             {data.auditLogs.slice(0, auditLimit).map((l) => (
               <div key={l.id} className="py-2 flex justify-between gap-2 text-xs">
                 <div className="min-w-0">

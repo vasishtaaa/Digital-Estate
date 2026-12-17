@@ -92,11 +92,10 @@ export async function getSanitizedPublicEmergencyCard(token: string): Promise<{
 } | null> {
   const card = await getDbRepo().getEmergencyCardByToken(token);
   if (!card?.is_active || card.revoked_at) return null;
-  const active = card.is_active && !card.revoked_at;
   const fieldsShown: string[] = [];
-  if (active && card.show_blood_group) fieldsShown.push("blood_group");
-  if (active && card.show_allergies) fieldsShown.push("allergies");
-  if (active && card.show_emergency_contacts) fieldsShown.push("emergency_contacts");
+  if (card.show_blood_group) fieldsShown.push("blood_group");
+  if (card.show_allergies) fieldsShown.push("allergies");
+  if (card.show_emergency_contacts) fieldsShown.push("emergency_contacts");
   await recordAuditEvent({
     estateId: card.estate_id,
     actorEmail: "anonymous",
@@ -104,11 +103,9 @@ export async function getSanitizedPublicEmergencyCard(token: string): Promise<{
     action: "emergency_card.public_access",
     resourceType: "emergency_card",
     resourceId: card.id,
-    status: active ? "success" : "denied",
-    metadata: { fieldsShown, active },
+    status: "success",
+    metadata: { fieldsShown, active: true },
   });
-
-  if (!active) return { active: false };
 
   return {
     active: true,

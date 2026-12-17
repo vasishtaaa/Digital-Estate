@@ -79,7 +79,7 @@ Modern households rely heavily on digital records, online financial portals, and
 
 - **Security:** Server-side RBAC on every API route, SQLite/PostgreSQL parameterized queries, file signature validation, sandboxed preview CSP headers, sliding-window rate limiting, and zero secret exposure in client bundles or logs.
 - **Reliability & Concurrency:** Transactional database locking (`BEGIN IMMEDIATE` in SQLite; `FOR UPDATE` RPCs in PostgreSQL) preventing race conditions during concurrent verification votes.
-- **Usability & Responsiveness:** Clean dark-first UI (`#09090B` / `#18181B` / `#10B981`) with light mode toggle, clear loading/empty/error states, and mobile-responsive drawer navigation.
+- **Usability & Responsiveness:** Clean dual-theme Crownstone palette (`#FAF7EF` / `#FFFEFA` / `#795013` light and `#000000` / `#141311` / `#EDCB8A` dark) with theme toggle, clear loading/empty/error states, and mobile-responsive drawer navigation.
 - **Maintainability & Portability:** Modular TypeScript services and dual-adapter repository supporting zero-config Local Evaluation Mode and Supabase Cloud PostgreSQL + Private Storage.
 
 ---

@@ -28,8 +28,15 @@ UNION ALL
 SELECT role_name || ' cannot read ' || relation,
   NOT has_any_column_privilege(role_name,relation,'SELECT')
 FROM clients CROSS JOIN (VALUES ('public.assets'),('public.legacy_messages'),
+  ('public.estate_feature_records'),
   ('public.beneficiary_estate_summary'),('public.beneficiary_asset_summary'),
   ('public.beneficiary_file_summary'),('public.beneficiary_message_summary')) t(relation)
+UNION ALL
+SELECT role_name || ' cannot modify ' || relation,
+  NOT has_any_column_privilege(role_name,relation,'INSERT')
+    AND NOT has_any_column_privilege(role_name,relation,'UPDATE')
+    AND NOT has_table_privilege(role_name,relation,'DELETE')
+FROM clients CROSS JOIN (VALUES ('public.estate_feature_records')) t(relation)
 UNION ALL
 SELECT signature || ' uses a restricted search path and role grants', COALESCE((
   SELECT 'search_path=""' = ANY(p.proconfig)
@@ -41,6 +48,14 @@ SELECT signature || ' uses a restricted search path and role grants', COALESCE((
 FROM (VALUES ('public.is_platform_admin()'),('public.is_estate_owner(uuid)'),
   ('public.is_accepted_beneficiary(uuid)'),('public.is_accepted_verifier(uuid)')) helpers(signature)
 UNION ALL
+SELECT signature || ' pins search_path and restricts client execution', COALESCE((
+  SELECT 'search_path=""' = ANY(p.proconfig)
+    AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
+    AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE')
+  FROM pg_proc p WHERE p.oid=to_regprocedure(signature)
+),false)
+FROM (VALUES ('public.set_updated_at()'),('public.prevent_audit_log_mutation()')) triggers(signature)
+UNION ALL
 SELECT 'owner constraint validated: ' || expected, EXISTS (
   SELECT 1 FROM pg_constraint WHERE conname=expected AND connamespace='public'::regnamespace AND convalidated
-) FROM (VALUES ('assets_estate_owner_fk'),('beneficiaries_estate_owner_fk'),('trusted_verifiers_estate_owner_fk')) t(expected);
+) FROM (VALUES ('assets_estate_owner_fk'),('beneficiaries_estate_owner_fk'),('trusted_verifiers_estate_owner_fk'),('estate_feature_records_estate_owner_fk'),('estate_feature_records_type_check')) t(expected);
