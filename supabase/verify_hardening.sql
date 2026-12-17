@@ -48,6 +48,14 @@ SELECT signature || ' uses a restricted search path and role grants', COALESCE((
 FROM (VALUES ('public.is_platform_admin()'),('public.is_estate_owner(uuid)'),
   ('public.is_accepted_beneficiary(uuid)'),('public.is_accepted_verifier(uuid)')) helpers(signature)
 UNION ALL
+SELECT signature || ' pins search_path and restricts client execution', COALESCE((
+  SELECT 'search_path=""' = ANY(p.proconfig)
+    AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
+    AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE')
+  FROM pg_proc p WHERE p.oid=to_regprocedure(signature)
+),false)
+FROM (VALUES ('public.set_updated_at()'),('public.prevent_audit_log_mutation()')) triggers(signature)
+UNION ALL
 SELECT 'owner constraint validated: ' || expected, EXISTS (
   SELECT 1 FROM pg_constraint WHERE conname=expected AND connamespace='public'::regnamespace AND convalidated
-) FROM (VALUES ('assets_estate_owner_fk'),('beneficiaries_estate_owner_fk'),('trusted_verifiers_estate_owner_fk')) t(expected);
+) FROM (VALUES ('assets_estate_owner_fk'),('beneficiaries_estate_owner_fk'),('trusted_verifiers_estate_owner_fk'),('estate_feature_records_estate_owner_fk'),('estate_feature_records_type_check')) t(expected);

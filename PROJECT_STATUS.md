@@ -8,7 +8,7 @@
 
 ## Completed Phases
 - [x] **Phase 1 — Foundation:** Next.js 16.4.6 + React 19.3.1 + TypeScript + Tailwind CSS v4 + original non-copyright SVG brand logo (`public/brand/`, `src/app/icon.svg`, `src/components/brand/logo.tsx`) + `.env.example`.
-- [x] **Phase 2 — Database & Auth:** 20 core PostgreSQL tables plus add-on demo, rate-limit, and feature tables with RLS and atomic RPCs (`001`–`008`), mirrored relational SQLite schema, registration, login, email verification, password recovery, TOTP MFA, session management, and rate limiting.
+- [x] **Phase 2 — Database & Auth:** 20 core PostgreSQL tables plus add-on demo, rate-limit, and feature tables with RLS and atomic RPCs (`001`–`009`), mirrored relational SQLite schema, registration, login, email verification, password recovery, TOTP MFA, session management, and rate limiting.
 - [x] **Phase 3 — Core Functionality:** Digital Vault across 11 asset categories, AES-256-GCM encrypted file upload/preview/download with magic-byte validation, beneficiary & verifier invitations, and per-asset View/Download permissions.
 - [x] **Phase 4 — Emergency Workflow:** Dead Man's Switch (`7/15/30/60/90/custom` intervals, grace periods, zero auto-release), private encrypted evidence, transactional Multi-Person Verification Engine, waiting period enforcement, owner cancellation, grant revocation, and trigger-protected append-only `audit_logs`.
 - [x] **Phase 5 — Advanced Features:** Scoped `@xyflow/react` DigitalEstate Trust Graph, rule-based 0–100 Estate Readiness Score, encrypted Personal Legacy Messages, Notifications + Dev Email Simulator, revocable QR Emergency Information Cards, and isolated University Demo Control Panel (`/demo`).
@@ -48,6 +48,7 @@ Apply in order from `supabase/migrations/`. Never skip the service-role restrict
 6. `006_security_hardening.sql`
 7. `007_reuse_deleted_email.sql`
 8. `008_phase_five_features.sql`
+9. `009_hardening_followup.sql`
 
 Validate historical rows using `supabase/tests/rls-hardening.md`, then require every check in `supabase/verify_hardening.sql` to pass on staging.
 
@@ -56,7 +57,7 @@ A rejection ends review only if the remaining eligible verifiers cannot meet the
 
 Local password hashes upgrade on successful login. Vault records carry a key ID and new encrypted files authenticate their record ID. Operators can migrate existing encrypted data with the key rotation utility.
 
-Asset metadata encryption, removal of direct authenticated asset reads, and Phase 5 features (`estate_feature_records` and emergency card visibility flags) require all migrations `001`–`008` in Supabase (`006_security_hardening.sql` and `008_phase_five_features.sql`).
+Asset metadata encryption, removal of direct authenticated asset reads, and Phase 5 features (`estate_feature_records` and emergency card visibility flags) require all migrations `001`–`009` in Supabase (`006_security_hardening.sql`, `008_phase_five_features.sql`, and `009_hardening_followup.sql`).
 
 Uploads now enforce byte limits while reading the request and reserve estate storage before saving encrypted files. Evidence uploads accept up to ten files per open request.
 

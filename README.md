@@ -103,7 +103,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 ## Connecting Supabase Cloud (Production)
 
 1. Create a Supabase project at [https://supabase.com](https://supabase.com).
-2. Run all eight required migrations in order inside the Supabase SQL Editor:
+2. Run all nine required migrations in order inside the Supabase SQL Editor:
    1. `supabase/migrations/001_schema.sql` — 20 core relational tables, constraints, and triggers (extended with `005` demo tables, `006` `rate_limits` and 4 summary views, and `008` `estate_feature_records`)
    2. `supabase/migrations/002_storage_and_rls.sql` — Private storage buckets (`vault-files`, `evidence-files`, `legacy-attachments`) and Row-Level Security policies
    3. `supabase/migrations/003_verification_engine.sql` — Transactional verification and waiting-period release RPC functions
@@ -112,6 +112,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
    6. `supabase/migrations/006_security_hardening.sql` — Server-only writes and workflow safeguards
    7. `supabase/migrations/007_reuse_deleted_email.sql` — Allow fresh signup after Auth deletion while preserving the old vault
    8. `supabase/migrations/008_phase_five_features.sql` — Emergency card preferences and estate feature records
+   9. `supabase/migrations/009_hardening_followup.sql` — Validate owner FKs, pin trigger search_path, and constrain feature records
 
    On staging, follow `supabase/tests/rls-hardening.md` to check historical data and validate constraints. Run `supabase/verify_hardening.sql` and require every row to pass before deploying. Never skip 004, which restricts voting and release to the service role.
 
@@ -137,7 +138,7 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
 │   │   └── validation/    # Zod request/input schemas
 │   ├── scripts/           # Local evaluation demo seed script
 │   └── types/             # TypeScript database and domain types
-├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–008)
+├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–009)
 └── tests/                 # Vitest unit/integration tests and Playwright E2E test suite
 ```
 
@@ -192,7 +193,7 @@ On a Vercel plan that supports hourly jobs, set `CHECKIN_SCHEDULER=vercel` in Pr
 Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires SMTP or Resend delivery credentials. Only development registration responses include a verification preview.
 
 ### Authenticator security
-Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply all required migrations (`001`–`008`, including `006_security_hardening.sql` and `008_phase_five_features.sql`) before using this version with Supabase.
+Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply all required migrations (`001`–`009`, including `006_security_hardening.sql`, `008_phase_five_features.sql`, and `009_hardening_followup.sql`) before using this version with Supabase.
 
 ### Emergency access decisions
 A rejection ends review only if the remaining eligible verifiers cannot meet the required approval count. Approval closes voting and starts the waiting period once. Release requires a current quorum and active permissions. Messages restricted to incapacity or death remain sealed for other emergencies. Cancellation and release are mutually exclusive.
