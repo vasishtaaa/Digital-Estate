@@ -114,15 +114,15 @@ check '#31' 'Malformed stored password hashes are rejected' run_tests tests/unit
 
 echo
 echo "=== Additional review findings ==="
-check 'N1' 'Permission revocation is scoped to the owning estate' has 'WHERE id = \? AND estate_id = \? AND revoked_at IS NULL' src/lib/db/repository-local.ts
-check 'N1' 'Supabase permission revocation is estate-scoped' has '\.eq\("id", id\)\.eq\("estate_id", estateId\)\.is\("revoked_at", null\)' src/lib/db/repository-supabase.ts
+check 'N1' 'Permission revocation is scoped to the owning estate' has 'WHERE id = \? AND estate_id = \? AND revoked_at IS NULL' src/lib/db/repository-local/participants.ts
+check 'N1' 'Supabase permission revocation is estate-scoped' has '\.eq\("id", id\)\.eq\("estate_id", estateId\)\.is\("revoked_at", null\)' src/lib/db/repository-supabase/participants.ts
 check 'N2' 'Estate-linked report authorization' run_named_test "$findings" 'requires ownership'
 check 'N3' 'Evidence downloads use the encoded filename helper' has 'downloadDisposition\(evidence\.original_filename\)' 'src/app/api/evidence/[evidenceId]/route.ts'
 check 'N4' 'Request API returns vote and evidence summaries' run_named_test "$findings" 'returns vote and evidence summaries'
 check 'N5' 'Emergency card indexing is blocked by the response policy' has 'X-Robots-Tag.*noindex' src/proxy.ts
 check 'N6' 'Legacy message and attachment reads are audited' has 'legacy_message\.(read|download|decrypt)' src/lib/services/legacy.ts
 check 'N6' 'Legacy attachments use shared storage reservation' has 'storeReservedUpload\(estate\.id,' src/lib/services/legacy.ts
-check 'N7' 'Invitation responses check pending state in the write' has "WHERE id=\? AND status='pending'" src/lib/db/repository-local.ts
+check 'N7' 'Invitation responses check pending state in the write' has "WHERE id=\? AND status='pending'" src/lib/db/repository-local/participants.ts
 check 'N8' 'Every API handler has a rate policy' run_tests tests/unit/route-policies.test.ts
 check 'N9' 'Notification links are validated before delivery or storage' run_named_test "$notifications" 'rejects unsafe notification destinations'
 check 'N9' 'Unsafe stored notification links stay out of the API' run_named_test "$findings" 'omits unsafe links'

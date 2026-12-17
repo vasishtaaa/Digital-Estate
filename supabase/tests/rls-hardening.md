@@ -1,6 +1,6 @@
 # Staging permission checks
 
-Use a disposable staging project after migrations 001–006. Set URL, ANON_KEY and JWT for an ordinary test user. Supply valid fixture JSON files named after each table, using another test estate and the current user as owner. Never point at production.
+Use a disposable staging project after migrations 001–008. Set URL, ANON_KEY and JWT for an ordinary test user. Supply valid fixture JSON files named after each table, using another test estate and the current user as owner. Never point at production.
 
 ```sh
 for table in trusted_verifiers beneficiaries assets; do

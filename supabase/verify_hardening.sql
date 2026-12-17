@@ -28,8 +28,15 @@ UNION ALL
 SELECT role_name || ' cannot read ' || relation,
   NOT has_any_column_privilege(role_name,relation,'SELECT')
 FROM clients CROSS JOIN (VALUES ('public.assets'),('public.legacy_messages'),
+  ('public.estate_feature_records'),
   ('public.beneficiary_estate_summary'),('public.beneficiary_asset_summary'),
   ('public.beneficiary_file_summary'),('public.beneficiary_message_summary')) t(relation)
+UNION ALL
+SELECT role_name || ' cannot modify ' || relation,
+  NOT has_any_column_privilege(role_name,relation,'INSERT')
+    AND NOT has_any_column_privilege(role_name,relation,'UPDATE')
+    AND NOT has_any_column_privilege(role_name,relation,'DELETE')
+FROM clients CROSS JOIN (VALUES ('public.estate_feature_records')) t(relation)
 UNION ALL
 SELECT signature || ' uses a restricted search path and role grants', COALESCE((
   SELECT 'search_path=""' = ANY(p.proconfig)
