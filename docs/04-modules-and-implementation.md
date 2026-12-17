@@ -51,8 +51,10 @@
 ### Module 13: QR Emergency Information Card (`/dashboard/emergency-card`, `/emergency-card/[token]`)
 - Generates QR codes (`qrcode`) pointing to a revocable random URL token displaying only explicit emergency contacts and medical notes—never vault contents.
 
-### Module 14: Isolated Demonstration Mode (`/demo`)
-- Provides 6 fictional personas (1 Owner, 2 Beneficiaries, 2 Verifiers, 1 Admin), 5 fictional assets with encrypted PDFs, simulated missed check-in / grace / waiting-period transitions, unauthorized access probe, and full demo reset. Hard-disabled when `NODE_ENV=production`.
+### Module 14: Administration, Delegation & Isolated Demonstration Mode (`/admin`, `/admin-login`, `/delegated/tasks`, `/demo`)
+- **System Admin Portal (`/admin`, `/admin-login`):** Platform account status, operational metrics, and misuse-report oversight without access to decrypted user vault attachments.
+- **Delegated Tasks View (`/delegated/tasks`):** Scoped read-only view for active delegates without vault, file, or payment access.
+- **Isolated Demo (`/demo`):** Provides 6 fictional personas (1 Owner, 2 Beneficiaries, 2 Verifiers, 1 Admin), 5 fictional assets with encrypted PDFs, simulated missed check-in / grace / waiting-period transitions, unauthorized access probe, and full demo reset. Hard-disabled outside development/test and when Supabase is configured.
 
 ---
 
