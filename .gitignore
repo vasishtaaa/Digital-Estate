@@ -47,5 +47,7 @@ next-env.d.ts
 /supabase/.temp/
 
 # Local test and agent state directories
+VAULT_MLKEM_PRIVATE_KEY
+VAULT_SEALED_RING
 /.vitest/
 /.code-in/

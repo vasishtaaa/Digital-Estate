@@ -202,7 +202,7 @@ A rejection ends review only if the remaining eligible verifiers cannot meet the
 
 The server can read historical key IDs from `VAULT_ENCRYPTION_KEYS` and uses `VAULT_ENCRYPTION_KEY_ID` for new writes. Single-key installations continue to work. See the [rotation procedure](docs/05-security-testing-and-conclusions.md#rotating-vault-keys) before changing keys. Local users sign in again after this upgrade and after 24 hours of inactivity. Local sessions expire seven days after sign-in.
 
-Optional [ML-KEM-768 vault key protection](docs/sealed-vault.md) wraps the existing key ring for storage and recovery without changing file encryption.
+[ML-KEM-768 vault key protection](docs/sealed-vault.md) is on security hold. Offline recovery tests are available. No sealed release is approved.
 
 Asset descriptions, institutions and masked references are encrypted on write. Existing assets migrate when edited.
 

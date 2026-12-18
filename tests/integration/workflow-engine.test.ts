@@ -1,6 +1,8 @@
 import { auditIntegrity } from "@/lib/services/audit";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { backup, DatabaseSync } from "node:sqlite";
 import { sealVaultRing } from "@/lib/security/vault-envelope";
+import { approveFixture } from "../vault-fixture";
 import { readVaultKeys } from "@/lib/security/env-validation";
 import fs from "node:fs";
 import os from "node:os";
@@ -53,6 +55,7 @@ beforeAll(() => {
   process.env.DIGITALESTATE_DB_PATH = path.join(tempDir, "test.db");
   process.env.DIGITALESTATE_STORAGE_PATH = path.join(tempDir, "storage");
   vi.stubEnv("VAULT_REQUIRE_SEALED", undefined);
+  vi.stubEnv("VAULT_GENERATION", undefined);
   vi.stubEnv("VAULT_SEALED_RING", undefined);
   vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", undefined);
   vi.stubEnv("VAULT_ENCRYPTION_KEYS", undefined);
@@ -64,6 +67,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   resetLocalDbConnectionForTests();
   if (tempDir && fs.existsSync(tempDir)) {
@@ -384,15 +388,81 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     });
 
     // Migrate an existing estate without changing the original key or its ID.
-    const { rotateKeys } = await import("@/scripts/rotate-keys");
+    const { rotateKeys, verifyRecovery } = await import("@/scripts/rotate-keys");
     const { publicKey, privateKey } = generateKeyPairSync("ml-kem-768");
     const ring = { original: process.env.VAULT_ENCRYPTION_KEY, next: randomBytes(32).toString("hex") };
     vi.stubEnv("VAULT_SEALED_RING", sealVaultRing(JSON.stringify(ring), publicKey));
     vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", privateKey.export({ type: "pkcs8", format: "der" }).toString("base64"));
     vi.stubEnv("VAULT_REQUIRE_SEALED", "true");
     vi.stubEnv("VAULT_ENCRYPTION_KEY", undefined);
+    approveFixture(publicKey, JSON.stringify(ring), "original");
     expect(await rotateKeys()).toBe(0);
+
+    // Capture the trusted inventory independently of the staging restore.
+    const inventory = await verifyRecovery();
+    expect(inventory.records).toBeGreaterThan(2);
+    expect(inventory.signed).toBeGreaterThan(0);
+    const sourceDb = process.env.DIGITALESTATE_DB_PATH!;
+    const sourceStorage = process.env.DIGITALESTATE_STORAGE_PATH!;
+    const snapshot = path.join(tempDir, "backup.db");
+    const stage = path.join(tempDir, "restored.db");
+    const stagedStorage = path.join(tempDir, "restored-storage");
+    await backup(getLocalDb(), snapshot);
+    fs.cpSync(sourceStorage, path.join(tempDir, "backup-storage"), { recursive: true });
+    fs.copyFileSync(snapshot, stage);
+    fs.cpSync(path.join(tempDir, "backup-storage"), stagedStorage, { recursive: true });
+    resetLocalDbConnectionForTests();
+    process.env.DIGITALESTATE_DB_PATH = stage;
+    process.env.DIGITALESTATE_STORAGE_PATH = stagedStorage;
+    try {
+      expect(await verifyRecovery(inventory.digest)).toEqual(inventory);
+      const restored = new DatabaseSync(stage);
+      const file = restored.prepare("SELECT storage_bucket, storage_path FROM asset_files LIMIT 1").get() as Record<string, string>;
+      restored.close();
+      const blob = path.join(stagedStorage, file.storage_bucket, file.storage_path);
+      const saved = fs.readFileSync(blob);
+      fs.writeFileSync(blob, saved.subarray(1));
+      await expect(verifyRecovery(inventory.digest)).rejects.toThrow();
+      fs.writeFileSync(blob, saved);
+      await expect(verifyRecovery("0".repeat(64))).rejects.toThrow(/inventory mismatch/);
+      expect(await verifyRecovery(inventory.digest)).toEqual(inventory);
+      vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "next");
+      approveFixture(publicKey, JSON.stringify(ring), "next", 2);
+      const stagingDb = getLocalDb();
+      stagingDb.exec("CREATE TEMP TRIGGER interrupt_rotation BEFORE UPDATE ON verification_evidence BEGIN SELECT RAISE(ABORT, 'staging interruption'); END");
+      await expect(rotateKeys()).rejects.toThrow(/staging interruption/);
+      expect(stagingDb.prepare("SELECT id FROM asset_files WHERE encryption_key_id='next'").get()).toBeTruthy();
+      expect((await verifyRecovery()).records).toBe(inventory.records);
+      stagingDb.exec("DROP TRIGGER interrupt_rotation");
+      expect(await rotateKeys()).toBeGreaterThan(0);
+      expect((await verifyRecovery()).signed).toBe(inventory.signed);
+      vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "original");
+      approveFixture(publicKey, JSON.stringify(ring), "original", 3);
+      expect(await rotateKeys()).toBeGreaterThan(0);
+      expect(await rotateKeys()).toBe(0);
+      expect((await verifyRecovery()).records).toBe(inventory.records);
+      const corrupted = getLocalDb();
+      corrupted.prepare("INSERT INTO audit_logs (id,actor_email,actor_role,action,resource_type,resource_id,status,metadata_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("unsigned-fixture", "test", "system", "test", "asset", "fixture", "success", "{}", new Date().toISOString());
+      await expect(verifyRecovery()).rejects.toThrow(/audit verification/);
+    } finally {
+      resetLocalDbConnectionForTests();
+      process.env.DIGITALESTATE_DB_PATH = sourceDb;
+      process.env.DIGITALESTATE_STORAGE_PATH = sourceStorage;
+    }
+    expect(await verifyRecovery(inventory.digest)).toEqual(inventory);
     vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "next");
+    await expect(rotateKeys()).rejects.toThrow(/authenticate/);
+    approveFixture(publicKey, JSON.stringify(ring), "next", 4);
+    const db = getLocalDb();
+    const profile = db.prepare("SELECT id FROM profiles WHERE mfa_pending_secret_encrypted IS NULL LIMIT 1").get() as { id: string };
+    const setPending = db.prepare("UPDATE profiles SET mfa_pending_secret_encrypted=? WHERE id=?");
+    setPending.run("invalid-fixture", profile.id);
+    const changes = () => db.prepare("SELECT total_changes() AS count").get();
+    const before = changes();
+    await expect(rotateKeys()).rejects.toThrow(/authentication factor/);
+    expect(changes()).toEqual(before);
+    setPending.run(null, profile.id);
     expect(await rotateKeys()).toBeGreaterThan(0);
     expect(await rotateKeys()).toBe(0);
 
@@ -622,6 +692,8 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const { decryptBuffer } = await import("@/lib/security/crypto");
     const { getEncryptedBlob } = await import("@/lib/storage/private-storage");
     const prior = Object.fromEntries(readVaultKeys());
+    vi.restoreAllMocks();
+    vi.stubEnv("VAULT_GENERATION", undefined);
     vi.stubEnv("VAULT_REQUIRE_SEALED", undefined);
     vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", undefined);
     vi.stubEnv("VAULT_SEALED_RING", undefined);
@@ -636,6 +708,8 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const plain = decryptBuffer(bytes, file.encryption_iv, file.encryption_auth_tag,
       `vault:${file.estate_id}:${file.asset_id}`, file.encryption_key_id, file.id);
     expect(plain.subarray(0, 5).toString()).toBe("%PDF-");
+    await expect(rotateKeys()).rejects.toThrow(/audit verification/);
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ ...prior, active }));
     expect(await rotateKeys()).toBe(0);
   });
 });

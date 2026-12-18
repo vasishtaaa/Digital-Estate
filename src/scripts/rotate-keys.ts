@@ -1,14 +1,18 @@
 import { encryptMetadata, decryptMetadata, metadataFields } from "@/lib/security/asset-metadata";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { getStorageBuckets, isSupabaseConfigured } from "@/lib/config";
-import { getLocalDb } from "@/lib/db/local-db";
+import { DatabaseSync } from "node:sqlite";
+import { getLocalDb, resolveSqliteDbPath } from "@/lib/db/local-db";
 import { decryptBuffer, decryptText, encryptBuffer, encryptText, packMfaSecret, unpackMfaSecret } from "@/lib/security/crypto";
 import { getActiveKeyId, readVaultKeys } from "@/lib/security/env-validation";
 import { getEncryptedBlob, putEncryptedBlob } from "@/lib/storage/private-storage";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { auditIntegrity } from "@/lib/services/audit";
+import { mapAuditLog } from "@/lib/db/mappers";
 
 type Row = Record<string, string | null> & { id: string };
 const columns = {
+  audit_logs: "id,estate_id,actor_id,actor_email,actor_role,action,resource_type,resource_id,status,metadata_json,ip_address,created_at",
   assets: "id,estate_id,description,institution_name,masked_reference,metadata_encrypted,updated_at",
   asset_files: "id,estate_id,asset_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id",
   verification_evidence: "id,estate_id,access_request_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id",
@@ -18,7 +22,7 @@ const columns = {
 type Table = keyof typeof columns;
 
 // Read fixed-size pages and update only when the previously read encryption fields still match.
-async function page(table: Table, after: string | undefined): Promise<Row[]> {
+async function page(table: Table, after: string | undefined, reader?: DatabaseSync): Promise<Row[]> {
   if (isSupabaseConfigured()) {
     let query = createSupabaseAdminClient().from(table).select(columns[table]).order("id").limit(100);
     if (after) query = query.gt("id", after);
@@ -26,7 +30,7 @@ async function page(table: Table, after: string | undefined): Promise<Row[]> {
     if (error) throw error;
     return data as unknown as Row[];
   }
-  return getLocalDb().prepare(`SELECT ${columns[table]} FROM ${table} WHERE id>? ORDER BY id LIMIT 100`)
+  return (reader ?? getLocalDb()).prepare(`SELECT ${columns[table]} FROM ${table} WHERE id>? ORDER BY id LIMIT 100`)
     .all(after ?? "") as Row[];
 }
 
@@ -47,7 +51,14 @@ async function save(table: Table, row: Row, patch: Record<string, string>) {
   throw new Error("The record changed during rotation. Retry with writers paused.");
 }
 
-async function rotateRow(table: Table, row: Row) {
+async function rotateRow(table: Table, row: Row, verifyOnly: boolean) {
+  if (table === "audit_logs") {
+    const metadata = typeof row.metadata_json === "string" ? JSON.parse(row.metadata_json) : row.metadata_json;
+    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) throw new Error("Invalid audit metadata.");
+    const status = auditIntegrity(mapAuditLog(row));
+    if (status !== "verified") throw new Error("Historical audit verification failed.");
+    return false;
+  }
   const active = getActiveKeyId();
   const patch: Record<string, string> = {};
   if (table === "assets") {
@@ -55,34 +66,41 @@ async function rotateRow(table: Table, row: Row) {
     const activePrefix = "enc:v1:" + Buffer.from(active).toString("base64url") + ".";
     for (const field of metadataFields) {
       const plain = decryptMetadata(row.estate_id!, row.id, field, row[field]!);
-      if (!row[field]!.startsWith(activePrefix)) Object.assign(patch, encryptMetadata(row.estate_id!, row.id, { [field]: plain }));
+      if (!verifyOnly && !row[field]!.startsWith(activePrefix)) Object.assign(patch, encryptMetadata(row.estate_id!, row.id, { [field]: plain }));
     }
   } else if (table === "profiles") {
     for (const column of ["mfa_secret_encrypted", "mfa_pending_secret_encrypted"]) {
       const packed = row[column];
       if (!packed) continue;
       const secret = unpackMfaSecret(packed, row.id);
-      if (packed.split(".")[3] !== Buffer.from(active).toString("base64url")) patch[column] = packMfaSecret(secret, row.id);
+      if (!verifyOnly && packed.split(".")[3] !== Buffer.from(active).toString("base64url")) patch[column] = packMfaSecret(secret, row.id);
     }
   } else {
     const legacy = table === "legacy_messages";
-    if (legacy && (row.body_key_id !== active || !row.body_iv?.startsWith("r1:"))) {
+    if (legacy && (verifyOnly || row.body_key_id !== active || !row.body_iv?.startsWith("r1:"))) {
       const context = "legacy:" + row.estate_id;
       const plain = decryptText(row.encrypted_body!, row.body_iv!, row.body_auth_tag!, context, row.body_key_id!, row.id);
-      const enc = encryptText(plain, context, row.id);
-      Object.assign(patch, { encrypted_body: enc.ciphertextBase64, body_iv: enc.iv, body_auth_tag: enc.authTag, body_key_id: enc.keyId });
+      if (!verifyOnly) {
+        const enc = encryptText(plain, context, row.id);
+        Object.assign(patch, { encrypted_body: enc.ciphertextBase64, body_iv: enc.iv, body_auth_tag: enc.authTag, body_key_id: enc.keyId });
+      }
     }
     const path = legacy ? "attachment_storage_path" : "storage_path";
     const prefix = legacy ? "attachment_" : "encryption_";
     const oldPath = row[path];
     const iv = row[prefix + "iv"];
     const key = row[prefix + "key_id"];
-    if (oldPath && (key !== active || !iv?.startsWith("r1:"))) {
+    if (!oldPath && (!legacy || key || iv || row[prefix + "auth_tag"])) throw new Error("Missing encrypted blob path.");
+    if (oldPath && (verifyOnly || key !== active || !iv?.startsWith("r1:"))) {
       const bucket = legacy ? getStorageBuckets().legacy : row.storage_bucket!;
       const context = legacy ? "legacy-file:" + row.estate_id : table === "asset_files"
         ? `vault:${row.estate_id}:${row.asset_id}` : `evidence:${row.estate_id}:${row.access_request_id}`;
       const old = await getEncryptedBlob(bucket, oldPath);
       const plain = decryptBuffer(old, iv!, row[prefix + "auth_tag"]!, context, key!, row.id);
+      if (verifyOnly) {
+        plain.fill(0);
+        return false;
+      }
       const enc = encryptBuffer(plain, context, row.id);
       const nextPath = `${row.estate_id}/${row.id}/${randomUUID()}.enc`;
       await putEncryptedBlob(bucket, nextPath, enc.ciphertext);
@@ -93,25 +111,56 @@ async function rotateRow(table: Table, row: Row) {
       if (!legacy) patch.sha256_checksum = enc.checksum;
     }
   }
-  if (!Object.keys(patch).length) return false;
+  if (verifyOnly || !Object.keys(patch).length) return false;
   await save(table, row, patch);
   return true;
 }
 
-export async function rotateKeys() {
+async function scan(verifyOnly: boolean, reader?: DatabaseSync) {
   if (!process.env.VAULT_ENCRYPTION_KEYS && !process.env.VAULT_SEALED_RING) {
     throw new Error("Configure the full key ring before rotation.");
   }
   readVaultKeys();
   let changed = 0;
+  const hash = createHash("sha256").update("DigitalEstate/recovery/v1");
+  let records = 0;
+  let signed = 0;
   for (const table of Object.keys(columns) as Table[]) {
+    if (!verifyOnly && table === "audit_logs") continue;
     let cursor: string | undefined;
     for (;;) {
-      const rows = await page(table, cursor);
+      const rows = await page(table, cursor, reader);
       if (!rows.length) break;
-      for (const row of rows) if (await rotateRow(table, row)) changed++;
+      for (const row of rows) {
+        if (await rotateRow(table, row, verifyOnly)) changed++;
+        if (verifyOnly) {
+          if (table === "audit_logs") signed++;
+          else if (table === "profiles" ? row.mfa_secret_encrypted || row.mfa_pending_secret_encrypted :
+            table !== "assets" || row.metadata_encrypted) records++;
+          hash.update(JSON.stringify([table, columns[table].split(",").map(key => row[key])]));
+        }
+      }
       cursor = rows[rows.length - 1].id;
     }
   }
-  return changed;
+  if (verifyOnly && !records) throw new Error("Recovery contains no encrypted records.");
+  return { changed, records, signed, digest: hash.digest("hex") };
+}
+
+export async function verifyRecovery(expectedDigest?: string) {
+  // The ordinary SQLite connection runs migrations and creates missing databases.
+  const reader = isSupabaseConfigured() ? undefined : new DatabaseSync(resolveSqliteDbPath(), { readOnly: true });
+  try {
+    const { records, signed, digest } = await scan(true, reader);
+    if (expectedDigest !== undefined && expectedDigest !== digest) throw new Error("Recovery inventory mismatch.");
+    return { records, signed, digest };
+  } finally {
+    reader?.close();
+  }
+}
+
+export async function rotateKeys() {
+  // Operators must pause writers across both passes. Row guards still apply on save.
+  await verifyRecovery();
+  return (await scan(false)).changed;
 }
