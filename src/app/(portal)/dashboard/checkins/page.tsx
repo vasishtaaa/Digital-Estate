@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import s from "../safety.module.css";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -14,7 +15,6 @@ import { ArrowRight } from "lucide-react";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Section } from "@/components/ui/section";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import type { CheckinHistoryItem, CheckinSettings } from "@/types/database";
 
@@ -106,7 +106,7 @@ export default function CheckinsPage() {
         <Link href="/dashboard/verifiers">Your trusted verifiers <ArrowRight size={16} aria-hidden /></Link>
       </header>
       {error && <Callout tone="danger" role="alert">{error}{!workspace && <Button type="button" variant="secondary" onClick={() => { setError(""); setLoad((current) => current + 1); }}>Try again</Button>}</Callout>}
-      {!workspace && !error && <Skeleton className="h-72" />}
+      {!workspace && !error && <RouteLoader />}
       {workspace && <div className={s.checkLayout}>
         <div className={s.checkMain}>
         <CheckInRing dueAt={settings?.next_checkin_due_at} intervalDays={settings?.interval_days}

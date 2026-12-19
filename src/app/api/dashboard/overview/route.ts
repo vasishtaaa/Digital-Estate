@@ -30,7 +30,6 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
     permissions,
     checkinSettings,
     requests,
-    emergencyCard,
     auditLogs,
   ] = await Promise.all([
     repo.listAssetsByEstate(estate.id),
@@ -40,7 +39,6 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
     repo.listAssetPermissionsByEstate(estate.id),
     repo.getCheckinSettingsByEstate(estate.id),
     repo.listAccessRequestsByEstate(estate.id),
-    repo.getEmergencyCardByEstate(estate.id),
     repo.listAuditLogs({ estateId: estate.id, limit: 12 }),
   ]);
 
@@ -51,7 +49,6 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
     permissions,
     verifiers,
     checkinSettings,
-    emergencyCard,
   });
 
   const categoryCounts = new Map<string, number>();

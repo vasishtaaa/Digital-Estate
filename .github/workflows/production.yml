@@ -9,9 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check production landing and login pages
+      - name: Check production landing, login and registration pages
         run: |
-          for path in / /login; do
+          for path in / /login /register; do
             curl --fail --silent --show-error --location --max-time 20 --retry 3 --retry-all-errors "https://digital-estate-nu.vercel.app$path" -o page.html
             grep -qi 'DigitalEstate' page.html
           done

@@ -1,11 +1,12 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import panel from "@/app/(portal)/role.module.css";
 import layout from "@/app/(portal)/dashboard/safety.module.css";
 
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Clock3, HandHeart } from "lucide-react";
-import { Card, Skeleton } from "@/components/ui/primitives";
+import { Card } from "@/components/ui/primitives";
 import { useAccessibility } from "@/components/providers/accessibility-provider";
 import { localeForLanguage } from "@/i18n/format";
 
@@ -52,7 +53,7 @@ export default function DelegatedTasksPage() {
     };
   }, []);
 
-  if (loading) return <Skeleton className="h-72 w-full" />;
+  if (loading) return <RouteLoader />;
 
   return (
     <div className={layout.page}>

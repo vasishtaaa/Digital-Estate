@@ -1,8 +1,9 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import { useEffect, useState } from "react";
 import { Activity, Database, Search, ShieldAlert, ShieldCheck, Users } from "lucide-react";
-import { Badge, Button, Skeleton } from "@/components/ui/primitives";
+import { Badge, Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { ConfirmedAction } from "@/components/estate/confirmed-action";
 import { formatBytes, formatDateTime } from "@/lib/utils";
@@ -99,7 +100,7 @@ export function AdminOverview({ readOnly }: { readOnly: boolean }) {
     }, `Report updated: ${status}`);
   };
 
-  if (!result) return <div role="status" aria-label="Loading admin overview"><Skeleton className="h-64 w-full" /></div>;
+  if (!result) return <RouteLoader />;
 
   if ("error" in result) {
     return (

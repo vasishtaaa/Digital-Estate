@@ -15,14 +15,13 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
   if (!estate) return jsonError("Forbidden.", 403);
 
   const repo = getDbRepo();
-  const [assets, beneficiaries, permissions, verifiers, checkinSettings, emergencyCard] =
+  const [assets, beneficiaries, permissions, verifiers, checkinSettings] =
     await Promise.all([
       repo.listAssetsByEstate(estate.id),
       repo.listBeneficiariesByEstate(estate.id),
       repo.listAssetPermissionsByEstate(estate.id),
       repo.listVerifiersByEstate(estate.id),
       repo.getCheckinSettingsByEstate(estate.id),
-      repo.getEmergencyCardByEstate(estate.id),
     ]);
 
   const report = calculateEstateReadiness({
@@ -32,7 +31,6 @@ export const GET = withRateLimit("default.read", async (auth, req: NextRequest) 
     permissions,
     verifiers,
     checkinSettings,
-    emergencyCard,
   });
 
   const input = { assets, beneficiaries, permissions, verifiers, checkinSettings };

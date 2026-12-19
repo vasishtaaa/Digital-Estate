@@ -1,0 +1,50 @@
+.surface, .cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--ink-muted);
+  font: 500 .95rem/1.5 var(--de-sans);
+}
+.surface, .cover {
+  min-height: min(52svh, 34rem);
+  gap: 1.25rem;
+  background: var(--bg);
+}
+.cover {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse closest-side, var(--accent-soft), transparent), var(--bg);
+}
+.dial {
+  position: relative;
+  width: 6rem;
+  aspect-ratio: 1;
+  color: var(--accent);
+}
+.ticks, .orbit, .center { position: absolute; inset: 0; border-radius: 50%; }
+.ticks {
+  background: repeating-conic-gradient(currentColor 0 1deg, transparent 1deg 6deg);
+  mask-image: radial-gradient(closest-side, transparent 89%, black 90% 99%, transparent 100%);
+  opacity: .6;
+}
+.orbit {
+  inset: 9%;
+  background: conic-gradient(from 45deg, transparent 12%, currentColor 48%, transparent 48.5% 62%, currentColor 99%, transparent);
+  mask-image: radial-gradient(closest-side, transparent 95%, black 96% 99%, transparent);
+}
+.center {
+  inset: 16%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, var(--accent-soft), transparent 70%), var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .15), var(--shadow-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .surface, .cover { animation: appear 220ms ease-out both; }
+  .ticks { animation: spin 22s linear infinite reverse; }
+  .orbit { animation: spin 1.7s linear infinite; }
+}
+@keyframes appear { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(1turn); } }

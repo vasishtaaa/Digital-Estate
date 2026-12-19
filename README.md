@@ -67,14 +67,13 @@ Every transition across roles writes to trigger-protected, append-only `audit_lo
 
 - **Encrypted Digital Vault (11 Asset Categories):** Organize bank references, insurance policies, investments, property deeds, liabilities, business records, recovery instructions, legal/personal files, and letters. Files and sensitive asset metadata use server-side `AES-256-GCM` with 12-byte random IVs, per-context `HKDF-SHA256` subkeys, `SHA-256` checksums, byte-capped uploads (`20 MB`), extension/MIME/magic-byte validation, and optional ClamAV scanning (`CLAMAV_HOST`).
 - **Role-Isolated Workspaces:**
-  - **Owner Portal (`/dashboard`):** Vault, Beneficiaries, Trusted Verifiers, Interactive Trust Graph (`@xyflow/react`), Readiness Score (`0–100`), Safety Check-ins, Emergency Requests, Legacy Messages, Emergency Card, Notifications, Activity Logs, and Account Settings.
+  - **Owner Portal (`/dashboard`):** Vault, Beneficiaries, Trusted Verifiers, Interactive Trust Graph (`@xyflow/react`), Readiness Score (`0–100`), Safety Check-ins, Emergency Requests, Legacy Messages, Notifications, Activity Logs, and Account Settings.
   - **Beneficiary Portal (`/beneficiary`):** Estate assignments overview, emergency access submission, encrypted evidence upload (up to 10 files per open request), status tracking, and time-limited document access.
   - **Trusted Verifier Console (`/verifier`):** Evidence review, quorum voting (`approve`, `reject`, `request_more_evidence`), and audit history without unrestricted vault browsing.
   - **Delegated Tasks (`/delegated/tasks`):** Time-boxed operational task checklist visible only while owner delegation is active.
   - **System Administrator (`/admin`):** Operational telemetry, account status controls, and misuse reports with zero standard UI path to decrypt private user documents.
 - **Periodic Safety Check-Ins (Dead Man's Switch):** Configurable `7`, `15`, `30`, `60`, `90`-day, or custom intervals with scheduled hourly reminders (`/api/cron/checkins`), grace periods, and zero automatic file release.
 - **Encrypted Personal Legacy Messages:** Conditional letters with encrypted text and attachments restricted to emergency release rules (`upon_emergency_grant`, `upon_incapacity_or_death`, etc.).
-- **Revocable QR Emergency Contact Cards:** Random-token public endpoints (`/emergency-card/[token]`) revealing only owner-chosen emergency contacts, allergies, or blood group while blocking search engine indexing (`X-Robots-Tag: noindex`).
 - **Accessibility & Localization:** Built with `English`, `తెలుగు` (Telugu), and `हिन्दी` (Hindi) translations, an **Easy mode** toggle for larger typography and targets, Crownstone light/dark contrast verification (`182` automated WCAG contrast checks), and Playwright `@axe-core/playwright` accessibility coverage.
 - **Isolated Demo Mode (`/demo`):** Interactive multi-role walkthrough sandbox for local evaluation only — automatically blocked with HTTP `403` whenever `NODE_ENV=production` or cloud credentials are active.
 

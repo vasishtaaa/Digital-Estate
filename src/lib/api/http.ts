@@ -111,16 +111,15 @@ const policies = {
   "auth.register": [10, minute],
   "auth.confirm": [10, 15 * minute],
   "auth.reset": [10, minute],
-  "emergency-card:public": [30, minute],
   cron: [120, minute],
 } as const;
 
 type Policy = keyof typeof policies;
-type PublicPolicy = Extract<Policy, `public.${string}` | `auth.${string}` | "emergency-card:public" | "cron">;
+type PublicPolicy = Extract<Policy, `public.${string}` | `auth.${string}` | "cron">;
 type Session = NonNullable<Awaited<ReturnType<typeof getCurrentSession>>>;
 
 function byIp(name: Policy): name is PublicPolicy {
-  return name.startsWith("public.") || name.startsWith("auth.") || name === "cron" || name === "emergency-card:public";
+  return name.startsWith("public.") || name.startsWith("auth.") || name === "cron";
 }
 
 export function withRateLimit<P extends Policy, Args extends unknown[]>(

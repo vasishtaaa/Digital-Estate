@@ -2,6 +2,7 @@
 @import "../styles/tokens.css";
 @import "../styles/materials.css";
 @import "@xyflow/react/dist/style.css";
+@import "../styles/interaction.css";
 
 @theme static inline {
   --color-bg: var(--bg);
@@ -42,10 +43,18 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:has(#plan-heading) { scroll-behavior: smooth; }
+  html, .de-sidebar-nav { scroll-behavior: smooth; }
+  ::view-transition { pointer-events: none; }
   ::view-transition-old(root), ::view-transition-new(root) {
-    animation-duration: var(--dur-2);
-    animation-timing-function: ease-out;
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-new(root) {
+    animation: theme-reveal 680ms cubic-bezier(.32,.08,.18,1) both;
+  }
+  @keyframes theme-reveal {
+    from { clip-path: circle(0 at var(--theme-origin, center)); }
+    to { clip-path: circle(var(--theme-radius, 142%) at var(--theme-origin, center)); }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -134,14 +143,7 @@ html { scroll-padding-block: 5rem; }
   pointer-events: none;
   overflow: hidden;
 }
-.estate-track {
-  height: 3px;
-  width: 9rem;
-  background: var(--accent-soft);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.estate-track::after, .estate-route-progress::after {
+.estate-route-progress::after {
   content: "";
   display: block;
   height: 100%;
@@ -150,21 +152,10 @@ html { scroll-padding-block: 5rem; }
   background: var(--accent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .estate-loader svg { animation: estate-breathe 1.6s ease-in-out infinite alternate; }
-  .estate-loader .estate-keystone { animation: estate-settle 420ms ease-out; }
-  .estate-arrival { animation: estate-reveal 320ms ease-out; }
-  .estate-track::after, .estate-route-progress::after {
+  .estate-route-progress::after {
     animation: estate-sweep 1.15s ease-in-out infinite;
   }
 }
-@keyframes estate-reveal {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes estate-breathe {
-  to { filter: drop-shadow(0 0 12px var(--accent-soft)); }
-}
-@keyframes estate-settle { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes estate-sweep { from { transform: translateX(-105%); } to { transform: translateX(255%); } }
 
 .easy-mode { font-size: 112.5%; }

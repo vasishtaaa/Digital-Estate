@@ -13,7 +13,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { TrustGraphCanvas } from "@/components/trust-graph/trust-graph-canvas";
-import { Badge, Card, Skeleton } from "@/components/ui/primitives";
+import GraphLoading from "./loading";
+import { Badge, Card } from "@/components/ui/primitives";
 import type { TrustGraphData } from "@/lib/services/trust-graph";
 import type {
   PlanHealth,
@@ -271,7 +272,7 @@ export default function TrustGraphPage() {
     };
   }, [graph, intelligence]);
 
-  if (loading) return <Skeleton className="h-[600px] w-full" />;
+  if (loading) return <GraphLoading />;
   if (error || !graphWithIssues) {
     return (
       <Card>

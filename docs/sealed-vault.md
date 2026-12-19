@@ -2,7 +2,7 @@
 
 **Security hold.** No release is approved in [vault-policy.ts](../src/lib/security/vault-policy.ts). This build also refuses sealed operation in production even with a pin. Keep production unchanged. Leave the sealed variables, generation and flag absent on existing plaintext installations. Even empty entries count as present. The server rejects sealed inputs without explicit opt-in and rejects opt-in without an independently reviewed release.
 
-Check the offline integrity evidence with `npm run vault:verify-dependencies`. The [review report](pqc-security-review.md) lists the scope of this check and remaining release conditions.
+Run `npm run vault:pqc:check` to verify the offline dependency snapshot and run the vault unit and integration suites using test fixtures. Passing these checks does not authorize production activation. The [review report](pqc-security-review.md) lists the scope of this check and remaining release conditions.
 
 This optional server feature protects a copy of the vault key ring during storage or transfer when the recipient private key is kept separate. Existing records, audit signatures and key IDs remain unchanged. File encryption continues to use AES-256-GCM. Transport security, authentication and public sharing are unchanged.
 

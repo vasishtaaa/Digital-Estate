@@ -1,0 +1,244 @@
+.modal {
+  --steel: conic-gradient(from 14deg, #343333, #868782 6%, #ddd9c9 10%, #605f59 16%, #252524 25%, #565652 33%, #b8b5a9 41%, #333331 49%, #706f69 57%, #e9e5d8 61%, #777772 66%, #252626 74%, #4d4c49 83%, #cbc8bd 91%, #343333);
+  --brushed: repeating-radial-gradient(circle, #ffffff0c 0 .5px, #0002 .8px 1.25px, transparent 1.5px 2.5px);
+  --brass: conic-gradient(from 22deg, #6c4724, #f8d98e, #86562b 23%, #f9deab 39%, #875a29 54%, #ffedba 65%, #af7933 77%, #ffe4a8 91%, #6c4724);
+  --size: min(70vw, 49dvh, 26rem);
+  --duration: 2400ms;
+  --lens: calc(var(--size) * 3);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+}
+.modal::backdrop { background: transparent; }
+:global(html):has(.modal[open]) { overflow: hidden; }
+.stage, .camera, .rim, .door, .wheel, .hub, .back {
+  display: grid;
+  place-items: center;
+}
+.stage { position: absolute; inset: 0; perspective: var(--lens); }
+.camera {
+  width: var(--size);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  transform: translateY(-15%) rotateX(12deg) rotateY(-16deg);
+}
+.rim, .door { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.rim {
+  border-radius: 50%;
+  box-shadow: 0 0 0 150vmax var(--bg);
+}
+.rim::before, .rim::after, .tunnel, .back, .face, .dial, .axle, .wheel, .hub, .wheel span, .ray, .hinge {
+  position: absolute;
+  border-radius: 50%;
+}
+.rim::before, .rim::after {
+  content: "";
+  inset: 0;
+}
+.rim::before {
+  background: var(--brushed), var(--steel);
+  mask: radial-gradient(closest-side, transparent 79%, black 79.5%);
+  box-shadow: inset 0 2px 2px #fffa, inset 0 -5px 4px #000b;
+}
+.rim::after {
+  pointer-events: none;
+  background: radial-gradient(closest-side, transparent 81%, #090908 81.5%, #cdb993 82%, transparent 82.6% 85%, #090909 85.4%, #eee4c7 86%, #15131077 86.6% 95%, #191817 95.3%, #e1d4b8 95.8%, transparent 96.3%);
+  box-shadow: 0 2px 0 #73716b, 0 5px 0 #24221f, 0 8px 0 #46443f, 0 12px 1px #141414, 0 23px 25px #0008, 0 0 80px var(--accent-soft);
+}
+.tunnel {
+  inset: 9%;
+  background: radial-gradient(closest-side, transparent 40%, #060606aa 69%, #181817 70%, #514735 71%, #080807 72% 80%, #786749 81%, #181817 82% 88%, #090907 89%, #494238 91%, #080807 92%);
+  box-shadow: inset 0 0 0 3px #171512, inset 0 0 0 5px #615443, inset 0 0 16px 8px #060504;
+}
+.tunnel::after {
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border-radius: inherit;
+  background: radial-gradient(closest-side, #181613, #080807);
+}
+.ray { inset: 0; }
+.rivet {
+  position: absolute;
+  top: 3.5%;
+  left: 48.6%;
+  width: 2.8%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ccc4ac, #4b4943 45%, #111 46% 56%, #b2aa97 58%, #3b3831);
+  box-shadow: 0 0 0 1px #161513, 0 1px 1px 1px #fff6, inset 0 1px 1px #fff5;
+  transform: translateZ(1px);
+}
+.door { width: 80%; height: 80%; transform-origin: 0 50%; }
+.face, .back {
+  inset: 0;
+  background: var(--brushed), radial-gradient(ellipse at 35% 12%, #ffffff1c, #040405ba 84%), var(--steel);
+  box-shadow: inset 0 0 0 2px #141310, inset 0 0 0 4px #b49b70, inset 0 0 0 7px #151310, inset 0 0 24px 7px #000a, 0 6px 14px #0009;
+  backface-visibility: hidden;
+}
+.face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 8%, #ffffed40 30%, transparent 55%, #0006);
+  opacity: .4;
+}
+.edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(#716856, #262522 25%, #968a75 45%, #27231f 74%, #544b3d);
+}
+.edge:nth-child(5n) { background: #24221e; }
+.back { transform: translateZ(-23px) rotateY(180deg); }
+.back span {
+  position: absolute;
+  width: 87%;
+  height: 6%;
+  background: linear-gradient(#aba694, #4a4945 38%, #181815);
+  box-shadow: 0 2px 4px #0008;
+}
+.back::after {
+  content: "";
+  position: absolute;
+  inset: 25%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #141415 25%, transparent 26% 76%, #111 77% 83%, transparent 84%), var(--brushed), var(--steel);
+  box-shadow: 0 3px 8px #000b;
+}
+.bolt, .guide {
+  position: absolute;
+  left: 45%;
+  top: -3%;
+  width: 10%;
+  height: 18%;
+  border-radius: 12%;
+  background: linear-gradient(90deg, #302d27, #d5cdbc 24%, #827d74 48%, #302e2a 90%, #767268);
+  box-shadow: inset 0 1px 1px #fff7, 0 2px 4px #050403;
+}
+.guide {
+  top: 5%;
+  left: 43.6%;
+  width: 12.8%;
+  height: 8%;
+  background: linear-gradient(90deg, #151412, #807b70 10%, #33322e 34%, #1c1a18 90%, #666259);
+  border-block: 1px solid #b8a479;
+}
+.dial {
+  inset: 13%;
+  background: radial-gradient(closest-side, #121212 62%, #57544b 63%, #131313 65% 98%, #ac966d 99%);
+  box-shadow: 0 0 0 2px #181713, 0 0 0 4px #999387, 0 7px 15px 5px #000a;
+  color: #f5deb1;
+  text-align: center;
+  font: 500 calc(var(--size) * .028)/1 var(--de-mono);
+}
+.dial::before {
+  content: "";
+  position: absolute;
+  inset: 2%;
+  border-radius: inherit;
+  background: repeating-conic-gradient(#eed3a1 0 .65deg, transparent .8deg 3.6deg);
+  mask: radial-gradient(closest-side, transparent 89%, black 90%);
+}
+.dial .ray { inset: 9%; }
+.axle {
+  inset: 38%;
+  background: var(--steel);
+  box-shadow: 0 7px 12px #000a;
+  transform: translateZ(6px);
+}
+.wheel {
+  inset: 27%;
+  transform: translateZ(16px);
+  background: var(--brushed), var(--steel);
+  box-shadow: inset 0 1px 1px #fff9, 0 2px 0 #635f55, 0 4px 0 #292720, 0 10px 10px #000b;
+}
+.wheel::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #37332d, #0d0d0d);
+  box-shadow: inset 0 5px 10px #000, 0 1px 1px #fffb;
+}
+.wheel span {
+  width: 95%;
+  height: 7%;
+  border-radius: 1rem;
+  background: linear-gradient(#7a5226, #fce4ac 26%, #98703e 58%, #412a12);
+  box-shadow: 0 2px 3px #000a;
+}
+.hub {
+  --accent: #f3cf89;
+  inset: 39%;
+  transform: translateZ(20px);
+  background: radial-gradient(closest-side, #25231e 76%, #0c0a08 78%, transparent 82%), var(--brass);
+  box-shadow: 0 3px 6px #000a;
+}
+.hub span, .hub svg { width: 70%; height: auto; justify-content: center; }
+.hinge {
+  left: 7%;
+  top: 31%;
+  height: 17%;
+  width: 7%;
+  transform: translateZ(3px);
+  border-radius: 18%;
+  background: linear-gradient(transparent 15%, #201c16 16% 18%, transparent 19% 80%, #201c16 81% 83%, transparent 84%), linear-gradient(90deg,#282421,#dfd3bd 30%,#49443d 90%);
+  box-shadow: 0 3px 6px #000a;
+}
+.hinge:last-child { top: 52%; }
+.caption {
+  position: absolute;
+  top: calc(50% + var(--size) * .35 + 2rem);
+  width: 100%;
+  text-align: center;
+}
+.caption span { font: 460 clamp(2rem, 4vw, 3rem)/1.1 var(--de-editorial); letter-spacing: -.04em; }
+.caption p { margin: .55rem 1rem; font: 500 .95rem/1.5 var(--de-sans); color: var(--ink-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .modal[data-direction="in"] { animation: appear 220ms ease-out both; }
+  .modal[data-direction="in"][data-ready="false"] .dial { animation: seek 2s ease-in-out infinite alternate; }
+  .modal:is([data-ready="true"], [data-direction="out"]) {
+    & .camera { animation: travel var(--duration) both; }
+    & .door { animation: swing var(--duration) both; }
+    & .face::after { animation: glint var(--duration) both; }
+    & .wheel { animation: turn var(--duration) both; }
+    & .bolt { animation: release var(--duration) both; }
+    & .tunnel::after { animation: reveal var(--duration) both; }
+    & .caption { animation: title var(--duration) both; }
+  }
+  .modal[data-direction="out"] {
+    --duration: 2200ms;
+    & .camera, & .door, & .face::after, & .wheel, & .bolt, & .tunnel::after, & .caption { animation-direction: reverse; }
+  }
+}
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes seek { to { box-shadow: 0 0 0 2px #181713, 0 0 0 4px #c8aa71, 0 0 22px 5px #edc47b55; } }
+@keyframes turn { 0% { rotate: 0deg; } 26%, 100% { rotate: 120deg; } }
+@keyframes release { 0%, 12% { transform: none; } 28%, 100% { transform: translateY(65%); } }
+@keyframes swing {
+  0%, 25% { transform: rotateY(0); animation-timing-function: cubic-bezier(.38,.02,.25,1); }
+  69%, 100% { transform: rotateY(-111deg); }
+}
+@keyframes glint { 0%, 25% { opacity: .4; } 39% { opacity: .95; } 52%, 100% { opacity: 0; } }
+@keyframes title {
+  0%, 16% { opacity: 1; transform: translateY(0); }
+  35%, 100% { opacity: 0; transform: translateY(1.5rem); }
+}
+@keyframes reveal { 0%, 52% { opacity: 1; } 88%, 100% { opacity: 0; } }
+/* Move along the camera axis. Perspective makes the near rim pass faster than the recessed opening. */
+@keyframes travel {
+  0%, 12% { transform: translate3d(0,-15%,0) rotateX(12deg) rotateY(-16deg); animation-timing-function: ease-in-out; }
+  49% { transform: translate3d(0,0,0) rotateX(0deg) rotateY(0deg); animation-timing-function: cubic-bezier(.38,0,.38,1); }
+  100% { transform: translate3d(0,0,calc(var(--lens) * .95)) rotateX(0deg) rotateY(0deg); }
+}

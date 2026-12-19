@@ -2,6 +2,8 @@
 
 import { useAccessibility } from "@/components/providers/accessibility-provider";
 import type { Language } from "@/i18n/messages";
+import { SlidersHorizontal } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { cn } from "@/lib/utils";
 
 export function AccessibilityControls({ className }: { className?: string }) {
@@ -35,5 +37,19 @@ export function AccessibilityControls({ className }: { className?: string }) {
         <span className="font-medium">{t("easyMode")}</span>
       </label>
     </div>
+  );
+}
+
+export function AccessibilityMenu({ className }: { className?: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger aria-label="Language and easy mode" title="Language and easy mode"
+        className={cn("grid size-11 place-items-center rounded-full border border-line text-ink-muted hover:bg-accent-soft hover:text-accent data-[state=open]:text-accent", className)}>
+        <SlidersHorizontal size={18} aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent align="end" aria-label="Language and easy mode">
+        <AccessibilityControls className="flex-col items-stretch gap-1 text-sm [&>label]:justify-between [&>label:last-child]:flex-row-reverse" />
+      </PopoverContent>
+    </Popover>
   );
 }

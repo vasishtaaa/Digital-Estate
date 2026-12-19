@@ -1,12 +1,13 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TranslatedText } from "@/components/ui/translated-text";
 import { AccountAccess } from "@/components/layout/account-access";
 import styles from "@/components/layout/account-access.module.css";
-import { Button, FieldLabel, Input, Skeleton } from "@/components/ui/primitives";
+import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { Callout } from "@/components/ui/callout";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useToast } from "@/components/providers/toast-provider";
@@ -84,7 +85,7 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <AccountAccess mode="login" heading={<TranslatedText name="resetHeading" />} description="Choose a new password for your vault.">
-      <Suspense fallback={<Skeleton className="h-40" />}>
+      <Suspense fallback={<RouteLoader />}>
         <ResetPasswordForm />
       </Suspense>
       <div className={styles.register}>

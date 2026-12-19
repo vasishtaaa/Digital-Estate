@@ -1,9 +1,10 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, FileLock2, ShieldCheck, UserPlus } from "lucide-react";
-import { Button, FieldLabel, Input, Skeleton } from "@/components/ui/primitives";
+import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { Badge } from "@/components/ui/badge";
 import { Callout } from "@/components/ui/callout";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -76,7 +77,7 @@ export function PeopleWorkspace({ role }: { role: Role }) {
   if (failed) return <Callout tone="danger" role="alert" heading="Couldn’t load your people">
     <Button onClick={refresh} variant="secondary">Try again</Button>
   </Callout>;
-  if (!data) return <Skeleton className="h-80 w-full" />;
+  if (!data) return <RouteLoader />;
 
   const { people, required, permissions, assets, estateId } = data;
   const eligible = people.filter(active);

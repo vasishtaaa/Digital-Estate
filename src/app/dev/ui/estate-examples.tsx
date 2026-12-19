@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { AssetCard } from "@/components/estate/asset-card";
 import { AuditTimeline } from "@/components/estate/audit-timeline";
 import { CheckInRing } from "@/components/estate/check-in-ring";
-import { EmergencyCardView } from "@/components/estate/emergency-card-view";
 import { EstateStatusRail } from "@/components/estate/estate-status-rail";
 import { EvidenceList } from "@/components/estate/evidence-list";
 import { PersonCard } from "@/components/estate/person-card";
@@ -88,11 +87,6 @@ export function EstateExamples() {
           actor_role: "owner", action: "checkin.confirmed", resource_type: "estate", resource_id: "",
           status: "success", metadata_json: { status: "active" }, ip_address: null,
         }]} />
-      </Section>
-
-      <Section aria-labelledby="emergency-example">
-        <h2 id="emergency-example">Emergency card</h2>
-        <EmergencyCardView preview card={{ preferredName: "Mira Roy", emergencyContactName: "Arjun Roy", bloodGroup: "O+", emergencyContactPhone: "+1 555 0100", updatedAt: submitted }} />
       </Section>
     </>
   );

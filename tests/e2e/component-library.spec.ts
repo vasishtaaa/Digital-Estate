@@ -1,22 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-test("admin entry keeps its shield and label together across themes", async ({ page }, info) => {
+test("standard sign-in omits the administrator entry", async ({ page }, info) => {
   for (const width of [360, 1360]) {
     await page.setViewportSize({ width, height: 850 });
     await page.emulateMedia({ colorScheme: width === 360 ? "light" : "dark", reducedMotion: "reduce" });
     await page.goto("/login");
     await page.evaluate(() => document.fonts.ready);
     const entry = page.getByRole("link", { name: "Sign in as admin" });
-    await expect(entry).toHaveAttribute("href", "/admin-login");
-    const offset = await entry.evaluate((link) => {
-      const icon = link.querySelector("svg")!.getBoundingClientRect();
-      const label = document.createRange();
-      label.selectNodeContents(link.lastChild!);
-      const text = label.getBoundingClientRect();
-      return Math.abs(icon.top + icon.height / 2 - text.top - text.height / 2);
-    });
-    expect(offset).toBeLessThan(3);
-    await page.screenshot({ path: info.outputPath(`login-${width}.png`) });
+    await expect(entry).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`login-${width}.png`), caret: "initial" });
   }
 });
 

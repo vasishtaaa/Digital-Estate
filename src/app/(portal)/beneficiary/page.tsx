@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import panel from "@/app/(portal)/role.module.css";
 import layout from "@/app/(portal)/dashboard/safety.module.css";
 
@@ -22,7 +23,6 @@ import {
   EmptyState,
   FieldLabel,
   Select,
-  Skeleton,
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
@@ -288,7 +288,7 @@ export default function BeneficiaryPortalPage() {
     <p>We couldn’t load your estates and requests.</p>
     <Button type="button" onClick={() => { setLoading(true); load(); }}>Try again</Button>
   </div>;
-  if (loading) return <Skeleton className="h-96 w-full" />;
+  if (loading) return <RouteLoader />;
 
   return (
     <div className={layout.page}>

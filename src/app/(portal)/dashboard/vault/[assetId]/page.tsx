@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import s from "../vault.module.css";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -20,7 +21,6 @@ import {
   Card,
   FieldLabel,
   Input,
-  Skeleton,
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
@@ -146,7 +146,7 @@ export default function AssetDetailsPage() {
   };
 
   if (loading) {
-    return <Skeleton className="h-96 w-full" />;
+    return <RouteLoader />;
   }
 
   if (!asset) {

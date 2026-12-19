@@ -4,8 +4,8 @@ import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { loginDestination } from "@/lib/login-destination";
 import { useRouter, useSearchParams } from "next/navigation";
-import { WorkspaceLoader } from "@/components/layout/workspace-loader";
-import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { WorkspaceLoader } from "@/components/layout/session-vault";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { AccountAccess } from "@/components/layout/account-access";
 import { Button, FieldLabel, Input } from "@/components/ui/primitives";
 import { useAccessibility } from "@/components/providers/accessibility-provider";
@@ -82,14 +82,12 @@ export default function LoginPage() {
   return (
     <>
       {(loading || opening) && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-[var(--bg)]">
-          <WorkspaceLoader label={opening ? "Signed in. Opening your workspace..." : mfaStep ? "Verifying your code" : "Signing you in"} />
-        </div>
+        <WorkspaceLoader opening={opening} label={opening ? "Signed in. Opening your workspace…" : mfaStep ? "Verifying your code" : "Signing you in"} />
       )}
       <AccountAccess
-        mode="login"
+        mode="personal"
         busy={loading || opening}
-        heading={mfaStep ? "Verify your sign-in" : t("signIn")}
+        heading={mfaStep ? "Verify your sign-in" : invited ? t("signIn") : t("welcomeBack")}
         description={mfaStep
           ? "Enter the six-digit code from your authenticator app."
           : invited ? "Sign in with the email address that received your invitation." : t("signInDescription")}
@@ -105,20 +103,23 @@ export default function LoginPage() {
 
           <div>
             <FieldLabel htmlFor="email">{t("emailAddress")}</FieldLabel>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setConfirmationRequired(false);
-                setError(null);
-              }}
-              placeholder="name@example.com"
-              disabled={mfaStep}
-            />
+            <div className={styles.credential}>
+              <Mail size={18} aria-hidden />
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setConfirmationRequired(false);
+                  setError(null);
+                }}
+                placeholder="name@example.com"
+                disabled={mfaStep}
+              />
+            </div>
           </div>
 
           <div>
@@ -133,7 +134,8 @@ export default function LoginPage() {
                 {t("forgotPassword")}
               </Link>
             </div>
-            <div className="relative">
+            <div className={styles.credential}>
+              <LockKeyhole size={18} aria-hidden />
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
@@ -154,7 +156,6 @@ export default function LoginPage() {
                 disabled={mfaStep}
               >
                 {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
-                {showPassword ? "Hide" : "Show"}
               </button>
             </div>
           </div>
@@ -179,16 +180,11 @@ export default function LoginPage() {
           <Button type="submit" className={styles.submit} disabled={loading}>
             {loading ? "Authenticating..." : mfaStep ? "Verify & Sign In" : language === "en" ? "Sign In" : t("signInSubmit")} <ArrowRight size={18} aria-hidden />
           </Button>
-          {!mfaStep && (
-            <Link href="/admin-login" className={styles.admin}>
-              <ShieldCheck size={16} aria-hidden /> Sign in as admin
-            </Link>
-          )}
         </form>
 
         <div className={styles.register}>
           <p>
-            New to DigitalEstate?{" "}
+            {t("newToDigitalEstate")}{" "}
             <Link href={invited ? "/register?next=/invitations/accept" : "/register"} className={styles.inlineLink}>
               {t("createAccount")}
             </Link>

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { checkpointDigest, openApprovedRing } from "@/lib/security/vault-envelope";
+import { checkpointDigest, openApprovedRing, releaseDigest, retainedKeys } from "@/lib/security/vault-envelope";
 
 it("requires trusted recipient and source, verifies offline recovery and produces an inert proposal", () => {
   const root = mkdtempSync(join(tmpdir(), "de-pqc-test-"));
@@ -44,13 +44,30 @@ it("requires trusted recipient and source, verifies offline recovery and produce
       return spawnSync(process.execPath, ["scripts/check-vault-release.mjs", join(output, "proposal.json"),
         join(output, "candidate.sha256"), successor], { env: { NODE_ENV: "test", SystemRoot: process.env.SystemRoot }, encoding: "utf8" });
     };
-    const next = { ...pin, digest: randomBytes(32).toString("hex"), generation: 2 };
+    // Rehearse the second generation without installing an approval or checkpoint.
+    const rotated = join(root, "rotated");
+    const ring = { a: source, b: randomBytes(32).toString("hex") };
+    delete env.VAULT_ENCRYPTION_KEY;
+    env.VAULT_ENCRYPTION_KEYS = JSON.stringify(ring);
+    env.VAULT_ENCRYPTION_KEY_ID = "b";
+    expect(run("seal", join(recovery, "recipient.pem"), rotated).status).toBe(0);
+    const rotatedFile = join(rotated, "VAULT_SEALED_RING");
+    expect(run("verify", privateFile, rotatedFile).status).toBe(0);
+    const rotatedEnvelope = readFileSync(rotatedFile, "utf8");
+    const next = {
+      scope: "test" as const,
+      generation: 2,
+      retained: retainedKeys(new Map(Object.entries(ring)), pin),
+      digest: releaseDigest("test", 2, "b", env.VAULT_RECIPIENT_SHA256!, rotatedEnvelope),
+    };
     expect(transition(next).stdout).toContain(checkpointDigest(next));
     for (const invalid of [pin, { ...next, generation: 3 }, { ...next, scope: "preview" },
       { ...next, retained: [["a", "0".repeat(64)]] }]) {
       expect(transition(invalid).status).toBe(1);
     }
     const secret = readFileSync(privateFile, "utf8");
+    const recovered = JSON.parse(openApprovedRing(rotatedEnvelope, secret, "b", "test", "2", next));
+    expect(recovered.a === ring.a && recovered.b === ring.b).toBe(true);
     const envelope = readFileSync(envelopeFile, "utf8");
     const json = openApprovedRing(envelope, secret, "a", "test", "1", pin);
     expect(JSON.parse(json).a === source).toBe(true);

@@ -46,7 +46,7 @@
   align-items: start;
 }
 .checkLayout > *, .review > *, .health > * { min-width: 0; }
-.guide, .pass, .checkMain > section {
+.guide, .checkMain > section {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   padding: var(--gap);
@@ -58,14 +58,31 @@
 .intervals { gap: .55rem; margin: 1.25rem 0; }
 .intervals label {
   margin: 0;
-  padding: .65rem;
-  border: 1px solid var(--line-strong);
-  border-radius: .6rem;
+  padding: .85rem;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--surface);
+  font-weight: 550;
   cursor: pointer;
 }
-.intervals label:hover { background: var(--surface-muted); }
+.intervals label:hover { background: var(--surface-muted); border-color: var(--line-strong); }
 .intervals label:has(:checked) { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
-.intervals input, .editor input[type="checkbox"] { width: 1.15rem; height: 1.15rem; flex: none; }
+.intervals input { width: 1.1rem; height: 1.1rem; flex: none; }
+@media (forced-colors: none) {
+  .intervals input { appearance: none; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--surface); }
+  .intervals input:checked { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface); }
+}
+.ruleFields > div { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: .55rem; }
+.ruleFields input {
+  border-radius: .8rem;
+  padding: .8rem 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+}
+.ruleFields input:focus { box-shadow: 0 0 0 4px var(--accent-soft); }
+.ruleFields p { margin-top: 0; line-height: 1.5; }
 .saveBar {
   display: flex;
   gap: .5rem;
@@ -77,7 +94,6 @@
   padding: .65rem;
   border-radius: 1rem;
 }
-.editor .saveBar { position: static; }
 .saveBar p { flex: 1 1 10rem; }
 .tabs { border-radius: .95rem; padding: .35rem; }
 .tabs button { flex: 1 0 auto; border: 0; border-radius: .65rem; padding: .4rem .75rem; }
@@ -85,19 +101,23 @@
 .tabs span { margin-left: .3rem; font-variant-numeric: tabular-nums; }
 .review article { padding: var(--gap); }
 .review article > ol > li { flex: 1 0 max-content; }
-.editor fieldset > div { margin-block: 1.25rem; }
-.editor label:has(input) { cursor: pointer; }
-.pass {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.2rem;
-  text-align: center;
-  border-top: 3px solid var(--accent);
+.graphPlaceholder {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  min-height: clamp(20rem, 60svh, 48rem);
+  background: radial-gradient(ellipse, var(--accent-soft), transparent 70%);
+  color: var(--accent);
 }
-.pass img { outline: 1px solid var(--accent); outline-offset: .3rem; margin-block: .5rem; max-width: 100%; height: auto; }
-.pass a { font-size: .95rem; min-height: 44px; }
-.pass h3 { font-size: 1rem; }
+.graphPlaceholder svg { width: min(100%, 32rem); }
+.graphPlaceholder path { opacity: .55; stroke-dasharray: 6 5; }
+@media (prefers-reduced-motion: no-preference) {
+  .graphPlaceholder path { animation: trace 1s linear infinite; }
+  .graphPlaceholder circle { animation: pulse 1.2s ease-in-out infinite alternate; }
+  .intervals label { transition: background-color 160ms, border-color 160ms, color 160ms; }
+}
+@keyframes trace { to { stroke-dashoffset: -33; } }
+@keyframes pulse { to { fill: var(--accent); } }
 .health { grid-template-columns: 1fr 1.6fr; align-items: stretch; }
 .score { color: var(--accent); font-variant-numeric: lining-nums; }
 .score small { font: 500 1rem var(--font-sans); color: var(--ink-muted); letter-spacing: normal; }
@@ -113,7 +133,6 @@
 }
 @container (max-width: 920px) {
   .checkLayout, .review, .health { grid-template-columns: minmax(0, 1fr); }
-  .pass { width: 100%; }
   .map { height: 27rem; }
 }
 @container (max-width: 600px) {

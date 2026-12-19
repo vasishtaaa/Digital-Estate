@@ -16,7 +16,6 @@ const { requireApiAuth, getOwnerEstate, requireEstateOwner, repo } = vi.hoisted(
       listAssetPermissionsByEstate: list(),
       getCheckinSettingsByEstate: lookup(),
       listAccessRequestsByEstate: list(),
-      getEmergencyCardByEstate: lookup(),
       listNotificationsByUser: list(),
       listAuditLogs: list(),
     },

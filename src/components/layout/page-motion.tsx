@@ -12,12 +12,32 @@ function NavigationMotion() {
 
   useEffect(() => {
     const root = document.documentElement;
+    let anchor = Math.max(0, window.scrollY);
+    let compact = false;
+    const onScroll = () => {
+      const y = Math.max(0, window.scrollY);
+      // Measure from the last change of direction to ignore small trackpad reversals.
+      anchor = compact ? Math.max(anchor, y) : Math.min(anchor, y);
+      const next = compact ? y > 24 && anchor - y < 10 : y > 64 && y - anchor > 16;
+      if (next === compact) return;
+      compact = next;
+      anchor = y;
+      root.toggleAttribute("data-island-compact", compact);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      root.removeAttribute("data-island-compact");
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    const root = document.documentElement;
     const stop = () => {
       window.clearTimeout(timeout.current);
       root.removeAttribute("data-navigating");
     };
     const start = () => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       root.setAttribute("data-navigating", "");
       window.clearTimeout(timeout.current);
       timeout.current = window.setTimeout(stop, 5000);
@@ -74,8 +94,8 @@ function NavigationMotion() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const content =
       document.querySelector("main") ?? document.getElementById("estate-content");
-    const animation = content?.animate([{ opacity: 0.74 }, { opacity: 1 }], {
-      duration: 220,
+    const animation = content?.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+      duration: 320,
       easing: "cubic-bezier(.2,.75,.25,1)",
     });
     return () => animation?.cancel();

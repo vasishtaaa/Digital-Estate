@@ -119,3 +119,17 @@
   .clock small { font-size: .68rem; }
   .people li, .records li a { gap: .7rem; }
 }
+
+@media (hover: hover) and (pointer: fine) {
+  .dashboard :is(.safety, .album, .people):hover {
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+    box-shadow: var(--shadow-2);
+  }
+  .records li a:hover, .people li:hover { background: linear-gradient(90deg, transparent, var(--accent-soft), transparent); }
+  @media (prefers-reduced-motion: no-preference) {
+    .safety, .album, .people { transition: border-color 200ms, box-shadow 200ms; }
+    .avatar, .records li svg:last-child { transition: transform 180ms var(--ease); }
+    .people li:hover .avatar { transform: scale(1.08); }
+    .records li a:hover svg:last-child { transform: translateX(3px); }
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import panel from "@/app/(portal)/role.module.css";
 import layout from "@/app/(portal)/dashboard/safety.module.css";
 
@@ -7,7 +8,7 @@ import { TranslatedText } from "@/components/ui/translated-text";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, MailOpen, X } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState } from "@/components/ui/primitives";
 import { Callout } from "@/components/ui/callout";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatDateTime } from "@/lib/utils";
@@ -87,7 +88,7 @@ function InvitationsContent() {
     }
   };
 
-  if (loading) return <Skeleton className="h-64 w-full" />;
+  if (loading) return <RouteLoader />;
 
   return (
     <div className={layout.page}>
@@ -200,7 +201,7 @@ function InvitationsContent() {
 
 export default function AcceptInvitationsPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+    <Suspense fallback={<RouteLoader />}>
       <InvitationsContent />
     </Suspense>
   );

@@ -7,7 +7,7 @@ import { ThemeControl } from "./theme-control";
 import styles from "./account-access.module.css";
 
 type AccountAccessProps = {
-  mode: "login" | "register";
+  mode: "personal" | "login" | "register";
   heading: ReactNode;
   description: string;
   children: ReactNode;
@@ -15,9 +15,9 @@ type AccountAccessProps = {
 };
 
 export function AccountAccess({ mode, heading, description, children, busy }: AccountAccessProps) {
-  const register = mode === "register";
+  const centered = mode !== "login";
   const brand = (
-    <Link href="/" className={styles.brand}>
+    <Link href="/" className={styles.brand} aria-label={centered ? "Home" : undefined}>
       <DigitalEstateLogo />
       <span className="sr-only"> home</span>
     </Link>
@@ -31,24 +31,24 @@ export function AccountAccess({ mode, heading, description, children, busy }: Ac
         <AccessibilityControls />
       </div>
       <ThemeControl />
-      <Link href="/" className={styles.back}><ArrowLeft size={16} aria-hidden />Home</Link>
+      {!centered && <Link href="/" className={styles.back}><ArrowLeft size={16} aria-hidden />Home</Link>}
     </div>
   );
   return (
     <div className={styles.page} inert={busy}>
       <a className={styles.skip} href="#main">Skip to form</a>
-      <main id="main" className={styles.layout}>
-        <aside aria-hidden="true" className={register ? styles.album : styles.seal}>
-          {register && <p>For the people<br /><em>you love.</em></p>}
-        </aside>
+      <main id="main" className={styles.layout} data-mode={mode}>
+        {centered ? <div className={styles.toolbar}>{brand}{tools}</div> : (
+          <aside aria-hidden="true" className={styles.seal} />
+        )}
         <div className={styles.formSide}>
           <div className={styles.panel}>
-            {brand}
+            {centered ? <div className={styles.medallion} aria-hidden /> : brand}
             <h1>{heading}</h1>
             <p className={styles.intro}>{description}</p>
             {children}
           </div>
-          {tools}
+          {!centered && tools}
         </div>
       </main>
     </div>

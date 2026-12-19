@@ -1,5 +1,111 @@
 import { expect, test } from "@playwright/test";
 
+test("island follows theme and expands on hover or upward scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1290, height: 600 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+  expect((await page.request.post("/api/demo", { data: { action: "reset" } })).ok()).toBeTruthy();
+  await page.goto("/dashboard");
+  await expect(page.getByText("Open vault", { exact: true }).first()).toBeVisible();
+  const bar = page.getByRole("banner");
+  const width = () => bar.evaluate(el => el.getBoundingClientRect().width);
+  const full = await width();
+  expect(full).toBeGreaterThan(0.95 * await page.locator("main").evaluate(el => el.clientWidth));
+  const tint = () => bar.evaluate(el => getComputedStyle(el).backgroundColor);
+  const light = await tint();
+  await bar.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect.poll(tint).not.toBe(light);
+  await page.mouse.move(650, 440);
+  await page.mouse.wheel(0, 250);
+  await expect.poll(width).toBeLessThan(full * .8);
+  await page.mouse.move(650, 35);
+  await expect.poll(width).toBeCloseTo(full, 0);
+  await page.mouse.move(650, 440);
+  await expect.poll(width).toBeLessThan(full * .8);
+  await page.mouse.wheel(0, -60);
+  await expect.poll(width).toBeCloseTo(full, 0);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+});
+
+test("collapsed sidebar contains scrolling and logout recovers from a failed request", async ({ page }) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 1290, height: 600 });
+  expect((await page.request.post("/api/demo", { data: { action: "reset" } })).ok()).toBeTruthy();
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Open sidebar" })).toBeVisible();
+  await expect(page.getByText("Open vault", { exact: true }).first()).toBeVisible();
+  const rail = page.locator("#dashboard-sidebar");
+  const bounds = (await rail.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const initialScroll = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, 1200);
+  await expect.poll(() => rail.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await page.mouse.wheel(0, 500);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => scrollY)).toBe(initialScroll);
+  await page.evaluate(() => scrollTo({ top: 160, behavior: "instant" }));
+  await page.mouse.wheel(0, -1200);
+  await expect.poll(() => rail.evaluate(el => el.scrollTop)).toBe(0);
+  await page.mouse.wheel(0, -500);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => scrollY)).toBe(160);
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/auth/logout", async route => {
+    await hold;
+    await route.fulfill({ status: 503 });
+  }, { times: 1 });
+  const logout = async () => {
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+  };
+  await logout();
+  await expect(page.getByRole("dialog", { name: "Signing you out" })).toBeVisible();
+  release();
+  await expect(page.getByText("Could not sign out").first()).toBeVisible();
+  await logout();
+  await page.waitForURL("**/login");
+  await expect(page.locator('dialog[data-direction="out"]')).toBeHidden();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+});
+
+test("theme reveal starts at the active control and respects reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1290, height: 692 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const route of ["/", "/login", "/dashboard"]) {
+    if (route === "/dashboard") {
+      expect((await page.request.post("/api/demo", { data: { action: "reset" } })).ok()).toBeTruthy();
+    }
+    await page.goto(route);
+    const toggle = page.getByRole("button", { name: /Switch to (light|dark) mode/ });
+    await expect(toggle).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const origin = await toggle.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return (rect.left + rect.width / 2) + "px " + (rect.top + rect.height / 2) + "px";
+    });
+    await toggle.click();
+    await page.waitForFunction(expected => {
+      const root = document.documentElement;
+      return root.style.getPropertyValue("--theme-origin") === expected &&
+        document.getAnimations().some(animation => animation instanceof CSSAnimation && animation.animationName === "theme-reveal");
+    }, origin, { timeout: 4000 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--theme-origin"))).toBe("");
+    if (route !== "/login") {
+      const preferences = page.getByRole("button", { name: "Language and easy mode" });
+      await expect(page.getByRole("checkbox", { name: "Easy mode" })).toBeHidden();
+      await preferences.click();
+      await expect(page.getByRole("combobox", { name: "Language" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(preferences).toBeFocused();
+    }
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const theme = await page.locator("html").getAttribute("data-theme");
+  await page.getByRole("button", { name: /Switch to (light|dark) mode/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme === "dark" ? "light" : "dark");
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--theme-origin"))).toBe("");
+});
+
 test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ page }) => {
   test.setTimeout(60000);
   const email = `motion.${Date.now()}@test.digitalestate.local`;
@@ -22,7 +128,11 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   });
   await page.getByRole("button", { name: "Sign In", exact: true }).press("Enter");
   await expect(page.getByText("Signing you in", { exact: true })).toBeVisible();
+  const vault = page.locator('dialog[data-direction="in"]');
+  await expect(vault).toHaveAttribute("data-ready", "false");
   resume();
+  await expect(vault).toHaveAttribute("data-ready", "true", { timeout: 20000 });
+  await expect(vault).toBeHidden();
   await expect(page.getByRole("heading", { name: "Welcome back, Mira" })).toBeVisible({ timeout: 20000 });
   const setup = page.getByRole("list", { name: "Set up your vault, one step at a time" });
   await expect(setup.getByRole("link")).toHaveCount(3);
@@ -33,12 +143,17 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page.getByRole("link", { name: "Add asset", exact: true })).toHaveAttribute("href", "/dashboard/vault/new");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveCSS("text-transform", "uppercase");
   await expect(page.getByRole("banner")).toHaveCSS("backdrop-filter", /estate-glass-refraction/);
-  await page.getByRole("button", { name: "Close sidebar" }).click();
+  await expect(page.getByRole("button", { name: "Open sidebar" })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("navigation", { name: "My estate" })).toHaveCount(0);
   const legacy = page.locator("#dashboard-sidebar").getByRole("link", { name: "Legacy Messages" });
   const label = page.getByRole("tooltip", { name: "Legacy Messages" });
   await legacy.hover();
   await expect(label).toBeVisible();
+  const bubble = page.locator(".de-sidebar-label");
+  await legacy.hover({ position: { x: 22, y: 10 } });
+  await expect(bubble).toHaveCSS("translate", /-12px/);
+  await legacy.hover({ position: { x: 22, y: 34 } });
+  await expect(bubble).toHaveCSS("translate", / 12px/);
   await page.keyboard.press("Escape");
   await expect(label).toBeHidden();
   await legacy.focus();

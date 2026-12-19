@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Lock, Mail, Paperclip, PenLine, Trash2 } from "lucide-react";
@@ -9,7 +10,6 @@ import {
   Button,
   FieldLabel,
   Input,
-  Skeleton,
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
@@ -169,7 +169,7 @@ export default function LegacyMessagesPage() {
     load();
   };
 
-  if (loading) return <Skeleton className="h-96 w-full" />;
+  if (loading) return <RouteLoader />;
   if (failed) return <Callout tone="danger" role="alert" heading="Could not load your letters">
     <Button type="button" variant="secondary" onClick={load}>Try again</Button>
   </Callout>;

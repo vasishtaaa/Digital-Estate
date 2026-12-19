@@ -8,11 +8,11 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-pressed",
-        secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-muted",
+        primary: "de-filled bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-pressed",
+        secondary: "de-raised border border-line-strong bg-surface text-ink hover:bg-surface-muted",
         ghost: "text-ink-muted hover:bg-surface-muted hover:text-ink",
         danger: "border border-danger bg-danger-soft text-danger focus-visible:outline-danger",
-        outline: "border border-accent bg-accent-soft text-accent hover:bg-surface-muted",
+        outline: "de-outline border border-accent bg-accent-soft text-accent hover:bg-accent hover:text-on-accent",
         link: "text-accent underline underline-offset-4 hover:text-accent-hover",
       },
       size: {

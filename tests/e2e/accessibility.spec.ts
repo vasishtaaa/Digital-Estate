@@ -108,19 +108,21 @@ test("beneficiary and verifier portals have no axe WCAG A/AA violations", async 
   await expect(page.getByRole("heading", { name: "My emergency requests" })).toBeVisible();
   let violations = await checkAccessibility(page);
   expect(violations, `beneficiary: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
+  await page.getByRole("button", { name: "Language and easy mode" }).click();
   await page.getByRole("combobox", { name: "Language" }).selectOption("te");
   await expect(page.getByRole("heading", { name: "లబ్ధిదారుల పోర్టల్" })).toBeVisible();
   violations = await checkAccessibility(page);
   expect(violations, `Telugu beneficiary: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
-  await page.locator("select").first().selectOption("hi");
+  await page.getByRole("dialog").locator("select").selectOption("hi");
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
   violations = await checkAccessibility(page);
   expect(violations, `Hindi beneficiary: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
-  await page.locator("select").first().selectOption("en");
+  await page.getByRole("dialog").locator("select").selectOption("en");
 
   await page.goto("/demo");
   await page.getByRole("button", { name: /Enter Portal/i }).nth(3).click();
   await page.waitForURL("**/verifier");
+  await page.getByRole("button", { name: "Language and easy mode" }).click();
   await page.getByRole("combobox", { name: "Language" }).selectOption("te");
   await expect(page.getByRole("heading", { name: "నమ్మకమైన ధృవీకర్త" })).toBeVisible();
   violations = await checkAccessibility(page);
@@ -129,7 +131,7 @@ test("beneficiary and verifier portals have no axe WCAG A/AA violations", async 
   await expect(page.getByRole("heading", { name: "विश्वसनीय सत्यापक" })).toBeVisible();
   violations = await checkAccessibility(page);
   expect(violations, `Hindi verifier: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
-  await page.locator("select").first().selectOption("en");
+  await page.getByRole("dialog").locator("select").selectOption("en");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   violations = await checkAccessibility(page);
   expect(violations, `English verifier: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
@@ -149,9 +151,11 @@ test("owner dashboard and easy setup are accessible in both themes", async ({ pa
   const defaultFontSize = Number.parseFloat(
     await page.locator("body").evaluate((element) => getComputedStyle(element).fontSize)
   );
+  await page.getByRole("button", { name: "Language and easy mode" }).click();
   const easyMode = page.getByRole("checkbox", { name: "Easy mode" });
   await easyMode.focus();
   await page.keyboard.press("Space");
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "Set up your vault, one step at a time" })).toBeVisible();
   const easyModeFontSize = Number.parseFloat(
     await page.locator("body").evaluate((element) => getComputedStyle(element).fontSize)
@@ -183,7 +187,8 @@ test("invitation and delegated screens translate and the admin console passes ax
     await page.goto(route);
     const heading = page.getByRole("heading", { level: 1 }).first();
     const englishHeading = await heading.innerText();
-    const language = page.locator("select").first();
+    await page.getByRole("button", { name: "Language and easy mode" }).click();
+    const language = page.getByRole("dialog").locator("select");
     const englishViolations = await checkAccessibility(page);
     expect(
       englishViolations,

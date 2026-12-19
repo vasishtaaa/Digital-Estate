@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Bell, CheckCircle2, ChevronRight, Clock, FileText, FolderOpen, House, Landmark, Plus, ShieldCheck, UserCheck, Users, Vault } from "lucide-react";
@@ -16,7 +17,6 @@ import { EasySetupWizard, FirstVaultSteps } from "@/components/accessibility/eas
 import { Progress } from "@/components/ui/progress";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Section } from "@/components/ui/section";
-import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatBytes } from "@/lib/utils";
 import type { ReadinessReport } from "@/lib/services/readiness";
@@ -93,11 +93,7 @@ export default function OwnerDashboardPage() {
   );
 
   if (!workspace) return (
-    <div aria-label="Loading your estate" role="status" className="space-y-4">
-      <Skeleton className="h-14 w-3/4" />
-      <Skeleton className="h-44 w-full" />
-      <div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-52" /><Skeleton className="h-52" /></div>
-    </div>
+    <RouteLoader />
   );
 
   const { overview, now } = workspace;

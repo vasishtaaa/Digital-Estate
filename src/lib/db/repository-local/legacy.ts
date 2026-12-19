@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getLocalDb } from "../local-db";
-import { mapEmergencyCard, mapLegacyMessage } from "../mappers";
-import type { EmergencyCard, LegacyMessage } from "@/types/database";
+import { mapLegacyMessage } from "../mappers";
+import type { LegacyMessage } from "@/types/database";
 import { nowIso, queryAll, queryOne } from "./shared";
 
 export const legacy = {
@@ -74,84 +74,5 @@ export const legacy = {
   },
   async deleteLegacyMessage(id: string): Promise<void> {
     getLocalDb().prepare("DELETE FROM legacy_messages WHERE id = ?").run(id);
-  },
-
-  // ---- Emergency Cards ----
-  async getEmergencyCardByEstate(estateId: string): Promise<EmergencyCard | null> {
-    const r = queryOne("SELECT * FROM emergency_cards WHERE estate_id = ?", [estateId]);
-    return r ? mapEmergencyCard(r) : null;
-  },
-  async getEmergencyCardByToken(token: string): Promise<EmergencyCard | null> {
-    const r = queryOne("SELECT * FROM emergency_cards WHERE public_token = ?", [token]);
-    return r ? mapEmergencyCard(r) : null;
-  },
-  async upsertEmergencyCard(
-    input: Omit<EmergencyCard, "id" | "created_at" | "updated_at">
-  ): Promise<EmergencyCard> {
-    const existing = await this.getEmergencyCardByEstate(input.estate_id);
-    const now = nowIso();
-    if (existing) {
-      getLocalDb()
-        .prepare(
-          `UPDATE emergency_cards SET
-            public_token = ?, preferred_name = ?, emergency_contact_name = ?,
-            emergency_contact_phone = ?, blood_group = ?, medical_notes = ?,
-            emergency_contacts_json = ?, general_instructions = ?,
-            show_blood_group = ?, show_allergies = ?, show_emergency_contacts = ?,
-            is_active = ?, revoked_at = ?, last_rotated_at = ?, updated_at = ?
-          WHERE estate_id = ?`
-        )
-        .run(
-          input.public_token,
-          input.preferred_name,
-          input.emergency_contact_name,
-          input.emergency_contact_phone,
-          input.blood_group,
-          input.medical_notes,
-          JSON.stringify(input.emergency_contacts),
-          input.general_instructions,
-          input.show_blood_group ? 1 : 0,
-          input.show_allergies ? 1 : 0,
-          input.show_emergency_contacts ? 1 : 0,
-          input.is_active ? 1 : 0,
-          input.revoked_at,
-          input.last_rotated_at,
-          now,
-          input.estate_id
-        );
-      return (await this.getEmergencyCardByEstate(input.estate_id))!;
-    }
-    const id = crypto.randomUUID();
-    getLocalDb()
-      .prepare(
-        `INSERT INTO emergency_cards (
-          id, estate_id, owner_id, public_token, preferred_name, emergency_contact_name,
-          emergency_contact_phone, blood_group, medical_notes, emergency_contacts_json,
-          general_instructions, show_blood_group, show_allergies, show_emergency_contacts,
-          is_active, revoked_at, last_rotated_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        id,
-        input.estate_id,
-        input.owner_id,
-        input.public_token,
-        input.preferred_name,
-        input.emergency_contact_name,
-        input.emergency_contact_phone,
-        input.blood_group,
-        input.medical_notes,
-        JSON.stringify(input.emergency_contacts),
-        input.general_instructions,
-        input.show_blood_group ? 1 : 0,
-        input.show_allergies ? 1 : 0,
-        input.show_emergency_contacts ? 1 : 0,
-        input.is_active ? 1 : 0,
-        input.revoked_at,
-        input.last_rotated_at,
-        now,
-        now
-      );
-    return (await this.getEmergencyCardByEstate(input.estate_id))!;
   },
 };

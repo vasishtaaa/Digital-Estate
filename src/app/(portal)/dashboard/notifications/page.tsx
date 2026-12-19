@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import layout from "../safety.module.css";
 import styles from "../account.module.css";
 
@@ -13,7 +14,6 @@ import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 
 import { RelativeTime } from "@/components/ui/relative-time";
-import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { safeRelativePath } from "@/lib/safe-relative-path";
 import type { NotificationItem } from "@/types/database";
@@ -106,7 +106,7 @@ export default function NotificationsPage() {
         {unread > 0 && <Button type="button" variant="secondary" loading={marking} disabled={loadingOlder} onClick={() => void mark()}><CheckCheck size={18} aria-hidden />Mark all read</Button>}
       </div>
       {error && <Callout tone="danger" role="alert">{error}{!items && <Button type="button" variant="secondary" onClick={() => { setError(""); setReload((value) => value + 1); }}>Try again</Button>}</Callout>}
-      {!items && !error && <Skeleton className="h-60" />}
+      {!items && !error && <RouteLoader />}
       {items && unreadOnly && !groups.size && <EmptyState title={unread ? "More unread updates" : "You’re caught up"} description={unread ? "Load older updates to find the remaining unread items." : "Choose All updates to revisit a reminder or invitation."} />}
       {!unreadOnly && items?.length === 0 && <EmptyState title="No notifications" description="Updates will appear here when there’s something to review." />}
       {[...groups.entries()].map(([date, entries]) => (

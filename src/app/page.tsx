@@ -10,8 +10,8 @@ import s from "./landing.module.css";
 
 const trust = [
   { label: "Private by default", detail: "Files stay encrypted", icon: LockKeyhole },
-  { label: "Chosen by you", detail: "Assign each file separately", icon: Users },
-  { label: "Verified access", detail: "Review before release", icon: ShieldCheck },
+  { label: "Your choice", detail: "Pick a recipient for each file", icon: Users },
+  { label: "Verified access", detail: "Verifiers review each request", icon: ShieldCheck },
 ];
 
 const questions = [
@@ -21,7 +21,7 @@ const questions = [
 ];
 
 function CreateVault() {
-  return <Link className={s.primary} href="/register"><TranslatedText name="createYourVault" /> <ArrowUpRight size={18} aria-hidden /></Link>;
+  return <Link className={s.primary + " de-filled"} href="/register"><TranslatedText name="createYourVault" /> <ArrowUpRight size={18} aria-hidden /></Link>;
 }
 
 export default function LandingPage() {
@@ -33,6 +33,7 @@ export default function LandingPage() {
       <main id="main" className={s.main}>
         <section className={s.hero}>
           <div className={s.heroCopy}>
+            <div className={s.kicker}><TranslatedText name="vaultIntro" /></div>
             <h1><TranslatedText name="protectWhatMatters" /> <span className={s.heroAccent}><TranslatedText name="passItOn" /></span></h1>
             <p><TranslatedText name="homeDescription" /></p>
             <div className={s.actions}>
@@ -58,8 +59,9 @@ export default function LandingPage() {
             <Image src="/brand/vance-album.webp" alt="A grandfather and child walking hand in hand at sunset" fill unoptimized />
           </div>
           <div>
+            <div className={s.kicker}>The Vance family example</div>
             <h2 id="family-story"><TranslatedText name="exampleTitle" /></h2>
-            <p>Where would Marcus look for the life insurance policy? His wife, Eleanor, saved it in her vault and named him as the recipient. Follow the fictional Vance family through each step.</p>
+            <p>Eleanor saved her life insurance policy for her husband, Marcus. Follow this fictional example to see what happens when he asks to open it.</p>
             <PolicySpecimen />
           </div>
         </section>

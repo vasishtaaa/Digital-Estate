@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import panel from "@/app/(portal)/role.module.css";
 import layout from "@/app/(portal)/dashboard/safety.module.css";
 
@@ -16,7 +17,6 @@ import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldLabel } from "@/components/ui/field-label";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Textarea } from "@/components/ui/textarea";
 import type { RequestEvidenceSummary, RequestVoteSummary } from "@/lib/api/request-summary";
@@ -88,7 +88,7 @@ export default function VerifierConsolePage() {
       {error && <Callout tone="danger" role="alert" heading="Could not load verification requests">
         <Button type="button" variant="secondary" onClick={() => { setError(false); setReload((value) => value + 1); }}>Try again</Button>
       </Callout>}
-      {!data && !error && <Skeleton className="h-64" />}
+      {!data && !error && <RouteLoader />}
       {data && focused && (scope || data.requests.every((request) => request.estate_id === focused.estate_id)) && (
         <EstateStatusRail status={focused.estateStatus} waitingEndsAt={data.requests.find((request) => request.status === "approved")?.waiting_period_ends_at}
           now={data.now} perspective="verifier" />

@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import s from "../safety.module.css";
 
 import { useEffect, useState } from "react";
@@ -17,7 +18,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FieldLabel } from "@/components/ui/field-label";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -121,7 +121,7 @@ export default function OwnerRequestsPage() {
         </TabsList>
         <TabsContent value={filter} className="space-y-4">
       {failed && <Callout tone="danger" heading="Could not load requests" role="alert"><Button type="button" variant="secondary" onClick={() => { setFailed(false); setReload((value) => value + 1); }}>Try again</Button></Callout>}
-      {!data && !failed && <Skeleton className="h-60" />}
+      {!data && !failed && <RouteLoader />}
       {visible?.length === 0 && <EmptyState title={filter === "active" ? "No active grants" : "No requests in this view"} description={stages[filter][1]} />}
       {visible?.map((request) => {
         const { id, status, beneficiaryName } = request;

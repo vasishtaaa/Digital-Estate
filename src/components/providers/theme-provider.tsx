@@ -4,13 +4,13 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { flushSync } from "react-dom";
 import { THEME_COOKIE, type Theme } from "@/lib/theme";
 
-const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => void } | null>(null);
+const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme, origin?: DOMRect) => void } | null>(null);
 
 export function ThemeProvider({ children, initialTheme }: { children: ReactNode; initialTheme: Theme }) {
   const [theme, setPreference] = useState(initialTheme);
   const transition = useRef<ViewTransition | null>(null);
 
-  const setTheme = useCallback((preference: Theme) => {
+  const setTheme = useCallback((preference: Theme, origin?: DOMRect) => {
     transition.current?.skipTransition();
     const apply = () => {
       const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
@@ -21,12 +21,26 @@ export function ThemeProvider({ children, initialTheme }: { children: ReactNode;
     };
 
     if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const root = document.documentElement;
+      if (origin) {
+        const x = origin.left + origin.width / 2;
+        const y = origin.top + origin.height / 2;
+        const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        root.style.setProperty("--theme-radius", Math.ceil(radius) + "px");
+        root.style.setProperty("--theme-origin", x + "px " + y + "px");
+      } else {
+        root.style.removeProperty("--theme-origin");
+        root.style.removeProperty("--theme-radius");
+      }
       const change = document.startViewTransition(() => {
         if (transition.current === change) flushSync(apply);
       });
       transition.current = change;
       void change.finished.finally(() => {
-        if (transition.current === change) transition.current = null;
+        if (transition.current !== change) return;
+        transition.current = null;
+        root.style.removeProperty("--theme-origin");
+        root.style.removeProperty("--theme-radius");
       });
       return;
     }

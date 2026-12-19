@@ -1,16 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-test("account pages fill the desktop and keep fields within reach on phones", async ({ page }) => {
+test("account pages center both forms and keep fields within reach on phones", async ({ page }) => {
   for (const path of ["/login", "/register"]) {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
-    const art = page.locator("main aside");
-    const panel = await art.boundingBox();
-    expect(panel?.y).toBe(0);
-    expect(panel?.x).toBe(0);
-    expect(panel!.width).toBeGreaterThan(900);
-    expect(panel!.y + panel!.height).toBeGreaterThanOrEqual(1080);
+    await expect(page.locator("main aside")).toHaveCount(0);
+    const form = await page.locator("form").boundingBox();
+    expect(Math.abs(form!.x + form!.width / 2 - 960)).toBeLessThan(10);
     const submit = page.locator('button[type="submit"]');
     await expect(submit).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 320, height: 740 });

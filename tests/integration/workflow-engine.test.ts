@@ -17,10 +17,6 @@ import {
   updateCheckinConfiguration,
 } from "@/lib/services/checkins";
 import {
-  getSanitizedPublicEmergencyCard,
-  upsertOwnerEmergencyCard,
-} from "@/lib/services/emergency-card";
-import {
   createEncryptedLegacyMessage,
   decryptLegacyMessageForUser,
 } from "@/lib/services/legacy";
@@ -593,53 +589,7 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       })
     ).rejects.toThrow(/Locked/);
 
-    // 13. Emergency Card public view & revocation
-    const cardRes = await upsertOwnerEmergencyCard(owner, {
-      estateId: estate.id,
-      preferredName: "Eleanor",
-      emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
-      showBloodGroup: true, showAllergies: false, showEmergencyContacts: false,
-      bloodGroup: "O+",
-      allergies: "None",
-      generalInstructions: "Call Marcus",
-      isActive: true,
-    });
-    const publicCard = await getSanitizedPublicEmergencyCard(cardRes.card.public_token);
-    expect(publicCard?.active).toBe(true);
-    expect(publicCard).toEqual({ active: true, bloodGroup: "O+" });
-    expect(Object.keys(publicCard || {})).not.toContain("assets");
-    const views = (await repo.listAuditLogs({ estateId: estate.id }))
-      .filter(entry => entry.action === "emergency_card.public_access");
-    expect(views).toMatchObject([{
-      actor_id: null, actor_email: "anonymous", ip_address: null,
-      resource_id: cardRes.card.id, metadata_json: { fieldsShown: ["blood_group"], active: true },
-    }]);
-
-    await upsertOwnerEmergencyCard(owner, {
-      estateId: estate.id,
-      preferredName: "Eleanor",
-      emergencyContacts: [{ name: "Marcus", phone: "+1-555-0100" }],
-      showBloodGroup: true, showAllergies: false, showEmergencyContacts: false,
-      bloodGroup: "O+",
-      allergies: "None",
-      generalInstructions: "Call Marcus",
-      isActive: false,
-    });
-    const { GET: getPublicCard } = await import("@/app/api/emergency-card/[token]/route");
-    const { NextRequest } = await import("next/server");
-    const requestCard = (token: string) => getPublicCard(
-      new NextRequest("https://estate.test/api/emergency-card/" + token),
-      { params: Promise.resolve({ token }) },
-    );
-    const [revoked, unknown] = await Promise.all([
-      requestCard(cardRes.card.public_token), requestCard("unknown"),
-    ]);
-    expect(revoked.status).toBe(404);
-    expect(revoked.status).toBe(unknown.status);
-    expect(await revoked.json()).toEqual(await unknown.json());
-    for (let i = 0; i < 28; i++) expect((await requestCard("unknown")).status).toBe(404);
-    expect((await requestCard("unknown")).status).toBe(429);
-
+    // 13. Concurrent release and cancellation
     const race = await request();
     await vote(race.id, ver1User, "approve");
     await vote(race.id, ver2User, "approve");
@@ -656,16 +606,22 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     expect(active.length).toBe(final?.status === "cancelled" ? 0 : 1);
 
     // 14. Readiness score & append-only audit log enforcement
-    const readiness = calculateEstateReadiness({
+    const readinessInput = {
       owner,
       assets: [insuranceAsset, propertyAsset],
       beneficiaries: [ben1Inv.beneficiary, ben2Inv.beneficiary],
       permissions: await repo.listAssetPermissionsByEstate(estate.id),
       verifiers: [ver1Inv.verifier, ver2Inv.verifier],
       checkinSettings: await repo.getCheckinSettingsByEstate(estate.id),
-      emergencyCard: cardRes.card,
+    };
+    const readiness = calculateEstateReadiness(readinessInput);
+    expect(readiness.score).toBe(50);
+    const secured = calculateEstateReadiness({
+      ...readinessInput,
+      owner: { ...owner, email_verified: true, mfa_enabled: true },
     });
-    expect(readiness.score).toBeGreaterThan(50);
+    expect(secured.score).toBe(65);
+    expect(secured.breakdown.find(item => item.id === "security")).toMatchObject({ points: 15, completed: true });
 
     const logs = await repo.listAuditLogs({ estateId: estate.id });
     expect(logs.length).toBeGreaterThan(5);

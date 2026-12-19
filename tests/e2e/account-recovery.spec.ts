@@ -50,9 +50,24 @@ test("administrator can return from the code prompt", async ({ page }) => {
   await page.locator("#password").fill("ExamplePassword123");
   await page.getByRole("button", { name: "Sign in as administrator" }).click();
   await expect(page.locator("#totpCode")).toBeFocused();
+  await expect(page.locator('dialog[data-direction="in"]')).toHaveCount(0);
   await expect(page.locator("#password")).toHaveCount(0);
   await page.getByRole("button", { name: "Use a different sign-in" }).click();
   await expect(page.locator("#password")).toHaveAttribute("type", "password");
+});
+
+test("personal sign-in releases focus for MFA without playing the unlock animation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/auth/login", route => route.fulfill({ json: { mfaRequired: true } }));
+  await page.goto("/login");
+  await page.locator("#email").fill("owner@example.org");
+  await page.locator("#password").fill("ExamplePassword123");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page.locator("#totpCode")).toBeFocused();
+  await expect(page.locator('dialog[data-direction="in"]')).toHaveCount(0);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.locator('dialog[data-direction="in"]')).toHaveCount(0);
 });
 
 test("invited users keep the inbox destination without forwarding the token", async ({ page }) => {

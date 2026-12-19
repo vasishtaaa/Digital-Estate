@@ -5,7 +5,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("safety graph has keyboard navigation and a beneficiary simulation", async ({ page }) => {
+  let resume!: () => void;
+  const pending = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/api/trust-graph", async route => {
+    await pending;
+    await route.continue();
+  });
   await page.goto("/dashboard/trust-graph");
+  const loading = page.getByText("Loading trust graph…");
+  await expect(loading).toBeVisible();
+  resume();
+  await expect(loading).toBeHidden();
   const picker = page.getByRole("combobox", { name: "Explore connections" });
   await expect(picker).toContainText("owner");
   await picker.press("Enter");
@@ -30,23 +40,10 @@ test("safety confirmation preserves an unsaved schedule", async ({ page }) => {
   await expect(grace).toHaveValue(original);
 });
 
-test("safety card separates unsaved edits from the public QR code", async ({ page }) => {
-  await page.goto("/dashboard/emergency-card");
-  const qr = page.getByAltText("QR code for your emergency card");
-  await expect(qr).toBeVisible();
-  await page.getByRole("button", { name: "Replace QR code" }).click();
-  await expect(page.getByRole("alertdialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.locator("#cardActive").uncheck();
-  await expect(qr).toBeVisible();
-  await expect(page.getByText(/Visibility changes take effect/)).toBeVisible();
-  const save = page.getByRole("button", { name: "Save and generate QR code" });
-  await save.click();
-  await expect(page.getByText("Public access revoked", { exact: false }).first()).toBeVisible();
-  await expect(qr).toHaveCount(0);
-  await page.locator("#cardActive").check();
-  await save.click();
-  await expect(qr).toBeVisible();
+test("retired emergency card routes are unavailable", async ({ page }) => {
+  for (const path of ["/dashboard/emergency-card", "/emergency-card/example", "/api/emergency-card", "/api/emergency-card/example"]) {
+    expect((await page.request.get(path)).status(), path).toBe(404);
+  }
 });
 
 test("safety requests keep waiting and active access distinct", async ({ page }) => {

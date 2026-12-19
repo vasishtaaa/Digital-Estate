@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
+import { SignOutLoader } from "@/components/layout/session-vault";
 import { Button } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 
@@ -24,9 +25,12 @@ export function AdminSignOut() {
   }
 
   return (
-    <Button type="button" variant="secondary" className="h-11 shrink-0" disabled={signingOut} onClick={signOut}>
-      <LogOut size={16} aria-hidden="true" />
-      {signingOut ? "Signing out…" : "Sign out"}
-    </Button>
+    <>
+      {signingOut && <SignOutLoader />}
+      <Button type="button" variant="secondary" className="h-11 shrink-0" disabled={signingOut} onClick={signOut}>
+        <LogOut size={16} aria-hidden="true" />
+        Sign out
+      </Button>
+    </>
   );
 }

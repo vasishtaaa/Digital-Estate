@@ -9,7 +9,6 @@ import type {
   Beneficiary,
   CheckinHistoryItem,
   CheckinSettings,
-  EmergencyCard,
   EstateFeatureRecord,
   Estate,
   Invitation,
@@ -363,51 +362,6 @@ export function mapLegacyMessage(row: Row): LegacyMessage {
     attachment_iv: toNullableStr(row.attachment_iv),
     attachment_auth_tag: toNullableStr(row.attachment_auth_tag),
     attachment_key_id: toNullableStr(row.attachment_key_id),
-    created_at: toStr(row.created_at),
-    updated_at: toStr(row.updated_at),
-  };
-}
-
-export function mapEmergencyCard(row: Row): EmergencyCard {
-  const rawContacts =
-    row.emergency_contacts_json ?? row.emergency_contacts ?? [];
-  const parsedContacts =
-    typeof rawContacts === "string" ? JSON.parse(rawContacts) : rawContacts;
-  const contacts = Array.isArray(parsedContacts)
-    ? parsedContacts
-        .filter(
-          (contact): contact is { name: string; phone: string } =>
-            !!contact &&
-            typeof contact === "object" &&
-            "name" in contact &&
-            typeof contact.name === "string" &&
-            "phone" in contact &&
-            typeof contact.phone === "string"
-        )
-        .map(({ name, phone }) => ({ name, phone }))
-    : [];
-  return {
-    id: toStr(row.id),
-    estate_id: toStr(row.estate_id),
-    owner_id: toStr(row.owner_id),
-    public_token: toStr(row.public_token),
-    preferred_name: toStr(row.preferred_name),
-    emergency_contact_name: toStr(row.emergency_contact_name),
-    emergency_contact_phone: toStr(row.emergency_contact_phone),
-    blood_group: toStr(row.blood_group),
-    medical_notes: toStr(row.medical_notes),
-    emergency_contacts: contacts.length
-      ? contacts
-      : row.emergency_contact_name
-        ? [{ name: toStr(row.emergency_contact_name), phone: toStr(row.emergency_contact_phone) }]
-        : [],
-    general_instructions: toStr(row.general_instructions),
-    show_blood_group: toBool(row.show_blood_group),
-    show_allergies: toBool(row.show_allergies),
-    show_emergency_contacts: toBool(row.show_emergency_contacts),
-    is_active: toBool(row.is_active),
-    revoked_at: toNullableStr(row.revoked_at),
-    last_rotated_at: toStr(row.last_rotated_at),
     created_at: toStr(row.created_at),
     updated_at: toStr(row.updated_at),
   };

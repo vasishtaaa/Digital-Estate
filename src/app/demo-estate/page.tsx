@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { FormSignOut } from "@/components/layout/session-vault";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { PageHeader } from "@/components/ui/page-header";
 import { Callout } from "@/components/ui/callout";
@@ -46,8 +47,8 @@ export default async function DemoEstate() {
   if (records?.error) throw new Error("Could not load the demonstration records.");
   return (
     <main id="main" className="mx-auto max-w-4xl space-y-8 px-(--gutter) py-8">
-      <header className="flex items-center justify-between border-b border-[var(--border)] pb-5">
-        <DigitalEstateLogo /><form action={signOut}><button className="min-h-11 underline">Sign out</button></form>
+      <header className="de-glass de-island flex items-center justify-between px-4 py-2">
+        <DigitalEstateLogo /><form action={signOut}><FormSignOut /></form>
       </header>
       <Callout tone="warning" heading="Simulation">This workspace uses fictional estate records.</Callout>
       <PageHeader

@@ -55,11 +55,6 @@ export function PublicFooter({ fullWidth = false }: { fullWidth?: boolean }) {
                   Trusted Verifier Console
                 </Link>
               </li>
-              <li>
-                <Link href="/admin" className="hover:text-[var(--text-primary)]">
-                  System Administration
-                </Link>
-              </li>
             </ul>
           </div>
         </div>

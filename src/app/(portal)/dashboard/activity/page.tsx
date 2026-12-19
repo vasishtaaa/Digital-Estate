@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import layout from "../safety.module.css";
 import styles from "../account.module.css";
 
@@ -10,7 +11,6 @@ import { AuditTimeline } from "@/components/estate/audit-timeline";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import type { AuditLogEntry } from "@/types/database";
 
 export default function ActivityLogsPage() {
@@ -53,7 +53,7 @@ export default function ActivityLogsPage() {
       {failed && <Callout tone="danger" role="alert" heading="Could not load activity">
         <Button type="button" variant="secondary" onClick={() => { setLoading(true); setRetry((value) => value + 1); }}>Try again</Button>
       </Callout>}
-      {failed && !logs.length ? null : loading && !logs.length ? <Skeleton className="h-80" /> : <AuditTimeline now={now} logs={logs} sticky="top-16" />}
+      {failed && !logs.length ? null : loading && !logs.length ? <RouteLoader /> : <AuditTimeline now={now} logs={logs} sticky="top-16" />}
       </div>
       {next && !failed && <Button type="button" variant="secondary" loading={loading} onClick={() => { setLoading(true); setCursor(next); }}>Load older events</Button>}
     </div>

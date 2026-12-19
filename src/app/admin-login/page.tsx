@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { WorkspaceLoader } from "@/components/layout/workspace-loader";
+import { WorkspaceLoader } from "@/components/layout/session-vault";
 import { ShieldCheck } from "lucide-react";
 import { AccountAccess } from "@/components/layout/account-access";
 import styles from "@/components/layout/account-access.module.css";
@@ -70,9 +70,7 @@ export default function AdminLoginPage() {
   return (
     <>
       {(loading || opening) && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-[var(--bg)]">
-          <WorkspaceLoader label={opening ? "Authenticated. Opening administrator console…" : mfaStep ? "Verifying your code" : "Authenticating administrator"} />
-        </div>
+        <WorkspaceLoader opening={opening} label={opening ? "Authenticated. Opening administrator console…" : mfaStep ? "Verifying your code" : "Authenticating administrator"} />
       )}
       <AccountAccess mode="login" busy={loading || opening}
         heading={mfaStep ? "Verify your sign-in" : "Administrator sign in"}

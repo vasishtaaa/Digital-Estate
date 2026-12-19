@@ -3,7 +3,6 @@ import type {
   AssetPermission,
   Beneficiary,
   CheckinSettings,
-  EmergencyCard,
   Profile,
   TrustedVerifier,
 } from "@/types/database";
@@ -34,7 +33,6 @@ export function calculateEstateReadiness(input: {
   permissions: AssetPermission[];
   verifiers: TrustedVerifier[];
   checkinSettings: CheckinSettings | null;
-  emergencyCard: EmergencyCard | null;
 }): ReadinessReport {
   const acceptedBeneficiaries = input.beneficiaries.filter(
     (b) => b.status === "accepted"
@@ -72,8 +70,7 @@ export function calculateEstateReadiness(input: {
   // 5. Security settings completed (15 points)
   let secPts = 0;
   if (input.owner.email_verified) secPts += 5;
-  if (input.owner.mfa_enabled) secPts += 5;
-  if (input.emergencyCard && input.emergencyCard.is_active) secPts += 5;
+  if (input.owner.mfa_enabled) secPts += 10;
 
   const breakdown: ReadinessItem[] = [
     {
@@ -126,14 +123,14 @@ export function calculateEstateReadiness(input: {
     },
     {
       id: "security",
-      label: "Account security & emergency card",
+      label: "Account security",
       points: secPts,
       maxPoints: 15,
       completed: secPts === 15,
       suggestion:
         secPts === 15
-          ? "Email verification, MFA, and QR emergency card are enabled."
-          : "Verify your email, enable TOTP MFA in Settings, and configure your revocable Emergency Card.",
+          ? "Email verification and MFA are enabled."
+          : "Verify your email and enable TOTP MFA in Settings.",
       href: "/dashboard/settings",
     },
   ];

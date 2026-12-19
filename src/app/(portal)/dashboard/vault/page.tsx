@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { LayoutGrid, List, Plus, LockKeyhole, Paperclip, Search, ChevronRight, FileLock2, Landmark, ShieldCheck, ChartNoAxesCombined, House, CreditCard, Building2, KeyRound, Contact, Scale, Mail } from "lucide-react";
@@ -11,7 +12,6 @@ import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ASSET_CATEGORY_LABELS, type Asset, type AssetFile, type AssetPermission, type Beneficiary, type Estate } from "@/types/database";
 import { cn, formatBytes } from "@/lib/utils";
 
@@ -100,7 +100,7 @@ export default function DigitalVaultPage() {
         <Link href="/dashboard/vault/new" className={buttonVariants()}><Plus aria-hidden size={18} />Add New Asset</Link>
       </header>
       {failed && <Callout tone="danger" heading="Your vault couldn't load" role="alert"><Button type="button" variant="secondary" onClick={() => { setFailed(false); setReload(value => value + 1); }}>Try again</Button></Callout>}
-      {!vault && !failed && <div role="status" aria-label="Loading vault" className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-64" /></div>}
+      {!vault && !failed && <RouteLoader />}
       {vault && <>
         <div className={cn(s.summary, "de-priority")}>
           <div className={s.groups} role="group" aria-label="Filter assets">

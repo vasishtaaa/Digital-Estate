@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import "./globals.css";
+import { SessionVaultProvider } from "@/components/layout/session-vault";
 import { PageMotion } from "@/components/layout/page-motion";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { ToastProvider } from "@/components/providers/toast-provider";
@@ -51,6 +52,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       data-theme={theme === "system" ? undefined : theme}
       className={`${inter.variable} ${editorial.variable} ${mono.variable}`}
     >
@@ -67,7 +69,9 @@ export default async function RootLayout({
           <AccessibilityProvider>
             <PageMotion />
             <ToastProvider>
-              <div id="estate-content">{children}</div>
+              <SessionVaultProvider>
+                <div id="estate-content">{children}</div>
+              </SessionVaultProvider>
             </ToastProvider>
             <PublicAnalytics />
           </AccessibilityProvider>

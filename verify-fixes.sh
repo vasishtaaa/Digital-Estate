@@ -109,7 +109,7 @@ check '#26' 'Local email tokens have expiry' has 'email_verification_expires_at'
 check '#27' 'Safe return navigation' run_tests tests/unit/login-destination.test.ts
 check '#28' 'Audit cursors and phone validation' run_tests tests/unit/audit-pagination.test.ts
 check '#29' 'Legacy letter credential warning' has 'hasDisallowedCredentialWarning' src/lib/services/legacy.ts
-check '#30' 'Revoked card links share the missing-card response' absent 'active: false' src/lib/services/emergency-card.ts
+check '#30' 'Emergency card endpoints are retired' test ! -e 'src/app/api/emergency-card/[token]/route.ts'
 check '#31' 'Malformed stored password hashes are rejected' run_tests tests/unit/security-and-crypto.test.ts
 
 echo

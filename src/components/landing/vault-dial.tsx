@@ -128,6 +128,7 @@ export function VaultDial() {
   return (
     <>
       <div>
+        <div className={s.kicker}>Try it yourself</div>
         <h2 id="plan-heading">Who could open this file?</h2>
         <p className={s.planHint}>Choose a file and someone you trust. Turn the dial to see when they could open it. Nothing is saved.</p>
         <div className={s.steps}>

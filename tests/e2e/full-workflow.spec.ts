@@ -3,7 +3,7 @@ import { releaseExample } from "./landing-example";
 import { demoFixturePassword } from "./demo-fixture";
 
 test.describe("DigitalEstate Full UI & Security E2E", () => {
-  test("real registration, vault creation, demo 17-step workflow, admin console, and emergency card", async ({
+  test("real registration, vault creation, demo 17-step workflow and admin console", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -55,7 +55,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
       page.getByRole("heading", { name: "Family Medical Insurance" })
     ).toBeVisible();
 
-    // 3. Demo Lab: Reset & inspect Owner Dashboard + Trust Graph + Emergency Card
+    // 3. Demo Lab: Reset & inspect Owner Dashboard + Trust Graph
     await page.goto("/demo");
     await expect(
       page.getByRole("heading", {
@@ -86,11 +86,6 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     await page.goto("/dashboard/trust-graph");
     await expect(
       page.getByRole("heading", { name: "Plan health and trust graph" })
-    ).toBeVisible();
-
-    await page.goto("/dashboard/emergency-card");
-    await expect(
-      page.getByAltText("QR code for your emergency card")
     ).toBeVisible();
 
     // 4. Unauthorized access probe in Demo Lab
@@ -183,7 +178,8 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
 
     // 11. System Administrator Console
     await page.goto("/login");
-    await page.getByRole("link", { name: "Sign in as admin" }).click();
+    await expect(page.getByRole("link", { name: "Sign in as admin" })).toHaveCount(0);
+    await page.goto("/admin-login");
     await expect(page.getByRole("heading", { name: "Administrator sign in" })).toBeVisible();
     await page.getByLabel("Email address").fill("secops.admin@demo.digitalestate.local");
     await page.getByLabel("Password", { exact: true }).fill(demoFixturePassword);

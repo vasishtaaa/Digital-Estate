@@ -42,8 +42,8 @@
   --gutter: 1rem;
   --content-width: 75rem;
   --reading-width: 68ch;
-  --radius-control: .5rem;
-  --radius-card: .625rem;
+  --radius-control: .85rem;
+  --radius-card: 1.25rem;
   --radius-dialog: 1rem;
   --radius-pill: 999px;
   --dur-1: 120ms;

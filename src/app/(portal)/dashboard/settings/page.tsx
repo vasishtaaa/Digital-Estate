@@ -1,5 +1,7 @@
 "use client";
 
+import { SignOutLoader } from "@/components/layout/session-vault";
+import { RouteLoader } from "@/components/layout/workspace-loader";
 import layout from "../safety.module.css";
 import styles from "../account.module.css";
 
@@ -16,7 +18,6 @@ import {
   Card,
   FieldLabel,
   Input,
-  Skeleton,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/providers/toast-provider";
 import { ConfirmedAction } from "@/components/estate/confirmed-action";
@@ -49,6 +50,7 @@ export default function AccountSettingsPage() {
   const { toast } = useToast();
   const router = useRouter();
   const [data, setData] = useState<AccountResponse | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [mfaResult, setMfaResult] = useState("");
@@ -192,8 +194,12 @@ export default function AccountSettingsPage() {
   };
 
   async function signOutEverywhere() {
-    const response = await fetch("/api/auth/me", { method: "DELETE" });
-    if (!response.ok) throw new Error();
+    setSigningOut(true);
+    const response = await fetch("/api/auth/me", { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) {
+      setSigningOut(false);
+      throw new Error();
+    }
     router.replace("/login");
     router.refresh();
   }
@@ -201,10 +207,11 @@ export default function AccountSettingsPage() {
   if (failed && !data) return <Callout tone="danger" heading="Could not load security settings" role="alert">
     <Button type="button" variant="secondary" onClick={() => { setFailed(false); setLoading(true); load(); }}>Try again</Button>
   </Callout>;
-  if (loading || !data) return <Skeleton className="h-96 w-full" />;
+  if (loading || !data) return <RouteLoader />;
 
   return (
     <div className={layout.page}>
+      {signingOut && <SignOutLoader />}
       <header className={layout.heading}>
         <div><p>Profile &amp; security</p><h1>Account settings</h1></div>
         <Link href="/dashboard/activity">Review activity <ArrowRight size={16} aria-hidden /></Link>

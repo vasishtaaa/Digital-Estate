@@ -11,10 +11,10 @@ export function ThemeControl({ className }: { className?: string }) {
     <button
       type="button"
       className={cn("de-glass de-lens inline-grid size-11 shrink-0 place-items-center rounded-full border text-ink hover:border-accent! motion-safe:transition-[color,border-color,transform] motion-safe:duration-[var(--dur-2)] motion-safe:active:scale-[.98]", className)}
-      onClick={() => {
+      onClick={(event) => {
         const explicit = document.documentElement.dataset.theme;
         const dark = explicit === "dark" || (!explicit && matchMedia("(prefers-color-scheme: dark)").matches);
-        setTheme(dark ? "light" : "dark");
+        setTheme(dark ? "light" : "dark", event.currentTarget.getBoundingClientRect());
       }}
     >
       <Moon className="size-[18px] dark:hidden" aria-hidden />

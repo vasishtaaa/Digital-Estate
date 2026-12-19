@@ -1,6 +1,6 @@
 "use client";
 
-import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+import { AccessibilityControls, AccessibilityMenu } from "@/components/ui/accessibility-controls";
 import { useAccessibility } from "@/components/providers/accessibility-provider";
 import React, { useRef, useState } from "react";
 import Link from "next/link";
@@ -31,10 +31,10 @@ export function PublicHeader({ showSkip = true, fullWidth = false }: { showSkip?
           menuButton.current?.focus();
         }
       }}
-      className="de-glass sticky top-0 z-40 border-b">
-      <div className={`flex h-[4.25rem] items-center justify-between px-[clamp(1rem,4vw,4rem)] ${fullWidth ? "" : "mx-auto max-w-[84rem]"}`}>
+      className="de-glass de-island de-public-bar sticky z-40">
+      <div className={`flex min-h-[3.625rem] items-center justify-between pl-3 pr-2 sm:pl-6 sm:pr-2 ${fullWidth ? "" : "mx-auto max-w-[84rem]"}`}>
         <Link href="/" className="shrink-0 whitespace-nowrap">
-          <DigitalEstateLogo className="max-[350px]:[&>span]:sr-only max-[420px]:[&>span>span:last-child]:sr-only" />
+          <DigitalEstateLogo className="max-[390px]:[&>span]:sr-only max-[420px]:[&>span>span:last-child]:sr-only" />
         </Link>
 
         <nav className="hidden xl:flex items-center gap-7">
@@ -50,19 +50,19 @@ export function PublicHeader({ showSkip = true, fullWidth = false }: { showSkip?
         </nav>
 
         <div className="hidden xl:flex items-center gap-2.5">
-          <AccessibilityControls />
+          <AccessibilityMenu />
           <ThemeControl />
           <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-semibold">{t("signIn")}</Link>
-          <Link href="/register" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]">{t("createYourVault")}</Link>
+          <Link href="/register" className="de-filled inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]">{t("createYourVault")}</Link>
         </div>
 
-        <div className="flex xl:hidden items-center gap-1.5">
+        <div className="flex xl:hidden items-center gap-0.5 sm:gap-1.5">
           <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-[var(--border)] px-3 text-sm font-semibold hover:bg-[var(--surface-muted)]">{t("signIn")}</Link>
           <ThemeControl />
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="h-9 w-9 rounded-lg border border-[var(--border)] flex items-center justify-center text-[var(--text-primary)]"
+            className="size-11 rounded-full border border-[var(--border)] flex items-center justify-center text-[var(--text-primary)]"
             ref={menuButton}
             aria-controls="public-menu"
             aria-expanded={open}

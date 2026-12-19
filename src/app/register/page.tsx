@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ShieldPlus } from "lucide-react";
+import { LockKeyhole, Mail, ShieldPlus, UserRound, Vault } from "lucide-react";
 import { AccountAccess } from "@/components/layout/account-access";
 import styles from "@/components/layout/account-access.module.css";
 import { ResendConfirmation, type Confirmation } from "@/components/resend-confirmation";
@@ -96,51 +96,63 @@ export default function RegisterPage() {
 
         <div>
           <FieldLabel htmlFor="fullName">{t("fullName")}</FieldLabel>
-          <Input
-            id="fullName"
-            autoComplete="name"
-            required
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="Your full name"
-          />
+          <div className={styles.credential}>
+            <UserRound size={18} aria-hidden />
+            <Input
+              id="fullName"
+              autoComplete="name"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Your full name"
+            />
+          </div>
         </div>
 
         <div>
           <FieldLabel htmlFor="email">{t("emailAddress")}</FieldLabel>
-          <Input
-            id="email"
-            autoComplete="email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@example.com"
-          />
+          <div className={styles.credential}>
+            <Mail size={18} aria-hidden />
+            <Input
+              id="email"
+              autoComplete="email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+            />
+          </div>
         </div>
 
         <div>
           <FieldLabel htmlFor="estateName">{language === "en" ? "Estate vault name (optional)" : t("estateName")}</FieldLabel>
-          <Input
-            id="estateName"
-            value={estateName}
-            onChange={(e) => setEstateName(e.target.value)}
-            placeholder="Family archive"
-          />
+          <div className={styles.credential}>
+            <Vault size={18} aria-hidden />
+            <Input
+              id="estateName"
+              value={estateName}
+              onChange={(e) => setEstateName(e.target.value)}
+              placeholder="Family archive"
+            />
+          </div>
         </div>
 
         <div>
           <FieldLabel htmlFor="password">{t("password")}</FieldLabel>
-          <PasswordInput
-            id="password"
-            autoComplete="new-password"
-            aria-describedby="password-help"
-            minLength={10}
-            showStrength
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <div className={styles.credential}>
+            <LockKeyhole size={18} aria-hidden />
+            <PasswordInput
+              id="password"
+              autoComplete="new-password"
+              aria-describedby="password-help"
+              minLength={10}
+              showStrength
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
           <p id="password-help" className={styles.hint}>{language === "en" ? "Use at least 10 characters with uppercase and lowercase letters and a number." : t("passwordRequirements")}</p>
         </div>
 
@@ -153,7 +165,7 @@ export default function RegisterPage() {
       <p className={styles.register}>
         {t("alreadyRegistered")}{" "}
         <Link href={signInHref} className={styles.inlineLink}>
-          Sign in
+          {t("signIn")}
         </Link>
       </p>
     </AccountAccess>

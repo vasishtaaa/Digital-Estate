@@ -5,7 +5,7 @@ const themes = ["light", "dark"] as const;
 const publicRoutes = ["/", "/about", "/how-it-works", "/security", "/demo", "/login", "/register", "/forgot-password", "/reset-password", "/dev/ui"];
 const ownerRoutes = [
   "/dashboard", "/dashboard/vault", "/dashboard/vault/new", "/dashboard/legacy-messages", "/dashboard/beneficiaries",
-  "/dashboard/verifiers", "/dashboard/trust-graph", "/dashboard/checkins", "/dashboard/requests", "/dashboard/emergency-card",
+  "/dashboard/verifiers", "/dashboard/trust-graph", "/dashboard/checkins", "/dashboard/requests",
   "/dashboard/notifications", "/dashboard/activity", "/dashboard/settings", "/invitations/accept",
 ];
 
@@ -48,10 +48,9 @@ async function approve(page: Page, requestId: string, accountKey: string) {
   expect(response.status()).toBe(200);
 }
 
-async function assetAndCard(page: Page) {
+async function assetPath(page: Page) {
   const assets = await (await page.request.get("/api/vault/assets")).json();
-  const card = await (await page.request.get("/api/emergency-card")).json();
-  return { asset: `/dashboard/vault/${assets.assets[0].id}`, card: new URL(card.publicUrl).pathname };
+  return `/dashboard/vault/${assets.assets[0].id}`;
 }
 
 for (const theme of themes) {
@@ -80,9 +79,7 @@ for (const theme of themes) {
     await scan("/unavailable-estate-page", "Not found", 404);
     await demo(page, "reset");
     for (const route of ownerRoutes) await scan(route);
-    const dynamic = await assetAndCard(page);
-    await scan(dynamic.asset, "/dashboard/vault/[assetId]");
-    await scan(dynamic.card, "/emergency-card/[token]");
+    await scan(await assetPath(page), "/dashboard/vault/[assetId]");
     await demo(page, "simulate_missed_checkin");
     await prepareRequest(page);
     await scan("/beneficiary");
@@ -141,8 +138,6 @@ for (const theme of themes) {
       await expect(page.locator("main form").first()).toBeVisible();
       await record(route);
     }
-    const dynamic = await assetAndCard(page);
-    await openPage(page, dynamic.card); await record("emergency-card");
     await demo(page, "simulate_missed_checkin");
     await page.route("**/api/dashboard/overview", async (route) => {
       const response = await route.fetch();

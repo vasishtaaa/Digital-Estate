@@ -1,5 +1,5 @@
-import { mapEmergencyCard, mapLegacyMessage } from "../mappers";
-import type { EmergencyCard, LegacyMessage } from "@/types/database";
+import { mapLegacyMessage } from "../mappers";
+import type { LegacyMessage } from "@/types/database";
 import { admin, unwrap } from "./shared";
 
 export const legacy = {
@@ -56,32 +56,5 @@ export const legacy = {
   async deleteLegacyMessage(id: string): Promise<void> {
     const { error } = await admin().from("legacy_messages").delete().eq("id", id);
     if (error) throw error;
-  },
-
-  async getEmergencyCardByEstate(estateId: string): Promise<EmergencyCard | null> {
-    const { data } = await admin()
-      .from("emergency_cards")
-      .select("*")
-      .eq("estate_id", estateId)
-      .maybeSingle();
-    return data ? mapEmergencyCard(data) : null;
-  },
-  async getEmergencyCardByToken(token: string): Promise<EmergencyCard | null> {
-    const { data } = await admin()
-      .from("emergency_cards")
-      .select("*")
-      .eq("public_token", token)
-      .maybeSingle();
-    return data ? mapEmergencyCard(data) : null;
-  },
-  async upsertEmergencyCard(
-    input: Omit<EmergencyCard, "id" | "created_at" | "updated_at">
-  ): Promise<EmergencyCard> {
-    const { data, error } = await admin()
-      .from("emergency_cards")
-      .upsert(input, { onConflict: "estate_id" })
-      .select("*")
-      .single();
-    return mapEmergencyCard(unwrap(data, error, "Failed to save emergency card"));
   },
 };
