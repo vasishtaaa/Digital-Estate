@@ -1,72 +1,111 @@
-# DigitalEstate
-
-**Protect what matters. Preserve what remains.**
-
-DigitalEstate is a full-stack secure digital legacy and conditional asset management platform built with **Next.js (App Router)**, **React**, **TypeScript**, **Tailwind CSS**, **Node.js Cryptography (`AES-256-GCM`)**, and **Supabase (PostgreSQL + Auth + Row-Level Security + Private Storage)**, alongside a zero-config **Local Evaluation Mode** (`node:sqlite`).
-
-> **Important Scope Notice:** DigitalEstate facilitates authorized information sharing and family organizational readiness. It is **not** a legally binding will, does **not** transfer legal ownership of assets, and does **not** automatically authenticate government-issued documents without an external verification integration.
+<div align="center">
+  <img src="public/brand/digitalestate-mark.svg" alt="DigitalEstate emblem" width="56" height="56" />
+  <h1>DigitalEstate</h1>
+  <p><strong>Protect what matters. Preserve what remains.</strong></p>
+  <p>
+    Encrypted digital legacy vault and conditional emergency asset release platform built with
+    Next.js 16, React 19, TypeScript, Node.js Cryptography, Supabase, and zero-config SQLite.
+  </p>
+  <p>
+    <a href="https://github.com/vasishtaaa/Digital-Estate/actions/workflows/verify.yml">
+      <img src="https://github.com/vasishtaaa/Digital-Estate/actions/workflows/verify.yml/badge.svg" alt="Verify workflow status" />
+    </a>
+    <a href="https://digital-estate-nu.vercel.app">
+      <img src="https://img.shields.io/badge/Production-Vercel-10B981" alt="Live deployment on Vercel" />
+    </a>
+    <img src="https://img.shields.io/badge/Node.js-%3E%3D24-339933" alt="Node.js 24+" />
+    <img src="https://img.shields.io/badge/Next.js-16-000000" alt="Next.js 16" />
+  </p>
+  <p>
+    <a href="https://digital-estate-nu.vercel.app">Live App</a> ·
+    <a href="#how-conditional-release-works">Release Lifecycle</a> ·
+    <a href="#quick-start">Quick Start</a> ·
+    <a href="#production-deployment-supabase--vercel">Supabase & Vercel</a> ·
+    <a href="#documentation-suite">Docs</a>
+  </p>
+</div>
 
 ---
 
-## Key Capabilities
+DigitalEstate bridges private everyday record keeping and controlled emergency access for families. Instead of storing shared cloud drives or handing out raw passwords, estate owners organize encrypted documents and assign strict per-asset rules that only unlock after missed check-ins, independent verifier quorum review, private evidence checks, and an owner-cancellable waiting period.
 
-- **AES-256-GCM Encrypted Digital Vault:** Store references and encrypted file attachments across 11 asset categories using unique 12-byte random IVs, per-context `HKDF-SHA256` derived keys, GCM authentication tags, SHA-256 integrity digests, and magic-byte/MIME upload validation.
-- **Granular Beneficiary Isolation:** Assign per-asset `view`, `download`, or `view_and_download` rules. Beneficiaries only see assets explicitly granted and released to them—never another beneficiary's records.
-- **Dead Man's Switch (Periodic Safety Check-Ins):** Supports `7`, `15`, `30`, `60`, `90`, or custom intervals. Missed check-ins escalate to *Verification Required* after the grace period and **never automatically release private documents**.
-- **Multi-Person Verification Engine:** Enforces transactional quorum approvals (default: 2 independent trusted verifiers), private encrypted supporting evidence, anti-self-approval, anti-duplicate voting, configurable waiting periods, owner cancellation before release, and grant revocation.
-- **Interactive DigitalEstate Trust Graph:** Permission-scoped `@xyflow/react` relationship graph connecting estate owners, assets, beneficiaries, verifiers, and active emergency requests.
-- **Estate Readiness Score (0–100):** Rule-based breakdown across asset coverage, assigned beneficiaries, appointed verifiers, check-in configuration, and account security posture.
-- **Encrypted Personal Legacy Messages & Revocable QR Emergency Cards:** Conditional personal messages encrypted at rest, plus random-token public emergency cards (`/emergency-card/[token]`) that expose only owner-selected blood group, allergy, and emergency-contact fields and log public views.
-- **Time-Boxed Task Delegation Portal:** Authenticated `/delegated/tasks` view allowing active delegates to inspect only tasks explicitly authorized by an estate owner without vault, file, or payment access.
-
-- **Append-Only Audit Logs:** Protected activity trail recording authentication, vault operations, check-ins, verification votes, grant releases, and misuse reports.
-- **Isolated Demonstration Mode (`/demo`):** Interactive development evaluation panel for testing multi-role workflows (hard-disabled whenever `NODE_ENV=production` or Supabase is configured).
+> **Important Scope Notice:** DigitalEstate facilitates authorized information sharing and organizational readiness. It is **not** a legally binding will, does **not** transfer legal asset ownership, and does **not** independently verify government-issued documents without an external verification integration.
 
 ---
 
-## User Roles
+## Why DigitalEstate?
 
-| Role | Primary Routes | Scope & Boundaries |
-| :--- | :--- | :--- |
-| **Estate Owner** | `/dashboard`, `/dashboard/vault`, `/dashboard/beneficiaries`, `/dashboard/verifiers`, `/dashboard/checkins`, `/dashboard/requests`, `/dashboard/trust-graph`, `/dashboard/legacy-messages`, `/dashboard/emergency-card`, `/dashboard/activity`, `/dashboard/notifications`, `/dashboard/settings` | Full estate lifecycle management, encrypted uploads, permission grants/revocations, emergency-card field selection, and request cancellation. |
-| **Beneficiary** | `/beneficiary`, `/invitations/accept` | Accepts invitations, submits emergency access requests with private evidence, tracks status, and accesses only authorized released assets. |
-| **Trusted Verifier** | `/verifier`, `/invitations/accept` | Reviews emergency requests and private supporting evidence, casts approve/reject/request-info votes, and views verification history without gaining vault contents access. |
-| **Temporary Delegate** | `/delegated/tasks` | Views only tasks explicitly authorized by an owner while the delegation remains active. |
-| **System Administrator** | `/admin` | Monitors platform operational statistics, account status, and misuse reports with no standard UI path to read decrypted user documents. |
+| Problem in Traditional Storage | How DigitalEstate Solves It |
+| :--- | :--- |
+| **All-or-nothing cloud sharing** | Granular per-asset `view`, `download`, or `view_and_download` rules isolate what each beneficiary sees. |
+| **Auto-release after missed emails** | Dead Man's Switch moves to **Verification Required** after a grace period and **never auto-releases private documents**. |
+| **Single point of fraud or coercion** | Transactional multi-person quorum voting (default: 2 independent verifiers), self-approval block, and owner cancellation prior to grant issuance. |
+| **Fragile local-only security** | Server-side `AES-256-GCM` encryption with `HKDF-SHA256` subkeys, magic-byte upload checks, sliding-window rate limiting, and append-only audit logs. |
+| **Heavy setup just to evaluate** | Runs zero-config locally via `node:sqlite` + local encrypted disk storage, or in Docker Compose, with full PostgreSQL + RLS parity for Supabase Cloud. |
+
+---
+
+## How Conditional Release Works
+
+```mermaid
+flowchart LR
+  Owner["Estate Owner"] -->|"1. Encrypts files (AES-256-GCM) & assigns permissions"| Vault["Encrypted Vault"]
+  Owner -->|"2. Configures check-in interval + grace period"| Switch["Dead Man's Switch"]
+  Switch -->|"Missed check-in + expired grace (no auto-release)"| Review["Verification Required"]
+  Ben["Nominated Beneficiary"] -->|"3. Requests assigned assets + private evidence"| Req["Access Request"]
+  Review --> Req
+  Req -->|"4. Independent quorum vote (no self/duplicate votes)"| Ver["Trusted Verifiers"]
+  Ver -->|"Quorum approved"| Wait["Waiting Period (Owner can cancel)"]
+  Wait -->|"Timer expires cleanly"| Grant["Time-Limited Access Grant (Revocable)"]
+```
+
+Every transition across roles writes to trigger-protected, append-only `audit_logs`. Unassigned assets stay encrypted and inaccessible.
+
+---
+
+## Key Features
+
+- **Encrypted Digital Vault (11 Asset Categories):** Organize bank references, insurance policies, investments, property deeds, liabilities, business records, recovery instructions, legal/personal files, and letters. Files and sensitive asset metadata use server-side `AES-256-GCM` with 12-byte random IVs, per-context `HKDF-SHA256` subkeys, `SHA-256` checksums, byte-capped uploads (`20 MB`), extension/MIME/magic-byte validation, and optional ClamAV scanning (`CLAMAV_HOST`).
+- **Role-Isolated Workspaces:**
+  - **Owner Portal (`/dashboard`):** Vault, Beneficiaries, Trusted Verifiers, Interactive Trust Graph (`@xyflow/react`), Readiness Score (`0–100`), Safety Check-ins, Emergency Requests, Legacy Messages, Emergency Card, Notifications, Activity Logs, and Account Settings.
+  - **Beneficiary Portal (`/beneficiary`):** Estate assignments overview, emergency access submission, encrypted evidence upload (up to 10 files per open request), status tracking, and time-limited document access.
+  - **Trusted Verifier Console (`/verifier`):** Evidence review, quorum voting (`approve`, `reject`, `request_more_evidence`), and audit history without unrestricted vault browsing.
+  - **Delegated Tasks (`/delegated/tasks`):** Time-boxed operational task checklist visible only while owner delegation is active.
+  - **System Administrator (`/admin`):** Operational telemetry, account status controls, and misuse reports with zero standard UI path to decrypt private user documents.
+- **Periodic Safety Check-Ins (Dead Man's Switch):** Configurable `7`, `15`, `30`, `60`, `90`-day, or custom intervals with scheduled hourly reminders (`/api/cron/checkins`), grace periods, and zero automatic file release.
+- **Encrypted Personal Legacy Messages:** Conditional letters with encrypted text and attachments restricted to emergency release rules (`upon_emergency_grant`, `upon_incapacity_or_death`, etc.).
+- **Revocable QR Emergency Contact Cards:** Random-token public endpoints (`/emergency-card/[token]`) revealing only owner-chosen emergency contacts, allergies, or blood group while blocking search engine indexing (`X-Robots-Tag: noindex`).
+- **Accessibility & Localization:** Built with `English`, `తెలుగు` (Telugu), and `हिन्दी` (Hindi) translations, an **Easy mode** toggle for larger typography and targets, Crownstone light/dark contrast verification (`182` automated WCAG contrast checks), and Playwright `@axe-core/playwright` accessibility coverage.
+- **Isolated Demo Mode (`/demo`):** Interactive multi-role walkthrough sandbox for local evaluation only — automatically blocked with HTTP `403` whenever `NODE_ENV=production` or cloud credentials are active.
 
 ---
 
 ## Technology Stack
 
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Radix UI Primitives, Framer Motion, Lucide Icons, Recharts, React Flow (`@xyflow/react`)
-- **Backend & Validation:** Next.js API Route Handlers, Zod v4, Node.js `node:crypto` (`AES-256-GCM`, `HKDF-SHA256`, `scrypt`, HMAC-SHA256)
-- **Database & Auth:**
-  - **Cloud Mode:** Supabase (PostgreSQL, Auth, Row-Level Security, Private Storage buckets)
-  - **Local Evaluation Mode:** Zero-config `node:sqlite` + local `AES-256-GCM` encrypted private disk storage (`.digitalestate/`)
-- **Testing:** Vitest (unit & integration), Playwright (end-to-end browser verification)
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS v4, Radix UI Primitives, Framer Motion, Lucide Icons, Recharts, React Flow (`@xyflow/react`) |
+| **Backend** | Next.js Route Handlers, `src/proxy.ts` session/header/origin guard, Zod v4 validation, Node.js `node:crypto` (`AES-256-GCM`, `HKDF-SHA256`, `scrypt`, HMAC-SHA256) |
+| **Data & Storage (Dual Adapter)** | **Cloud:** Supabase PostgreSQL (20 core + add-on tables, RLS, RPCs, Private Storage) · **Local Eval:** `node:sqlite` + local AES-256-GCM encrypted disk storage (`.digitalestate/`) |
+| **Quality & Security** | Vitest (unit & integration coverage), Playwright + `axe-core` (Chromium E2E + visual baselines), static remediation check script (`verify-fixes.sh`), GitHub Actions + Vercel |
 
 ---
 
-## Security & Trust Model
+## Quick Start
 
-- **Server-Side Encryption:** `VAULT_ENCRYPTION_KEY` (64-character hex master secret) is stored solely in server environment variables, never persisted in PostgreSQL/SQLite or exposed to client bundles. Context-specific keys are derived via `HKDF-SHA256` in [`src/lib/security/crypto.ts`](src/lib/security/crypto.ts).
-- **Workflow & RPC Hardening:** In Supabase Cloud deployments, `supabase/migrations/004_secure_workflow.sql` restricts `cast_verification_vote` and `finalize_waiting_period_release` execution to `service_role` and revokes direct client mutations on `verification_votes` and `access_requests`.
-- **Credential Hygiene Warning:** DigitalEstate is designed to store asset references, masked account identifiers, policies, and recovery instructions—not banking passwords, payment PINs, OTPs, or cryptocurrency seed phrases.
-- **Secret Exclusion:** Real credentials belong only in `.env.local` (already gitignored). Never commit `.env.local` or `.digitalestate/`.
+DigitalEstate supports three startup workflows depending on your environment.
 
----
+### Option 1: Docker Compose (Fastest Evaluation)
 
-## Quick Start (Local Evaluation Mode)
+```bash
+docker compose up --build
+```
 
-### Run with Docker Compose
+Open **[http://127.0.0.1:3000/demo](http://127.0.0.1:3000/demo)** (bound to loopback only) and choose **Reset Demo Data** to seed fictional accounts and test the full 17-step lifecycle. Data and generated dev keys persist in the `evaluation` Docker volume (`docker compose down -v` resets them permanently).
 
-Run `docker compose up --build` and open [the demo](http://localhost:3000/demo). Select **Reset Demo Data** to seed the example accounts. Compose publishes the development server on loopback only. SQLite, encrypted files and generated development keys share the `evaluation` volume. Use fictional data only. Run `docker compose down` to stop while retaining data. Adding `-v` permanently deletes the volume and its keys.
+### Option 2: Local Node.js 24 (`node:sqlite`, Zero Cloud Setup)
 
-### Run with Node.js 24 and npm
-
-Local Evaluation Mode requires no external cloud services and runs entirely on local `node:sqlite` + encrypted disk storage.
-
-1. **Clone the repository and install dependencies:**
+1. **Clone and install:**
    ```bash
    git clone https://github.com/vasishtaaa/Digital-Estate.git
    cd Digital-Estate
@@ -74,107 +113,60 @@ Local Evaluation Mode requires no external cloud services and runs entirely on l
    ```
 
 2. **Create `.env.local` from `.env.example`:**
-   - macOS / Linux:
-     ```bash
-     cp .env.example .env.local
-     ```
-   - Windows PowerShell:
-     ```powershell
-     Copy-Item .env.example .env.local
-     ```
+   ```bash
+   cp .env.example .env.local
+   ```
+   *(Windows PowerShell: `Copy-Item .env.example .env.local`)*
 
-3. **Run this twice to generate independent 64-character hex secrets** for `VAULT_ENCRYPTION_KEY` and `AUTH_SESSION_SECRET` in `.env.local`:
+3. **Generate two independent 64-character hex secrets** for `VAULT_ENCRYPTION_KEY` and `AUTH_SESSION_SECRET` in `.env.local`:
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
-   *(Optional)* Set `ENABLE_DEMO_MODE=true` in `.env.local` if you want to explore `/demo` locally in development.
+   Set `ENABLE_DEMO_MODE=true` in `.env.local` if you want to explore `/demo` in development.
 
 4. **Start the development server:**
    ```bash
    npm run dev
    ```
-   Open [http://localhost:3000](http://localhost:3000).
-
-5. **Explore Interactive Demo Mode (Optional, Dev Only):**
-   Visit [http://localhost:3000/demo](http://localhost:3000/demo) (or run `npm run db:seed-demo`) to explore multi-role estate workflows, unauthorized access probes, Dead Man's Switch transitions, and append-only audit logs.
+   Visit **[http://localhost:3000](http://localhost:3000)** (or **[http://localhost:3000/demo](http://localhost:3000/demo)**; optional CLI seed: `npm run db:seed-demo`).
 
 ---
 
-## Connecting Supabase Cloud (Production)
+## Production Deployment (Supabase + Vercel)
 
-1. Create a Supabase project at [https://supabase.com](https://supabase.com).
-2. Run all nine required migrations in order inside the Supabase SQL Editor:
-   1. `supabase/migrations/001_schema.sql` — 20 core relational tables, constraints, and triggers (extended with `005` demo tables, `006` `rate_limits` and 4 summary views, and `008` `estate_feature_records`)
-   2. `supabase/migrations/002_storage_and_rls.sql` — Private storage buckets (`vault-files`, `evidence-files`, `legacy-attachments`) and Row-Level Security policies
-   3. `supabase/migrations/003_verification_engine.sql` — Transactional verification and waiting-period release RPC functions
-   4. `supabase/migrations/004_secure_workflow.sql` — Restricts workflow RPCs to `service_role` and locks down direct table writes
-   5. `supabase/migrations/005_scoped_demo.sql` — Scoped hosted demo
-   6. `supabase/migrations/006_security_hardening.sql` — Server-only writes and workflow safeguards
-   7. `supabase/migrations/007_reuse_deleted_email.sql` — Allow fresh signup after Auth deletion while preserving the old vault
-   8. `supabase/migrations/008_phase_five_features.sql` — Emergency card preferences and estate feature records
-   9. `supabase/migrations/009_hardening_followup.sql` — Validate owner FKs, pin trigger search_path, and constrain feature records
+### 1. Database & Storage Migrations
 
-   On staging, follow `supabase/tests/rls-hardening.md` to check historical data and validate constraints. Run `supabase/verify_hardening.sql` and require every row to pass before deploying. Never skip 004, which restricts voting and release to the service role.
+Create a project on [Supabase](https://supabase.com) and apply all nine **required** migrations in exact order via the SQL Editor (see [`supabase/migrations/`](supabase/migrations)):
 
-3. Populate `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAULT_ENCRYPTION_KEY`, and `AUTH_SESSION_SECRET` in `.env.local` (or Vercel Environment Variables).
-4. Ensure `ENABLE_DEMO_MODE=false` in production environments.
+1. `001_schema.sql` — 20 core relational tables, constraints, and triggers
+2. `002_storage_and_rls.sql` — Private buckets (`vault-files`, `evidence-files`, `legacy-attachments`) and Row-Level Security
+3. `003_verification_engine.sql` — Transactional verification and release RPC functions
+4. `004_secure_workflow.sql` — Restricts workflow RPCs to `service_role` and locks direct table writes
+5. `005_scoped_demo.sql` — Scoped demo schema isolation
+6. `006_security_hardening.sql` — Hardened RLS, `rate_limits`, summary views, and immutable audit guards
+7. `007_reuse_deleted_email.sql` — Safe account re-registration after Auth deletion
+8. `008_phase_five_features.sql` — Emergency card visibility preferences and `estate_feature_records`
+9. `009_hardening_followup.sql` — Composite owner FK validation, pinned `search_path`, and feature constraints
 
----
+Follow [`supabase/tests/rls-hardening.md`](supabase/tests/rls-hardening.md) when upgrading existing databases and verify [`supabase/verify_hardening.sql`](supabase/verify_hardening.sql) returns `pass = true` on every assertion before routing traffic. **Never skip `004_secure_workflow.sql`**.
 
-## Repository Structure
+### 2. Required Environment Variables
 
-```text
-├── docs/                  # Architecture, ER diagrams, module specs, security & test docs
-├── public/brand/          # Brand SVG mark, wordmark, and WebP seal assets
-├── src/
-│   ├── app/               # Next.js App Router pages, portals, and API route handlers
-│   ├── components/        # UI primitives, shell layouts, Trust Graph, and demo components
-│   ├── lib/
-│   │   ├── db/            # Repository abstraction + modular Supabase & node:sqlite adapters
-│   │   ├── security/      # AES-256-GCM / HKDF crypto, TOTP MFA, rate limiting, upload checks
-│   │   ├── services/      # Vault, check-ins, verification engine, graph, legacy, emergency card
-│   │   ├── storage/       # Private encrypted storage adapter
-│   │   ├── supabase/      # Supabase browser, server, and proxy clients
-│   │   └── validation/    # Zod request/input schemas
-│   ├── scripts/           # Local evaluation demo seed script
-│   └── types/             # TypeScript database and domain types
-├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–009)
-└── tests/                 # Vitest unit/integration tests and Playwright E2E test suite
-```
+Configure these in `.env.local` or Vercel Project Environment Variables (full reference in [`.env.example`](.env.example)):
 
----
+| Variable | Purpose |
+| :--- | :--- |
+| `NEXT_PUBLIC_APP_URL` | Canonical public HTTPS origin (required for QR card URLs and email links) |
+| `VAULT_ENCRYPTION_KEY` | 64-char hex master encryption key (optionally paired with `VAULT_ENCRYPTION_KEYS` / `VAULT_ENCRYPTION_KEY_ID` for rotation) |
+| `AUTH_SESSION_SECRET` | 64+ char hex secret for signing sessions, card tokens, and recovery links |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase project credentials (leave blank for SQLite Local Mode; never expose `SUPABASE_SERVICE_ROLE_KEY` or `VAULT_*` to clients) |
+| `CRON_SECRET` | 64-char hex bearer secret protecting `/api/cron/checkins` |
+| `ENABLE_DEMO_MODE` | Set to `false` in production (enforced server-side as well) |
+| `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY` / `SMTP_*` | Optional email delivery (falls back to labeled development simulator when omitted) |
 
-## Scripts & Verification Commands
+### 3. Hourly Check-In Scheduler (`pg_cron` or Vercel Cron)
 
-```bash
-npm run dev          # Start Next.js dev server (Turbopack)
-npm run build        # Create production build
-npm run start        # Run production server
-npm run typecheck    # Run TypeScript compiler checks (tsc --noEmit)
-npm run lint         # Run ESLint across the repository
-npm test             # Run Vitest unit & integration test suite
-npm run test:coverage # Check src/lib coverage and write coverage/index.html
-npm run test:e2e     # Run Playwright end-to-end browser suite
-bash verify-fixes.sh # Check remediation markers and run focused regression tests
-npm run db:seed-demo # Seed local evaluation demonstration dataset
-```
-
----
-
-## Documentation Suite
-
-- [01 — Project Overview & Requirements](docs/01-project-overview-and-requirements.md)
-- [02 — Architecture & Mermaid Diagrams](docs/02-architecture-and-diagrams.md)
-- [03 — Database Design & ER Diagram](docs/03-database-design.md)
-- [04 — Modules & Implementation Details](docs/04-modules-and-implementation.md)
-- [05 — Security, Testing, Limitations & References](docs/05-security-testing-and-conclusions.md)
-- [Project Status Summary](PROJECT_STATUS.md)
-
-## Hourly safety checks
-
-Apply migration 006 after 001–005 before enabling the scheduler on Supabase. Generate a unique secret with `openssl rand -hex 32` and set it as `CRON_SECRET` in the Production server environment. Production uses an external scheduler by default. The Vercel deployment config leaves its cron registry empty for external scheduling and previews.
-
-For Supabase Cron, enable `pg_cron` and `pg_net`, save the canonical production HTTPS endpoint ending in `/api/cron/checkins` as `checkin_url`, and save the same production secret as `checkin_secret` in Supabase Vault. Register the hourly schedule below. Use a single scheduler per production environment. Monitor non-2xx responses and reconcile missing notifications before retrying. The hourly job retries recorded critical email failures up to five times.
+Leave [vercel.ts](vercel.ts) external-first by default, or set `CHECKIN_SCHEDULER=vercel` on supported Vercel plans. When using Supabase Cron (`pg_cron` + `pg_net`), store `checkin_url` (`https://<your-domain>/api/cron/checkins`) and `checkin_secret` (`Bearer $CRON_SECRET`) in Supabase Vault and register one hourly job:
 
 ```sql
 select cron.schedule('estate-checkins', '0 * * * *', $job$
@@ -187,43 +179,67 @@ select cron.schedule('estate-checkins', '0 * * * *', $job$
 $job$);
 ```
 
-On a Vercel plan that supports hourly jobs, set `CHECKIN_SCHEDULER=vercel` in Production to use the native hourly schedule. Turn off the external schedule when switching to the native scheduler.
+---
 
-### Verified estate roles
-Verify your email before viewing or accepting invitations, requesting access, uploading evidence, voting or opening a shared file. Accepted roles belong to the verified account ID. Local production registration requires SMTP or Resend delivery credentials. Only development registration responses include a verification preview.
+## Security & Operational Architecture
 
-### Authenticator security
-Enrollment becomes active only after a valid code. Each code is single-use. Wait for a new code after signing in before disabling MFA. Disabling requires the current password and a fresh code and revokes other sessions. Apply all required migrations (`001`–`009`, including `006_security_hardening.sql`, `008_phase_five_features.sql`, and `009_hardening_followup.sql`) before using this version with Supabase.
+- **Server-Side Encryption & Key Custody:** `VAULT_ENCRYPTION_KEY` stays strictly outside PostgreSQL/SQLite and client bundles. Historical keys can remain readable via `VAULT_ENCRYPTION_KEYS` while rotating writes with `npm run db:rotate-keys` and auditing restores with `npm run db:verify-recovery` (see [`docs/05-security-testing-and-conclusions.md`](docs/05-security-testing-and-conclusions.md#rotating-vault-keys)).
+- **Post-Quantum Sealed Key Ring Status (Hold):** Experimental `ML-KEM-768` envelope wrapping (`npm run vault:pqc`, [`docs/sealed-vault.md`](docs/sealed-vault.md)) and offline dependency signature verification (`npm run vault:verify-dependencies`) remain on **security hold** in [`src/lib/security/vault-policy.ts`](src/lib/security/vault-policy.ts) and are blocked in production pending independent review (details in [`docs/pqc-security-review.md`](docs/pqc-security-review.md)).
+- **Credential Hygiene:** Store asset references, masked account identifiers, policy numbers, and location instructions — never raw banking passwords, PINs, OTPs, or cryptocurrency seed phrases.
+- **Role, MFA & Release Enforcement:** Email verification is required prior to invitation acceptance, emergency claims, evidence upload, or voting. TOTP MFA codes are single-use and disabling MFA requires both current password and fresh code. Emergency approvals lock voting into a waiting period cleanly, rejections close review only when remaining verifiers cannot reach quorum, and owner cancellation cannot race against grant release.
+- **Trust Boundary Transparency:** The Next.js server decrypts authorized files to stream time-limited previews/downloads; revoking a grant stops all future access but cannot delete files already saved locally by a recipient.
 
-### Emergency access decisions
-A rejection ends review only if the remaining eligible verifiers cannot meet the required approval count. Approval closes voting and starts the waiting period once. Release requires a current quorum and active permissions. Messages restricted to incapacity or death remain sealed for other emergencies. Cancellation and release are mutually exclusive.
+---
 
-### Vault keys and local sessions
+## Repository Structure
 
-The server can read historical key IDs from `VAULT_ENCRYPTION_KEYS` and uses `VAULT_ENCRYPTION_KEY_ID` for new writes. Single-key installations continue to work. See the [rotation procedure](docs/05-security-testing-and-conclusions.md#rotating-vault-keys) before changing keys. Local users sign in again after this upgrade and after 24 hours of inactivity. Local sessions expire seven days after sign-in.
+```text
+├── .github/workflows/     # CI verification (Ubuntu + Windows Chrome + Docker) & production smoke checks
+├── docs/                  # Architecture, ER diagrams, security model, UI specs, and PQC review notes
+├── public/brand/          # Crownstone SVG mark, wordmark, and WebP assets
+├── scripts/               # Contrast audit, recovery verification, offline dependency & PQC rehearsal CLIs
+├── src/
+│   ├── app/               # App Router pages, role portals, and REST API route handlers
+│   ├── components/        # UI primitives, shells, Trust Graph canvas, and accessibility controls
+│   ├── i18n/              # Localized dictionaries (English, Telugu, Hindi)
+│   ├── lib/
+│   │   ├── db/            # Unified Repository interface + Supabase & node:sqlite adapters
+│   │   ├── security/      # AES-256-GCM / HKDF, TOTP MFA, CSP, rate limiting, upload/malware checks
+│   │   ├── services/      # Vault, check-ins, quorum engine, Trust Graph, legacy messages, QR cards
+│   │   ├── storage/       # Private encrypted storage abstraction & quota reservation
+│   │   └── validation/    # Zod request & schema validation
+│   └── types/             # TypeScript domain & database definitions
+├── supabase/migrations/   # Ordered PostgreSQL, RLS, storage, and RPC migrations (001–009)
+└── tests/                 # Vitest unit/integration suites and Playwright E2E + accessibility specs
+```
 
-[ML-KEM-768 vault key protection](docs/sealed-vault.md) is on security hold. Offline recovery tests are available. No sealed release is approved.
+---
 
-Asset descriptions, institutions and masked references are encrypted on write. Existing assets migrate when edited.
+## Verification & Scripts
 
-Vault files, evidence and legacy attachments share the estate quota. Set `CLAMAV_HOST` and optionally `CLAMAV_PORT` to enable malware scanning before storage.
+From a clean checkout with Node.js `>=24` (no `.env.local` required for tests/build):
 
-Unexpected API errors include a request ID for support. Private storage and database error messages stay on the server.
+| Command | What It Verifies |
+| :--- | :--- |
+| `npm run lint` | ESLint checks across repository source and tests |
+| `npm run typecheck` | TypeScript strict compiler verification (`tsc --noEmit`) |
+| `npm run test:coverage` | Vitest unit & integration suites (`src/lib` minimums: `65%` lines, `61%` statements, `57%` functions, `55%` branches) |
+| `npm run check:contrast` | WCAG contrast invariants across light and dark Crownstone themes |
+| `npm run build` | Contrast check (`prebuild`) + Next.js production Turbopack build |
+| `npm run test:e2e` | Playwright Chromium E2E, `@axe-core/playwright` WCAG checks, and visual baseline suite (`127.0.0.1:3100`) |
+| `bash verify-fixes.sh` | Static security remediation markers + targeted regression checks |
+| `npm run db:seed-demo` | Seeds local SQLite demo estate & role accounts |
 
-Production QR codes and email links require a public HTTPS origin in `NEXT_PUBLIC_APP_URL`. On Vercel the project production hostname takes precedence when supplied.
+GitHub Actions ([`verify.yml`](.github/workflows/verify.yml)) runs linting, typechecking, coverage, production build, `npm audit --audit-level=high`, Windows Chrome E2E, and Docker Compose boot verification on pull requests and `main` pushes; [`production.yml`](.github/workflows/production.yml) smoke-checks `https://digital-estate-nu.vercel.app` after Vercel production deployments.
 
-Editing the check-in schedule preserves the current deadline, reminders and grace period. Confirming a check-in starts the next interval.
+---
 
-Registration creates the primary estate. Dashboard reads leave accounts without one empty. Migration 006 designates the earliest existing estate per owner as primary, using the estate ID to break timestamp ties. All other estates are preserved.
+## Documentation Suite
 
-The beneficiary overview lists released letter titles. Opening a letter checks access again and decrypts its body on demand.
-
-Local email verification links expire 24 hours after issue. Opening the link shows a confirmation button. Submitting it verifies the email address once.
-
-## Verification from a clean checkout
-
-Use Node.js 24 and run `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test:coverage` and `npm run build`. These checks need no local environment file. Vitest measures all TypeScript in `src/lib` and requires 65% lines, 61% statements, 57% functions and 55% branches.
-
-Install Google Chrome and leave port 3100 free for `npm run test:e2e`. The browser suite starts an isolated development server and stores disposable data under `test-results/`. Visual baselines use Windows Chrome. GitHub Actions also checks dependencies with npm audit and starts the Compose service on each pull request and push to main.
-
-Successful GitHub Production deployment events trigger a smoke test of the public landing and login pages at https://digital-estate-nu.vercel.app. Update .github/workflows/production.yml if the production domain changes.
+- [01 — Project Overview & Requirements](docs/01-project-overview-and-requirements.md)
+- [02 — System Architecture & Mermaid Diagrams](docs/02-architecture-and-diagrams.md)
+- [03 — Database Design & ER Diagram](docs/03-database-design.md)
+- [04 — Modules & Implementation Details](docs/04-modules-and-implementation.md)
+- [05 — Security, Testing, Limitations & References](docs/05-security-testing-and-conclusions.md)
+- [Deployment Recovery Runbook](docs/deployment-recovery.md) · [Sealed Vault Guide](docs/sealed-vault.md) · [PQC Security Review](docs/pqc-security-review.md)
+- [Project Status Summary](PROJECT_STATUS.md)

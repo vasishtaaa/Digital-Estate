@@ -2,7 +2,7 @@
   "name": "digital-estate",
   "version": "1.0.0",
   "private": true,
-  "description": "DigitalEstate — Secure digital legacy and conditional asset management platform",
+  "description": "Encrypted digital legacy vault & conditional asset release platform with AES-256-GCM encryption, Dead Man's Switch check-ins, and multi-person verification.",
   "scripts": {
     "dev": "next dev --turbopack",
     "prebuild": "npm run check:contrast",
