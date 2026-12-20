@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, SlidersHorizontal } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
 import { AccessibilityControls } from "@/components/ui/accessibility-controls";
+import { VaultEmblem } from "./session-vault";
 import { ThemeControl } from "./theme-control";
 import styles from "./account-access.module.css";
 
@@ -17,7 +18,7 @@ type AccountAccessProps = {
 export function AccountAccess({ mode, heading, description, children, busy }: AccountAccessProps) {
   const centered = mode !== "login";
   const brand = (
-    <Link href="/" className={styles.brand} aria-label={centered ? "Home" : undefined}>
+    <Link href="/" className={styles.brand}>
       <DigitalEstateLogo />
       <span className="sr-only"> home</span>
     </Link>
@@ -43,7 +44,11 @@ export function AccountAccess({ mode, heading, description, children, busy }: Ac
         )}
         <div className={styles.formSide}>
           <div className={styles.panel}>
-            {centered ? <div className={styles.medallion} aria-hidden /> : brand}
+            {centered ? (
+              <div className={styles.medallion} data-vault-origin={mode === "personal" || undefined} aria-hidden>
+                <VaultEmblem />
+              </div>
+            ) : brand}
             <h1>{heading}</h1>
             <p className={styles.intro}>{description}</p>
             {children}

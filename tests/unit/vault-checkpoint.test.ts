@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { verifyHost } from "../../scripts/check-vault-host.mjs";
 import { readCheckpoint } from "@/lib/security/vault-checkpoint";
 
 const io = vi.hoisted(() => ({
@@ -37,4 +38,13 @@ it("closes bad descriptors and never treats a damaged checkpoint as absent", () 
   expect(io.close).toHaveBeenCalledTimes(2);
   io.stat.mockImplementationOnce(() => { throw Object.assign(new Error(), { code: "ENOENT" }); });
   expect(readCheckpoint()).toBeNull();
+});
+
+it("checks a disposable envelope and requires the same protected checkpoint before and after", () => {
+  const expected = "a".repeat(64);
+  verifyHost(expected);
+  expect(io.close).toHaveBeenCalledTimes(2);
+  expect(() => verifyHost("b".repeat(64))).toThrow(/mismatched/);
+  io.read.mockReturnValueOnce(expected).mockReturnValueOnce("b".repeat(64));
+  expect(() => verifyHost(expected)).toThrow(/changed/);
 });

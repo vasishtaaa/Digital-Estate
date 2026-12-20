@@ -20,7 +20,7 @@ export function AdminSignOut() {
       setSigningOut(false);
       return;
     }
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

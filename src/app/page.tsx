@@ -29,7 +29,6 @@ export default function LandingPage() {
     <>
       <a className={s.skip} href="#main"><TranslatedText name="landingSkip" /></a>
       <PublicHeader showSkip={false} fullWidth />
-      <div className={s.progress} aria-hidden="true" data-scroll-progress />
       <main id="main" className={s.main}>
         <section className={s.hero}>
           <div className={s.heroCopy}>

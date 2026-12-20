@@ -154,8 +154,8 @@
   aspect-ratio: 1;
   border-radius: 50%;
   margin: 0 auto 1.15rem;
-  background: #050403 url("/brand/vault-seal.webp") center / 141% no-repeat;
-  box-shadow: 0 4px 14px rgb(0 0 0 / .2), 0 0 0 1px var(--accent);
+  position: relative;
+  pointer-events: none;
 }
 .medallion + h1 { text-align: center; font-size: clamp(2.3rem, 4vw, 3.25rem); }
 .medallion ~ .intro { text-align: center; font-size: .96rem; }

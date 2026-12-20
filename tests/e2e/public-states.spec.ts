@@ -148,10 +148,18 @@ test("the sign-in password can be revealed and masked without submitting", async
 test("landing motion responds to scroll, hover, and reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  const progress = page.locator("[data-scroll-progress]");
-  await expect(progress).toHaveCSS("display", "block");
+  await page.setViewportSize({ width: 788, height: 692 });
+  await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight / 2, behavior: "instant" }));
-  await expect.poll(() => progress.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).a)).toBeGreaterThan(0.25);
+  const header = page.getByRole("banner");
+  await expect(header).toBeInViewport();
+  await expect(page.locator("[data-scroll-progress]")).toHaveCount(0);
+  const center = (element: HTMLElement) => {
+    const rect = element.getBoundingClientRect();
+    return rect.top + rect.height / 2;
+  };
+  const logo = header.locator('a[href="/"] > span').first();
+  expect(Math.abs(await logo.evaluate(center) - await header.evaluate(center))).toBeLessThan(1);
 
   const button = page.getByRole("main").getByRole("link", { name: "Create your vault" }).first();
   const icon = button.locator("svg");
@@ -159,6 +167,5 @@ test("landing motion responds to scroll, hover, and reduced motion", async ({ pa
   await expect.poll(() => icon.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).e)).toBeGreaterThan(1);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(progress).toBeHidden();
   await expect(icon).toHaveCSS("transform", "none");
 });

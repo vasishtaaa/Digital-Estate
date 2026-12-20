@@ -33,7 +33,7 @@ async function signOut() {
   const client = await createSupabaseServerClient();
   const { error } = await client.auth.signOut({ scope: "local" });
   if (error) throw new Error("Could not sign out.");
-  redirect("/login");
+  redirect("/");
 }
 
 export default async function DemoEstate() {

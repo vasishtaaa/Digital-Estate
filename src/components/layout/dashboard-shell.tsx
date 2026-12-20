@@ -178,7 +178,7 @@ export function DashboardShell({
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error();
-      router.replace("/login");
+      router.replace("/");
       router.refresh();
     } catch {
       toast({ kind: "error", title: "Could not sign out", description: "Try again." });

@@ -33,7 +33,7 @@ export function PublicHeader({ showSkip = true, fullWidth = false }: { showSkip?
       }}
       className="de-glass de-island de-public-bar sticky z-40">
       <div className={`flex min-h-[3.625rem] items-center justify-between pl-3 pr-2 sm:pl-6 sm:pr-2 ${fullWidth ? "" : "mx-auto max-w-[84rem]"}`}>
-        <Link href="/" className="shrink-0 whitespace-nowrap">
+        <Link href="/" className="inline-flex shrink-0 items-center whitespace-nowrap">
           <DigitalEstateLogo className="max-[390px]:[&>span]:sr-only max-[420px]:[&>span>span:last-child]:sr-only" />
         </Link>
 

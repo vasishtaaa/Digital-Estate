@@ -65,7 +65,7 @@ test("personal sign-in releases focus for MFA without playing the unlock animati
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
   await expect(page.locator("#totpCode")).toBeFocused();
   await expect(page.locator('dialog[data-direction="in"]')).toHaveCount(0);
-  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("link", { name: /DigitalEstate Legacy Vault home/i }).click();
   await expect(page).toHaveURL("/");
   await expect(page.locator('dialog[data-direction="in"]')).toHaveCount(0);
 });

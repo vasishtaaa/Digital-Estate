@@ -620,7 +620,8 @@ export async function logoutCurrentSession(): Promise<void> {
   const current = await getCurrentSession();
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw new Error("Could not sign out.");
   } else if (current) {
     await localRepo.revokeLocalSession(current.sessionId);
   }
