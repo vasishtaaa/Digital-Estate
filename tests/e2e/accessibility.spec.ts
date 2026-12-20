@@ -40,15 +40,23 @@ async function checkAccessibility(page: import("@playwright/test").Page) {
 test("public and account pages have no axe WCAG A/AA violations", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 
+  async function scanPublicPage() {
+    // Navigation can finish while Next.js is still showing the streamed route loader.
+    const main = page.getByRole("main");
+    await expect(main).toBeVisible();
+    await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+    return checkAccessibility(page);
+  }
+
   for (const route of ["/", "/login", "/register"]) {
     await page.goto(route);
-    let violations = await checkAccessibility(page);
+    let violations = await scanPublicPage();
     expect(violations, `${route}: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
 
     await page.evaluate(() => localStorage.setItem("de-theme", "light"));
     await page.reload();
     await expect(page.locator("html")).not.toHaveClass(/dark/);
-    violations = await checkAccessibility(page);
+    violations = await scanPublicPage();
     expect(violations, `${route} (light): ${JSON.stringify(violations, null, 2)}`).toEqual([]);
     await page.evaluate(() => localStorage.setItem("de-theme", "dark"));
   }

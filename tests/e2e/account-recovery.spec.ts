@@ -4,6 +4,7 @@ test("recovery and admin forms use the full account layout", async ({ page }) =>
   for (const route of ["/forgot-password", "/reset-password", "/admin-login"]) {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto(route);
+    await expect(page.locator("main aside")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const panel = await page.locator("main aside").boundingBox();
     expect(panel?.x).toBe(0);
