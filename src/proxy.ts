@@ -34,6 +34,11 @@ async function routeRequest(request: NextRequest) {
     return updateSupabaseSession(request);
   }
 
+  // Return the missing route before the loading boundary streams a 200.
+  if (pathname === "/demo-estate") {
+    return NextResponse.rewrite(new URL("/404", request.url), { status: 404, request: { headers: request.headers } });
+  }
+
   const isProtected = PROTECTED_PREFIXES.some((prefix) =>
     pathname === prefix || pathname.startsWith(prefix + "/")
   );

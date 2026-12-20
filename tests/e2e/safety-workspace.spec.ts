@@ -12,7 +12,7 @@ test("safety graph has keyboard navigation and a beneficiary simulation", async 
     await route.continue();
   });
   await page.goto("/dashboard/trust-graph");
-  const loading = page.getByText("Loading trust graph…");
+  const loading = page.getByRole("heading", { name: "Loading trust graph…" });
   await expect(loading).toBeVisible();
   resume();
   await expect(loading).toBeHidden();

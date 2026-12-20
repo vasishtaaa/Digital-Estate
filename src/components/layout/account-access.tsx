@@ -18,7 +18,7 @@ type AccountAccessProps = {
 export function AccountAccess({ mode, heading, description, children, busy }: AccountAccessProps) {
   const centered = mode !== "login";
   const brand = (
-    <Link href="/" className={styles.brand} aria-label={centered ? "Home" : undefined}>
+    <Link href="/" className={styles.brand}>
       <DigitalEstateLogo />
       <span className="sr-only"> home</span>
     </Link>
