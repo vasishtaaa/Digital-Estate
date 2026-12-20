@@ -1,10 +1,12 @@
-.modal {
+.modal, .miniature {
   --steel: conic-gradient(from 14deg, #343333, #868782 6%, #ddd9c9 10%, #605f59 16%, #252524 25%, #565652 33%, #b8b5a9 41%, #333331 49%, #706f69 57%, #e9e5d8 61%, #777772 66%, #252626 74%, #4d4c49 83%, #cbc8bd 91%, #343333);
   --brushed: repeating-radial-gradient(circle, #ffffff0c 0 .5px, #0002 .8px 1.25px, transparent 1.5px 2.5px);
   --brass: conic-gradient(from 22deg, #6c4724, #f8d98e, #86562b 23%, #f9deab 39%, #875a29 54%, #ffedba 65%, #af7933 77%, #ffe4a8 91%, #6c4724);
   --size: min(70vw, 49dvh, 26rem);
   --duration: 2400ms;
   --lens: calc(var(--size) * 3);
+}
+.modal {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -205,7 +207,28 @@
 }
 .caption span { font: 460 clamp(2rem, 4vw, 3rem)/1.1 var(--de-editorial); letter-spacing: -.04em; }
 .caption p { margin: .55rem 1rem; font: 500 .95rem/1.5 var(--de-sans); color: var(--ink-muted); }
+
+.miniature {
+  position: absolute;
+  width: 400%;
+  aspect-ratio: 1;
+  left: -150%;
+  top: -150%;
+  transform: scale(.25);
+  perspective: var(--lens);
+}
+.miniature .camera { width: 100%; transform: none; }
+.miniature .rim { box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.modal[data-entering]) :global([data-vault-origin]) { visibility: hidden; }
+  .modal[data-entering][data-direction="in"] { animation: none; }
+  .modal[data-entering][data-ready="false"] {
+    & .camera { animation: lift 900ms cubic-bezier(.38, 0, .16, 1) both; }
+    & .rim { box-shadow: none; }
+    & .stage { background: var(--bg); animation: dim 320ms ease-in-out both; }
+    & .caption { animation: appear 330ms 470ms ease-out both; }
+  }
+
   .modal[data-direction="in"] { animation: appear 220ms ease-out both; }
   .modal[data-direction="in"][data-ready="false"] .dial { animation: seek 2s ease-in-out infinite alternate; }
   .modal:is([data-ready="true"], [data-direction="out"]) {
@@ -221,6 +244,11 @@
     --duration: 2200ms;
     & .camera, & .door, & .face::after, & .wheel, & .bolt, & .tunnel::after, & .caption { animation-direction: reverse; }
   }
+}
+@keyframes dim { from { background-color: transparent; } }
+@keyframes lift {
+  from { transform: translate(var(--origin-x), var(--origin-y)) rotateX(0deg) rotateY(0deg) scale(var(--origin-scale)); }
+  to { transform: translate(0, -15%) rotateX(12deg) rotateY(-16deg) scale(1); }
 }
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes seek { to { box-shadow: 0 0 0 2px #181713, 0 0 0 4px #c8aa71, 0 0 22px 5px #edc47b55; } }

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDbRepo } from "@/lib/db/repository";
 import { localRepo } from "@/lib/db/repository-local";
 import { isSupabaseConfigured } from "@/lib/config";
+import { clearSessionCookie } from "@/lib/services/auth";
 import { recordAuditEvent } from "@/lib/services/audit";
 
 const updateProfileSchema = z.object({
@@ -81,6 +82,7 @@ export const DELETE = withRateLimit("default.write", async (auth, req: NextReque
     await localRepo.revokeLocalSession(sessionId);
   } else {
     await localRepo.revokeAllLocalSessionsForUser(auth.user.id);
+    await clearSessionCookie();
   }
   return jsonOk({ ok: true });
 });

@@ -48,13 +48,29 @@ export function FormSignOut() {
 
 function VaultDialog({ session, arrived, dismiss }: { session: Session; arrived: boolean; dismiss: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const entrance = useRef<Promise<unknown> | null>(null);
   const [ready, setReady] = useState(false);
   const { closing, label } = session;
 
   useLayoutEffect(() => {
     const modal = ref.current!;
+    const source = !closing && document.querySelector<HTMLElement>('[data-vault-origin]');
+    const bounds = source && source.getBoundingClientRect();
     modal.showModal();
+    if (bounds && bounds.width && bounds.bottom > 0 && bounds.top < innerHeight &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const camera = modal.querySelector<HTMLElement>('[data-vault-camera]')!;
+      const x = bounds.left + bounds.width / 2 - modal.clientWidth / 2;
+      const y = bounds.top + bounds.height / 2 - modal.clientHeight / 2;
+      modal.dataset.entering = "true";
+      modal.style.setProperty("--origin-x", x + "px");
+      modal.style.setProperty("--origin-y", y + "px");
+      modal.style.setProperty("--origin-scale", String(bounds.width / camera.offsetWidth));
+      // A fast route change must not interrupt the transition from the sign-in seal.
+      entrance.current = Promise.allSettled(camera.getAnimations().map(a => a.finished));
+    }
     return () => {
+      delete modal.dataset.entering;
       modal.close();
       // The MFA field may mount while showModal() still makes the form inert.
       if (!closing && window.location.pathname === session.from) {
@@ -67,10 +83,12 @@ function VaultDialog({ session, arrived, dismiss }: { session: Session; arrived:
     if (!arrived) return;
     const content = document.getElementById("estate-content")!;
     const observer = new MutationObserver(check);
-    function check() {
+    let active = true;
+    async function check() {
       if (content.querySelector("[data-page-loader]")) return;
       observer.disconnect();
-      setReady(true);
+      await entrance.current;
+      if (active) setReady(true);
     }
     observer.observe(content, { childList: true, subtree: true });
     const frame = requestAnimationFrame(check);
@@ -81,6 +99,7 @@ function VaultDialog({ session, arrived, dismiss }: { session: Session; arrived:
     }, 6000);
     return () => {
       observer.disconnect();
+      active = false;
       cancelAnimationFrame(frame);
       clearTimeout(timeout);
     };
@@ -106,47 +125,57 @@ function VaultDialog({ session, arrived, dismiss }: { session: Session; arrived:
     <dialog ref={ref} aria-label={label} className={s.modal} onCancel={event => event.preventDefault()}
       data-direction={closing ? "out" : "in"} data-ready={ready}>
       <div className={s.stage} aria-hidden="true">
-        <div className={s.camera}>
-          <div className={s.rim}>
-            <div className={s.tunnel} />
-            {Array.from({ length: 16 }, (_, i) => (
-              <div key={i} className={s.ray} style={{ rotate: (i + .5) * 22.5 + "deg" }}>
-                <span className={s.rivet} />
-              </div>
-            ))}
-            <div className={s.door}>
-              <div className={s.back}>
-                {[0, 45, 90, 135].map(angle => <span key={angle} style={{ rotate: angle + "deg" }} />)}
-              </div>
-              {Array.from({ length: 22 }, (_, i) => (
-                <span key={i} className={s.edge} style={{ transform: "translateZ(-" + (i + 1) + "px)" }} />
-              ))}
-              <div className={s.face}>
-                {Array.from({ length: 8 }, (_, i) => (
-                  <div key={i} className={s.ray} style={{ rotate: i * 45 + "deg" }}>
-                    <span className={s.bolt} /><span className={s.guide} />
-                  </div>
-                ))}
-                <div className={s.dial}>
-                  {Array.from({ length: 10 }, (_, i) => (
-                    <div key={i} className={s.ray} style={{ rotate: i * 36 + "deg" }}>{i * 10}</div>
-                  ))}
-                </div>
-              </div>
-              <div className={s.axle} />
-              <div className={s.wheel}>
-                {[0, 60, 120].map(angle => <span key={angle} style={{ rotate: angle + "deg" }} />)}
-              </div>
-              <div className={s.hub}><DigitalEstateLogo showWordmark={false} size={40} /></div>
-            </div>
-            <div className={s.hinge} /><div className={s.hinge} />
-          </div>
-        </div>
+        <VaultModel />
       </div>
       <div className={s.caption} role="status">
         <span>DigitalEstate</span>
         <p>{label}</p>
       </div>
     </dialog>
+  );
+}
+
+export function VaultEmblem() {
+  return <div className={s.miniature}><VaultModel /></div>;
+}
+
+function VaultModel() {
+  return (
+    <div className={s.camera} data-vault-camera>
+      <div className={s.rim}>
+        <div className={s.tunnel} />
+        {Array.from({ length: 16 }, (_, i) => (
+          <div key={i} className={s.ray} style={{ rotate: (i + .5) * 22.5 + "deg" }}>
+            <span className={s.rivet} />
+          </div>
+        ))}
+        <div className={s.door}>
+          <div className={s.back}>
+            {[0, 45, 90, 135].map(angle => <span key={angle} style={{ rotate: angle + "deg" }} />)}
+          </div>
+          {Array.from({ length: 22 }, (_, i) => (
+            <span key={i} className={s.edge} style={{ transform: "translateZ(-" + (i + 1) + "px)" }} />
+          ))}
+          <div className={s.face}>
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className={s.ray} style={{ rotate: i * 45 + "deg" }}>
+                <span className={s.bolt} /><span className={s.guide} />
+              </div>
+            ))}
+            <div className={s.dial}>
+              {Array.from({ length: 10 }, (_, i) => (
+                <div key={i} className={s.ray} style={{ rotate: i * 36 + "deg" }}>{i * 10}</div>
+              ))}
+            </div>
+          </div>
+          <div className={s.axle} />
+          <div className={s.wheel}>
+            {[0, 60, 120].map(angle => <span key={angle} style={{ rotate: angle + "deg" }} />)}
+          </div>
+          <div className={s.hub}><DigitalEstateLogo showWordmark={false} size={40} /></div>
+        </div>
+        <div className={s.hinge} /><div className={s.hinge} />
+      </div>
+    </div>
   );
 }

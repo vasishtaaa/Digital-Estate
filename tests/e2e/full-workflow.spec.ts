@@ -185,6 +185,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     await page.getByLabel("Password", { exact: true }).fill(demoFixturePassword);
     await page.getByRole("button", { name: "Sign in as administrator" }).click();
     await page.waitForURL("**/admin");
+    await expect(page.locator('dialog[data-direction="in"]')).toBeHidden();
     await expect(
       page.getByRole("heading", { name: "System Administrator Console" })
     ).toBeVisible();
@@ -206,7 +207,7 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
     await expect(page.getByRole("heading", { name: "Recent security audit events" })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.getByRole("button", { name: "Sign out" }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL("/");
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin-login\?next=%2Fadmin$/);
 

@@ -200,7 +200,7 @@ export default function AccountSettingsPage() {
       setSigningOut(false);
       throw new Error();
     }
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

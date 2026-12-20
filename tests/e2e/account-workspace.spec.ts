@@ -93,6 +93,18 @@ test("settings save the profile and allow cancelling sign out", async ({ page })
   await expect(page.locator("#sPref")).toBeVisible();
 });
 
+test("signing out everywhere returns to the landing page", async ({ page }) => {
+  await page.goto("/dashboard/settings");
+  await page.getByRole("button", { name: "Sign out everywhere" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByLabel("Type SIGN OUT to continue").fill("SIGN OUT");
+  await dialog.getByRole("button", { name: "Sign out everywhere" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.locator('dialog[data-direction="out"]')).toBeHidden();
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login\?/);
+});
+
 test("security refresh and a failed save preserve profile edits", async ({ page }) => {
   let enabled = false;
   await page.route("**/api/auth/me", async route => {

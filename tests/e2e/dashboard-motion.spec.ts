@@ -14,6 +14,7 @@ test("island follows theme and expands on hover or upward scrolling", async ({ p
   const light = await tint();
   await bar.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect.poll(tint).not.toBe(light);
+  await page.waitForFunction(() => !document.documentElement.style.getPropertyValue("--theme-origin"));
   await page.mouse.move(650, 440);
   await page.mouse.wheel(0, 250);
   await expect.poll(width).toBeLessThan(full * .8);
@@ -63,9 +64,9 @@ test("collapsed sidebar contains scrolling and logout recovers from a failed req
   release();
   await expect(page.getByText("Could not sign out").first()).toBeVisible();
   await logout();
-  await page.waitForURL("**/login");
+  await expect(page).toHaveURL("/");
   await expect(page.locator('dialog[data-direction="out"]')).toBeHidden();
-  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
 test("theme reveal starts at the active control and respects reduced motion", async ({ page }) => {
@@ -108,6 +109,7 @@ test("theme reveal starts at the active control and respects reduced motion", as
 
 test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ page }) => {
   test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const email = `motion.${Date.now()}@test.digitalestate.local`;
   const password = "EstateTests2026";
   const registration = await page.request.post("/api/auth/register", {
@@ -130,6 +132,19 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   await expect(page.getByText("Signing you in", { exact: true })).toBeVisible();
   const vault = page.locator('dialog[data-direction="in"]');
   await expect(vault).toHaveAttribute("data-ready", "false");
+  await expect(vault).toHaveAttribute("data-entering", "true");
+  const sizes = await vault.locator("[data-vault-camera]").evaluate(camera => {
+    const origin = document.querySelector("[data-vault-origin]")!.getBoundingClientRect();
+    const animations = camera.getAnimations();
+    for (const animation of animations) animation.currentTime = 0;
+    const start = camera.getBoundingClientRect();
+    for (const animation of animations) animation.currentTime = 500;
+    const expanded = camera.getBoundingClientRect();
+    for (const animation of animations) animation.currentTime = 0;
+    return { offset: Math.hypot(start.x - origin.x, start.y - origin.y), growth: expanded.width / start.width };
+  });
+  expect(sizes.offset).toBeLessThan(5);
+  expect(sizes.growth).toBeGreaterThan(2);
   resume();
   await expect(vault).toHaveAttribute("data-ready", "true", { timeout: 20000 });
   await expect(vault).toBeHidden();
