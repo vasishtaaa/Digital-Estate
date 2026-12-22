@@ -13,5 +13,5 @@ const surfaces = {
 };
 
 export function Card({ className, material = "paper", ...props }: CardProps) {
-  return <div className={cn("min-w-0 rounded-(--radius-card) border border-line p-(--space-panel)", surfaces[material], className)} {...props} />;
+  return <div className={cn("de-card min-w-0 rounded-(--radius-card) border border-line p-(--space-panel)", surfaces[material], className)} {...props} />;
 }

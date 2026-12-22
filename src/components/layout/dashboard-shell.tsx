@@ -4,11 +4,12 @@ import { AccessibilityMenu } from "@/components/ui/accessibility-controls";
 import { useAccessibility } from "@/components/providers/accessibility-provider";
 import type { MessageKey } from "@/i18n/messages";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity, HandHeart, Bell, ChevronDown, Clock, Ellipsis, FileHeart, FlaskConical, LayoutDashboard,
+  Activity, HandHeart, Bell, CheckCircle2, ChevronDown, Clock, Ellipsis, FileHeart, FlaskConical, LayoutDashboard,
   Lock, LogOut, Network, PanelLeftClose, PanelLeftOpen, Search, Settings,
   ShieldAlert, ShieldCheck, SlidersHorizontal, UserCheck, Users, Vault,
 } from "lucide-react";
@@ -115,6 +116,7 @@ export function DashboardShell({
   demoEnabled: boolean;
   children: ReactNode;
 }) {
+  const reduceMotion = useReducedMotion();
   const { language, t } = useAccessibility();
   const pathname = usePathname();
   const router = useRouter();
@@ -125,7 +127,6 @@ export function DashboardShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [selectedContext, setSelectedContext] = useState<EstateContext | null>(null);
   const [signingOut, setSigningOut] = useState(false);
-  const sidebarLabel = useRef<HTMLDivElement>(null);
   const paletteTrigger = useRef<HTMLButtonElement>(null);
   const paletteFocus = useRef<HTMLElement>(null);
 
@@ -233,7 +234,7 @@ export function DashboardShell({
   function groupLinks(compact = false, mobile = false) {
     return groups.map((group, index) => (
       <nav key={group.label} aria-label={scope === "owner" && index === 0 ? compact ? "Estate shortcuts" : "My estate" : group.label} className="space-y-0.5">
-        {!compact && <p aria-hidden className="px-3 pb-1 text-[.6875rem] font-semibold uppercase tracking-[.12em] text-ink-muted">{group.label}</p>}
+        <p aria-hidden className="de-group-title px-3 pb-1 text-[.6875rem] font-semibold uppercase tracking-[.12em] text-ink-muted">{group.label}</p>
         {group.links.map(({ href, label: original, icon: Icon }) => {
           const key = navigationLabels[href];
           const label = key && language !== "en" ? t(key) : original;
@@ -242,28 +243,26 @@ export function DashboardShell({
             <Link
               key={href} href={href} prefetch={href === "/dashboard" || href === "/dashboard/vault" ? undefined : false}
               aria-current={current ? "page" : undefined} aria-label={compact ? label : undefined}
-              onPointerMove={compact ? (event) => {
-                const tip = sidebarLabel.current;
-                if (!tip || event.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-                const rect = event.currentTarget.getBoundingClientRect();
-                const dy = event.clientY - rect.top - rect.height / 2;
-                const dx = event.clientX - rect.right;
-                tip.style.translate = Math.max(-10, dx * .35) + "px " + dy + "px";
-              } : undefined}
               onClick={mobile ? () => setMobileOpen(false) : undefined}
               className={cn(
-                "de-nav-item flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-muted hover:text-ink",
-                compact && "mx-auto w-11 justify-center px-0 data-[state$=open]:bg-accent-soft data-[state$=open]:text-accent", current && "bg-accent-soft font-semibold text-accent"
+                "de-nav-item relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-muted hover:bg-surface-muted hover:text-ink",
+                compact && "mx-auto w-full justify-start pl-[14px] pr-0 data-[state$=open]:bg-accent-soft data-[state$=open]:text-accent", current && "bg-accent-soft font-semibold text-accent"
               )}
             >
-              <Icon aria-hidden className="size-[18px] shrink-0" />{!compact && <span>{label}</span>}
+              {current && <motion.span
+                aria-hidden
+                layoutId={reduceMotion ? undefined : mobile ? "drawer-marker" : "sidebar-marker"}
+                className="pointer-events-none absolute start-0 h-5 w-[3px] rounded-full bg-accent"
+                transition={{ type: "spring", stiffness: 460, damping: 38 }}
+              />}
+              <Icon aria-hidden className="size-[18px] shrink-0" />{!compact && <span className="de-link-label">{label}</span>}
             </Link>
           );
           if (!compact) return link;
           return (
             <Tooltip key={href}>
               <TooltipTrigger asChild>{link}</TooltipTrigger>
-              <TooltipContent ref={sidebarLabel} side="right" sideOffset={16} hideWhenDetached
+              <TooltipContent side="right" sideOffset={16} hideWhenDetached
                 className="de-glass de-sidebar-label rounded-xl border px-3.5 py-2 text-sm font-semibold text-ink">
                 {label}
               </TooltipContent>
@@ -288,15 +287,15 @@ export function DashboardShell({
         Skip to content
       </a>
       <div className="flex min-h-dvh bg-bg text-ink">
-        <aside aria-label="Workspace sidebar" className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col self-start border-r border-line bg-surface motion-safe:transition-[width] motion-safe:duration-[var(--dur-2)] lg:flex", collapsed ? "w-[4.5rem]" : "w-60")}>
-          <div className={cn("flex min-h-16 items-center justify-between gap-1 border-b border-line px-3", collapsed && "justify-center px-1")}>
-            {!collapsed && <Link href="/dashboard"><DigitalEstateLogo size={27} /></Link>}
-            <IconButton className="de-rail-toggle" type="button" aria-expanded={!collapsed} aria-controls="dashboard-sidebar" aria-label={collapsed ? "Open sidebar" : "Close sidebar"} onClick={() => setCollapsed((value) => !value)}>
+        <aside aria-label="Workspace sidebar" data-collapsed={collapsed} className={cn("de-rail sticky top-0 hidden h-dvh shrink-0 flex-col self-start border-r border-line bg-surface lg:flex", collapsed ? "w-[4.5rem]" : "w-60")}>
+          <div className="flex min-h-16 items-center justify-end border-b border-line px-3">
+            <Link className="de-rail-brand" href="/dashboard" inert={collapsed}><DigitalEstateLogo size={27} /></Link>
+            <IconButton className="de-rail-toggle shrink-0" type="button" aria-expanded={!collapsed} aria-controls="dashboard-sidebar" aria-label={collapsed ? "Open sidebar" : "Close sidebar"} onClick={() => setCollapsed((value) => !value)}>
               {collapsed ? <PanelLeftOpen aria-hidden size={19} /> : <PanelLeftClose aria-hidden size={19} />}
             </IconButton>
           </div>
           <div className={cn("border-b border-line p-3", collapsed && "px-2")}>{contextMenu(collapsed)}</div>
-          <div id="dashboard-sidebar" className={cn("de-sidebar-nav flex-1 space-y-3 overflow-x-hidden overflow-y-auto p-3", collapsed && "px-2")}>
+          <div id="dashboard-sidebar" className="de-sidebar-nav flex-1 space-y-3 overflow-x-hidden overflow-y-auto p-3">
             <TooltipProvider delayDuration={70} skipDelayDuration={350}>
               {groupLinks(collapsed)}
             </TooltipProvider>
@@ -306,13 +305,16 @@ export function DashboardShell({
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="de-glass de-island de-workspace-bar sticky z-30">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1.5 sm:px-4">
-              <Link href="/dashboard" aria-label="DigitalEstate home" className="lg:hidden"><DigitalEstateLogo size={26} showWordmark={false} /></Link>
+              <Link href="/dashboard" aria-label="DigitalEstate home" className={cn("de-island-name inline-flex", !collapsed && "lg:hidden")}>
+                <DigitalEstateLogo size={24} showWordmark={false} />
+                <span>Digital Estate</span>
+              </Link>
               <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
                 <Breadcrumbs items={crumbs} className="text-xs uppercase tracking-[.12em]" />
                 {user.is_demo_account && <Badge tone="amber">Demo</Badge>}
               </div>
               <div className="ml-auto flex items-center gap-0 sm:gap-1">
-                {scope === "owner" && pathname !== "/dashboard" && <Link href="/dashboard#check-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "whitespace-nowrap")}>Check in now</Link>}
+                {scope === "owner" && pathname !== "/dashboard" && <Link href="/dashboard#check-in" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "de-fast-check whitespace-nowrap")} aria-label="Check in now"><CheckCircle2 aria-hidden size={18} className="sm:hidden" /><span className="hidden sm:inline">Check in now</span></Link>}
                 <Button type="button" ref={paletteTrigger} variant="ghost" aria-label="Ctrl + K Open command palette" aria-keyshortcuts="Control+K Meta+K" className="h-11 px-2 sm:min-h-11"
                   onClick={() => { paletteFocus.current = paletteTrigger.current; setPaletteOpen(true); }}>
                   <Search aria-hidden className="size-4" />
@@ -345,7 +347,13 @@ export function DashboardShell({
                 const sections = scope === "owner" ? mobileRouteGroups[label as keyof typeof mobileRouteGroups] : undefined;
                 const current = sections ? sections.some((section) => isCurrent(pathname, section)) : isCurrent(pathname, href);
                 return (
-                  <Link key={href} href={href} aria-current={current ? "page" : undefined} className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-md text-[12px] text-ink-muted", current && "bg-accent-soft font-semibold text-accent")}>
+                  <Link key={href} href={href} aria-current={current ? "page" : undefined} className={cn("relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-md text-[12px] text-ink-muted", current && "bg-accent-soft font-semibold text-accent")}>
+                    {current && <motion.span
+                      aria-hidden
+                      layoutId={reduceMotion ? undefined : "shortcut-marker"}
+                      className="pointer-events-none absolute top-0 h-[3px] w-6 rounded-full bg-accent"
+                      transition={{ type: "spring", stiffness: 460, damping: 38 }}
+                    />}
                     <Icon aria-hidden className="size-4" />{label}
                   </Link>
                 );
@@ -356,7 +364,7 @@ export function DashboardShell({
                 </button>
               </SheetTrigger>
             </nav>
-            <SheetContent side="bottom" heading="Navigation" className="max-h-[85dvh] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden">
+            <SheetContent side="bottom" heading="Navigation" className="de-mobile-drawer max-h-[85dvh] pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden">
               {user.is_demo_account && <Badge tone="amber">Demo</Badge>}
               {contextMenu()}
               <div className="flex gap-2 md:hidden">

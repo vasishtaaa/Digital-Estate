@@ -161,7 +161,7 @@ export default function DigitalVaultPage() {
             const level = asset.sensitivity_level;
             const fileCount = asset.files.length;
             return (
-              <Link key={asset.id} href={`/dashboard/vault/${asset.id}`} className={s.entry}>
+              <Link key={asset.id} href={`/dashboard/vault/${asset.id}`} className={s.entry + " de-entry"}>
                 <div className={s.identity}>
                   <span className={s.icon}><Icon size={21} aria-hidden /></span>
                   <div>

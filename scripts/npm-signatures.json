@@ -1059,6 +1059,10 @@
     "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
     "MEUCIHGxUGTlCeue3wBg+/fO731iTJTpkJtYJwUn8/TnxB4DAiEAhtjq5PnY3fNsJQJHEPT2qv85FzPY5gpUXN7krXKs/4s="
   ],
+  "animejs@5.1.0": [
+    "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+    "MEYCIQCqC2sh5GF1UGbluAfCFt9SG6seu9tQDHiDEKm4AZ69RQIhAOZBdwyLBpK6BdH2DSYK1xGWTfaC3P4LzQZLCAlwCWDh"
+  ],
   "ansi-regex@5.0.1": [
     "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",
     "MEUCIQCS7XsMq0d29jMXjedcRcP044S7ZelyMVBxKjkUpCShHAIgGyiTNkLoCCh/rpMnXAisLtOsV3SGe2ftVRwhvZTAPyw="
@@ -2022,6 +2026,10 @@
   "motion-utils@15.0.0": [
     "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
     "MEQCIFJnshypYtA9DU4E6PAg3rYgkububyxdEH/xJ7zRXyIXAiA4WHdJP2yyU1XhnT6GJggEsC7iZrqkp2yy+ELaFLXHHA=="
+  ],
+  "motion@15.0.2": [
+    "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+    "MEUCIQD0CZs3m03w5QT9d8zpYd4cIzAkjCwx7TRVHt1Co0t9AwIgDZW+Z20MmUI0HEuM4thL0170IQ3YxxhjXAXzusXLU44="
   ],
   "ms@2.1.3": [
     "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA",

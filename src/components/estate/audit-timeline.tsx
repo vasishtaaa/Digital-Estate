@@ -91,7 +91,7 @@ export function AuditTimeline({ logs, now, sticky = "top-0" }: { logs: readonly 
       </div>
       {!filtered.length && <EmptyState title="No matching activity" description="Try a different category or clear your search to see more loaded events." />}
       {[...groups.entries()].map(([date, items]) => (
-        <section key={date}>
+        <section key={date} className="de-audit-group">
           <h2 className={`sticky ${sticky} z-10 border-b border-line bg-bg py-2 text-sm font-semibold text-ink-muted`}>{date}</h2>
           <Timeline className="mt-3">
             {items.map((log) => {

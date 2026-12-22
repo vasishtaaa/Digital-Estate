@@ -21,11 +21,11 @@ type DialogContentProps = ComponentProps<typeof Radix.Content> & {
 export function DialogContent({ heading, description, showClose = true, className, children, ...props }: DialogContentProps) {
   return (
     <Radix.Portal>
-      <Radix.Overlay className="fixed inset-0 z-[70] bg-ink/50 dark:bg-bg/75" />
+      <Radix.Overlay className="de-backdrop fixed inset-0 z-[70] bg-ink/50 dark:bg-bg/75" />
       <Radix.Content
         {...(description == null ? { "aria-describedby": undefined } : {})}
         {...props}
-        className={cn("fixed left-1/2 top-1/2 z-[71] grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-auto rounded-(--radius-dialog) border border-line bg-surface-raised p-6 text-ink shadow-(--shadow-2)", className)}
+        className={cn("de-dialog fixed left-1/2 top-1/2 z-[71] grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-auto rounded-(--radius-dialog) border border-line bg-surface-raised p-6 text-ink shadow-(--shadow-2)", className)}
       >
         <div className={cn("space-y-1", showClose && "pr-8")}>
           <Radix.Title className="font-editorial text-3xl font-medium">{heading}</Radix.Title>

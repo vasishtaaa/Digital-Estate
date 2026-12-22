@@ -13,5 +13,5 @@ export function SheetContent({ side = "right", className, ...props }: ComponentP
     ? "inset-x-0 bottom-0 top-auto w-full max-w-none translate-y-0 rounded-b-none"
     : cn("inset-y-0 top-0 max-h-dvh w-[min(90vw,26rem)] translate-y-0 rounded-none", side === "left" ? "left-0" : "left-auto right-0");
 
-  return <DialogContent {...props} className={cn("content-start translate-x-0", position, className)} />;
+  return <DialogContent data-sheet={side} {...props} className={cn("content-start translate-x-0", position, className)} />;
 }

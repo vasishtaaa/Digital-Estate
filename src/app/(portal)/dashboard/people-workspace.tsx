@@ -193,7 +193,7 @@ export function PeopleWorkspace({ role }: { role: Role }) {
           {!people.length && <p className={s.empty}>{verifier ? "Start with someone who could independently confirm an emergency." : "Invite someone you want to leave a record to. You can decide what to share later."}</p>}
           <ul>{ordered.map(person => {
             const items = byPerson.get(person.id) ?? [];
-            return <li key={person.id} className={s.member}>
+            return <li key={person.id} className={s.member + " de-entry"}>
               <div className={s.profile}>
                 <span className={s.avatar} aria-hidden>{person.full_name.trim().split(/\s+/).slice(0,2).map(word => word[0]).join("")}</span>
                 <div><h3>{person.full_name}</h3><p>{person.relationship}</p></div>

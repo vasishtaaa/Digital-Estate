@@ -1,9 +1,40 @@
+"use client";
+
+import { animate } from "animejs";
+import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { Check, Circle } from "lucide-react";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { ReadinessReport } from "@/lib/services/readiness";
 
 export function ReadinessScore({ report }: { report: ReadinessReport }) {
+  const arc = useRef<SVGCircleElement>(null);
+  const progress = useRef({ value: 0 });
+  const fraction = report.maxScore > 0 ? Math.min(1, Math.max(0, report.score / report.maxScore)) : 0;
+
+  useLayoutEffect(() => {
+    const circle = arc.current;
+    if (!circle) return;
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const state = progress.current;
+    const draw = () => circle.setAttribute("stroke-dashoffset", String(1 - state.value));
+    if (preference.matches) {
+      state.value = fraction;
+      draw();
+      return;
+    }
+    draw();
+    const sweep = animate(state, {
+      value: fraction, duration: matchMedia("(max-width: 767px)").matches ? 440 : 650, ease: "outCubic", onUpdate: draw,
+    });
+    const finish = () => sweep.complete();
+    preference.addEventListener("change", finish);
+    return () => {
+      sweep.cancel();
+      preference.removeEventListener("change", finish);
+    };
+  }, [fraction]);
+
   const next = report.breakdown.find((item) => !item.completed);
 
   return (
@@ -17,7 +48,7 @@ export function ReadinessScore({ report }: { report: ReadinessReport }) {
           <svg viewBox="0 0 120 120" className="absolute inset-0 size-full -rotate-90" aria-hidden>
             <circle cx="60" cy="60" r="53" fill="none" stroke="var(--line)" strokeWidth="6" />
             <circle cx="60" cy="60" r="53" fill="none" stroke="var(--accent)" strokeWidth="6"
-              pathLength="1" strokeDasharray="1" strokeDashoffset={1 - report.score / report.maxScore} />
+              ref={arc} pathLength="1" strokeDasharray="1" strokeDashoffset={1 - fraction} />
           </svg>
           <p className="relative font-sans text-4xl font-semibold tabular-nums">{report.score}<span className="block text-center font-sans text-xs font-normal text-ink-muted">out of {report.maxScore}</span></p>
         </div>

@@ -289,7 +289,21 @@
   .dialControls { gap: .15rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .heroCopy, .art { animation: arrival 460ms var(--ease) both; }
+  .heroCopy > *, .art { animation: arrival 400ms var(--ease) backwards; }
+  .heroCopy h1 { animation-delay: 45ms; }
+  .heroCopy > p, .art { animation-delay: 90ms; }
+  .actions, .signIn { animation-delay: 135ms; }
+  .questionList summary::after { transition: background-size 180ms var(--ease); }
+  .questionList details[open] p { animation: arrival 200ms var(--ease); }
+  @supports (interpolate-size: allow-keywords) {
+    .questionList details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      transition: block-size 240ms var(--ease), content-visibility 240ms allow-discrete;
+    }
+    .questionList details[open]::details-content { block-size: auto; }
+  }
   .primary svg, .secondary svg { transition: transform var(--dur-2) var(--ease); }
   @media (hover: hover) and (pointer: fine) {
     .primary:hover svg { transform: translate(2px, -2px); }
@@ -297,3 +311,11 @@
   }
 }
 @keyframes arrival { from { opacity: .76; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .heroCopy > *, .art { animation-duration: 310ms; }
+  .heroCopy h1 { animation-delay: 30ms; }
+  .heroCopy > p, .art { animation-delay: 55ms; }
+  .actions, .signIn { animation-delay: 85ms; }
+  .questionList details::details-content { transition-duration: 190ms; }
+}

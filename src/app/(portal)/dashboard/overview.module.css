@@ -120,6 +120,31 @@
   .people li, .records li a { gap: .7rem; }
 }
 
+@keyframes settle {
+  from { opacity: 0; transform: translateY(var(--rise, 26px)) scale(.975); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .heading, .spread > section, .stages, .secondary > *, .dashboard > section {
+    animation: settle 560ms cubic-bezier(.19, 1, .32, 1) backwards;
+  }
+  .spread > .safety { animation-delay: 75ms; }
+  .spread > .people { animation-delay: 165ms; }
+  .spread > .records { animation-delay: 255ms; }
+  .spread > .album { animation-delay: 345ms; }
+  .stages { animation-delay: 405ms; }
+  .secondary > :first-child { animation-delay: 465ms; }
+  .secondary > :last-child { animation-delay: 540ms; }
+  .dashboard > section { animation-delay: 600ms; }
+  .dashboard :focus-within { animation-delay: 0s; }
+
+  .stages[open] > :not(summary) { animation: settle 340ms var(--ease); }
+  .more svg, .title a svg, .shortcut svg { transition: translate 240ms var(--ease); }
+  :is(.more, .title a, .shortcut):is(:hover, :focus-visible) svg { translate: 4px; }
+  .dashboard section:focus-within { border-color: var(--accent); }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .dashboard :is(.safety, .album, .people):hover {
     border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
@@ -127,9 +152,31 @@
   }
   .records li a:hover, .people li:hover { background: linear-gradient(90deg, transparent, var(--accent-soft), transparent); }
   @media (prefers-reduced-motion: no-preference) {
-    .safety, .album, .people { transition: border-color 200ms, box-shadow 200ms; }
+    .dashboard section {
+      transition: translate 320ms var(--ease), border-color 240ms, box-shadow 320ms var(--ease);
+    }
+
+    .dashboard :is(.safety, .album, .people, .secondary > section):hover {
+      translate: 0 -5px;
+      box-shadow: var(--shadow-2), 0 16px 38px -20px color-mix(in srgb, var(--brass) 38%, transparent);
+    }
+    .records li a, .shortcut { transition: translate 240ms var(--ease), color 180ms; }
+    .records li a:hover, .shortcut:hover { translate: 4px; }
     .avatar, .records li svg:last-child { transition: transform 180ms var(--ease); }
     .people li:hover .avatar { transform: scale(1.08); }
     .records li a:hover svg:last-child { transform: translateX(3px); }
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .dashboard { --rise: 12px; }
+  .heading, .spread > section, .stages, .secondary > *, .dashboard > section {
+    animation-duration: 340ms;
+  }
+  .spread > .safety { animation-delay: 40ms; }
+  .spread > .people { animation-delay: 85ms; }
+  .spread > .records { animation-delay: 130ms; }
+  .spread > .album, .stages, .secondary > :first-child, .secondary > :last-child, .dashboard > section {
+    animation-delay: 165ms;
   }
 }

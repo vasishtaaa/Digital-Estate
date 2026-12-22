@@ -1,0 +1,183 @@
+.overlay {
+  display: none;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    background-color: transparent;
+    contain: layout paint style;
+    /* Safety dismissal if hydration or scripts stall on a degraded connection. */
+    animation: fallbackExit 500ms cubic-bezier(0.76, 0, 0.24, 1) 6400ms forwards;
+  }
+
+  :global(body:has(:focus-visible)) .overlay {
+    display: none;
+  }
+
+  /* Pure flat matte backdrop — color shifts #000000 -> --bg on light theme exit. */
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    background-color: #000000;
+    will-change: opacity, background-color;
+  }
+
+  /* Centered lockup layout frame used to measure exact mark slot + mask wordmark. */
+  .lockupCenter {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding-inline: clamp(1rem, 4vw, 3rem);
+    pointer-events: none;
+  }
+
+  .lockupRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28em;
+    font-family: var(--de-sans);
+    font-weight: 600;
+    font-size: clamp(28px, min(6.2vw, 9.5vh), 64px);
+    line-height: 1;
+    letter-spacing: -0.038em;
+  }
+
+  /* Invisible placeholder matching the exact flying mark dimensions. */
+  .markSpacer {
+    width: 1.12em;
+    height: 1.12em;
+    flex-shrink: 0;
+    visibility: hidden;
+  }
+
+  .wordmarkBlock {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: clamp(9px, 0.20em, 14px);
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    will-change: clip-path, transform, opacity;
+  }
+
+  .wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    white-space: nowrap;
+    line-height: 1.08;
+  }
+
+  .brandPrimary {
+    color: #fffaf2;
+  }
+
+  .brandAccent {
+    margin-left: 0.015em;
+    color: #edcb8a;
+  }
+
+  .subRow {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    font-size: clamp(9px, 0.175em, 12px);
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(237, 203, 138, 0.84);
+    white-space: nowrap;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .subRule {
+    display: inline-block;
+    width: 1.75em;
+    height: 1px;
+    background-color: rgba(237, 203, 138, 0.65);
+    flex-shrink: 0;
+  }
+
+  /* Independent fixed carrier for the monumental Vault Mark (Acts 1–5 + FLIP). */
+  .markCarrier {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 68px;
+    height: 68px;
+    transform-origin: center center;
+    pointer-events: none;
+    overflow: visible;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .markSvg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  /* Separate fixed carrier for the pure solid sphere -> keyhole anchor (Acts 3–4). */
+  .coreCarrier {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 68px;
+    height: 68px;
+    transform-origin: center center;
+    pointer-events: none;
+    overflow: visible;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .archGroup,
+  .pillarRight,
+  .keystonePath,
+  .keyholePath {
+    transform-box: view-box;
+  }
+
+  .pillarRight {
+    transform-origin: 32px 31px;
+  }
+
+  .keystonePath {
+    transform-origin: 32px 8px;
+  }
+
+  @media (max-width: 639px) {
+    .lockupRow {
+      font-size: clamp(28px, 8.4vw, 40px);
+      gap: 0.28em;
+    }
+
+    .markSpacer {
+      width: 1.24em;
+      height: 1.24em;
+    }
+  }
+}
+
+@keyframes fallbackExit {
+  from {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+    visibility: hidden;
+  }
+}

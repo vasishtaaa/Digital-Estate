@@ -52,6 +52,9 @@
   ::view-transition-new(root) {
     animation: theme-reveal 680ms cubic-bezier(.32,.08,.18,1) both;
   }
+  @media (max-width: 767px) {
+    ::view-transition-new(root) { animation-duration: 360ms; }
+  }
   @keyframes theme-reveal {
     from { clip-path: circle(0 at var(--theme-origin, center)); }
     to { clip-path: circle(var(--theme-radius, 142%) at var(--theme-origin, center)); }

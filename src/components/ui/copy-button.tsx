@@ -1,31 +1,26 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Copy } from "lucide-react";
-import { Button, type ButtonProps } from "./button";
+import { Copy } from "lucide-react";
+import type { ComponentProps } from "react";
+import ParticleButton from "@/components/kokonutui/particle-button";
 
-type CopyButtonProps = Omit<ButtonProps, "size" | "children" | "onClick"> & { text: string; label?: string };
+type CopyButtonProps = Pick<ComponentProps<typeof ParticleButton>,
+  "variant" | "className" | "disabled" | "aria-label" | "title"
+> & { text: string; label?: string };
 
 export function CopyButton({ text, label = "Copy", variant = "secondary", ...props }: CopyButtonProps) {
-  const [result, setResult] = useState<"copied" | "failed" | null>(null);
-  const Icon = result === "copied" ? Check : Copy;
-
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <Button {...props} type="button" size="sm" variant={variant} onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setResult("copied");
-        } catch {
-          setResult("failed");
-        }
-      }}>
-        <Icon aria-hidden className="size-4" />{label}
-      </Button>
-      <span role="status" className="text-xs text-ink-muted">
-        {result === "copied" && "Copied"}
-        {result === "failed" && "Could not copy"}
-      </span>
-    </span>
+    <ParticleButton
+      aria-label={label}
+      {...props}
+      variant={variant}
+      size="sm"
+      pendingLabel="Copying"
+      successLabel="Copied"
+      errorLabel="Could not copy"
+      onClick={async () => navigator.clipboard.writeText(text)}
+    >
+      <Copy aria-hidden className="size-4" />{label}
+    </ParticleButton>
   );
 }

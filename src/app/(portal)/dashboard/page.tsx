@@ -111,7 +111,7 @@ export default function OwnerDashboardPage() {
   const pending = [...overview.pendingActions].sort((left, right) => Number(right.severity === "critical") - Number(left.severity === "critical"));
 
   return (
-    <div className={s.dashboard}>
+    <div className={s.dashboard + " de-overview"}>
       <div className={s.heading}>
         <div>
           <p>{estate.name}</p>

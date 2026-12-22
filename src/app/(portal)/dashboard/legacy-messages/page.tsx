@@ -260,7 +260,7 @@ export default function LegacyMessagesPage() {
           <section id="letters" className={s.collection} aria-labelledby="letters-heading">
             <div className={s.row}><h2 id="letters-heading">Your letters</h2><span>{messages.length}</span></div>
             {messages.length ? <ul>{messages.map(m =>
-              <li key={m.id}><button type="button" disabled={saving} aria-pressed={selected?.id === m.id} onClick={() => changeView(m.id)}>
+              <li key={m.id} className="de-entry"><button type="button" disabled={saving} aria-pressed={selected?.id === m.id} onClick={() => changeView(m.id)}>
                 <span className={s.row}><span>For {m.beneficiary_name}</span>
                   <StatusPill tone={m.status === "sealed" ? "emerald" : "zinc"}>{m.status}</StatusPill>
                 </span>

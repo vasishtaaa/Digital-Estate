@@ -270,3 +270,10 @@
   49% { transform: translate3d(0,0,0) rotateX(0deg) rotateY(0deg); animation-timing-function: cubic-bezier(.38,0,.38,1); }
   100% { transform: translate3d(0,0,calc(var(--lens) * .95)) rotateX(0deg) rotateY(0deg); }
 }
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .modal { --duration: 1450ms; }
+  .modal[data-direction="out"] { --duration: 1300ms; }
+  .modal[data-entering][data-direction="in"] .camera { animation-duration: 560ms; }
+  .modal[data-entering][data-direction="in"] .caption { animation-delay: 230ms; }
+}
