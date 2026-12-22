@@ -1,8 +1,6 @@
 import { auditIntegrity } from "@/lib/services/audit";
-import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { backup, DatabaseSync } from "node:sqlite";
-import { sealVaultRing } from "@/lib/security/vault-envelope";
-import { approveFixture } from "../vault-fixture";
 import { readVaultKeys } from "@/lib/security/env-validation";
 import fs from "node:fs";
 import os from "node:os";
@@ -50,10 +48,6 @@ beforeAll(() => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "digitalestate-test-"));
   process.env.DIGITALESTATE_DB_PATH = path.join(tempDir, "test.db");
   process.env.DIGITALESTATE_STORAGE_PATH = path.join(tempDir, "storage");
-  vi.stubEnv("VAULT_REQUIRE_SEALED", undefined);
-  vi.stubEnv("VAULT_GENERATION", undefined);
-  vi.stubEnv("VAULT_SEALED_RING", undefined);
-  vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", undefined);
   vi.stubEnv("VAULT_ENCRYPTION_KEYS", undefined);
   vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "original");
   vi.stubEnv("VAULT_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
@@ -385,13 +379,9 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
 
     // Migrate an existing estate without changing the original key or its ID.
     const { rotateKeys, verifyRecovery } = await import("@/scripts/rotate-keys");
-    const { publicKey, privateKey } = generateKeyPairSync("ml-kem-768");
     const ring = { original: process.env.VAULT_ENCRYPTION_KEY, next: randomBytes(32).toString("hex") };
-    vi.stubEnv("VAULT_SEALED_RING", sealVaultRing(JSON.stringify(ring), publicKey));
-    vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", privateKey.export({ type: "pkcs8", format: "der" }).toString("base64"));
-    vi.stubEnv("VAULT_REQUIRE_SEALED", "true");
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify(ring));
     vi.stubEnv("VAULT_ENCRYPTION_KEY", undefined);
-    approveFixture(publicKey, JSON.stringify(ring), "original");
     expect(await rotateKeys()).toBe(0);
 
     // Capture the trusted inventory independently of the staging restore.
@@ -423,17 +413,33 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
       await expect(verifyRecovery("0".repeat(64))).rejects.toThrow(/inventory mismatch/);
       expect(await verifyRecovery(inventory.digest)).toEqual(inventory);
       vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "next");
-      approveFixture(publicKey, JSON.stringify(ring), "next", 2);
       const stagingDb = getLocalDb();
       stagingDb.exec("CREATE TEMP TRIGGER interrupt_rotation BEFORE UPDATE ON verification_evidence BEGIN SELECT RAISE(ABORT, 'staging interruption'); END");
       await expect(rotateKeys()).rejects.toThrow(/staging interruption/);
       expect(stagingDb.prepare("SELECT id FROM asset_files WHERE encryption_key_id='next'").get()).toBeTruthy();
-      expect((await verifyRecovery()).records).toBe(inventory.records);
-      stagingDb.exec("DROP TRIGGER interrupt_rotation");
+      // Simulate losing the worker mid-rotation. Restore the mixed-generation
+      // database and objects to fresh paths without relying on its open connection.
+      const partial = await verifyRecovery();
+      expect(partial.records).toBe(inventory.records);
+      expect(partial.signed).toBe(inventory.signed);
+      expect(partial.digest).not.toBe(inventory.digest);
+      const resumeDb = path.join(tempDir, "interrupted.db");
+      const resumeStorage = path.join(tempDir, "interrupted-storage");
+      await backup(stagingDb, resumeDb);
+      fs.cpSync(stagedStorage, resumeStorage, { recursive: true });
+      resetLocalDbConnectionForTests();
+      process.env.DIGITALESTATE_DB_PATH = resumeDb;
+      process.env.DIGITALESTATE_STORAGE_PATH = resumeStorage;
+      await expect(verifyRecovery(inventory.digest)).rejects.toThrow(/inventory mismatch/);
+      expect(await verifyRecovery(partial.digest)).toEqual(partial);
       expect(await rotateKeys()).toBeGreaterThan(0);
-      expect((await verifyRecovery()).signed).toBe(inventory.signed);
+      const resumed = await verifyRecovery();
+      expect(resumed.signed).toBe(inventory.signed);
+      expect(resumed.records).toBe(inventory.records);
+      expect(await rotateKeys()).toBe(0);
       vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "original");
-      approveFixture(publicKey, JSON.stringify(ring), "original", 3);
+      // The successor must still read all generation-two writes before rollback.
+      expect(await verifyRecovery(resumed.digest)).toEqual(resumed);
       expect(await rotateKeys()).toBeGreaterThan(0);
       expect(await rotateKeys()).toBe(0);
       expect((await verifyRecovery()).records).toBe(inventory.records);
@@ -448,8 +454,9 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     }
     expect(await verifyRecovery(inventory.digest)).toEqual(inventory);
     vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "next");
-    await expect(rotateKeys()).rejects.toThrow(/authenticate/);
-    approveFixture(publicKey, JSON.stringify(ring), "next", 4);
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ next: ring.next }));
+    await expect(rotateKeys()).rejects.toThrow(/Vault key unavailable|audit verification/);
+    vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify(ring));
     const db = getLocalDb();
     const profile = db.prepare("SELECT id FROM profiles WHERE mfa_pending_secret_encrypted IS NULL LIMIT 1").get() as { id: string };
     const setPending = db.prepare("UPDATE profiles SET mfa_pending_secret_encrypted=? WHERE id=?");
@@ -649,10 +656,6 @@ describe("End-to-End Conditional Access & Security Workflow", () => {
     const { getEncryptedBlob } = await import("@/lib/storage/private-storage");
     const prior = Object.fromEntries(readVaultKeys());
     vi.restoreAllMocks();
-    vi.stubEnv("VAULT_GENERATION", undefined);
-    vi.stubEnv("VAULT_REQUIRE_SEALED", undefined);
-    vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", undefined);
-    vi.stubEnv("VAULT_SEALED_RING", undefined);
     vi.stubEnv("VAULT_ENCRYPTION_KEY", undefined);
     const active = randomBytes(32).toString("hex");
     vi.stubEnv("VAULT_ENCRYPTION_KEYS", JSON.stringify({ ...prior, active }));

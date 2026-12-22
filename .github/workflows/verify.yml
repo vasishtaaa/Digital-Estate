@@ -21,16 +21,8 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      - name: Verify isolated Azure pilot with disposable identities and keys
-        run: |
-          npm ci --prefix services/azure-vault --ignore-scripts --no-audit
-          npm test --prefix services/azure-vault
-      - name: Verify vault dependency signatures and record review snapshot
-        run: |
-          npm run vault:verify-dependencies
-          npm run --silent vault:pqc:manifest > "$RUNNER_TEMP/vault-review.json"
-          sha256sum "$RUNNER_TEMP/vault-review.json" >> "$GITHUB_STEP_SUMMARY"
-          node -p "JSON.stringify({commit:process.env.GITHUB_SHA,node:process.version,openssl:process.versions.openssl})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify vault dependency signatures
+        run: npm run vault:verify-dependencies
       - run: npm run test:coverage
       - run: npm run build
 
@@ -52,8 +44,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Rehearse read-only vault checkpoint rotation with disposable data
-        run: bash scripts/rehearse-vault-host.sh
       - run: docker compose up --build --wait --wait-timeout 180
       - run: curl --fail --silent --show-error http://127.0.0.1:3000/demo > /dev/null
       - if: failure()

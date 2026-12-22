@@ -1,8 +1,5 @@
 import { isEmailDeliveryConfigured } from "../email-config";
 import { getAppUrl, isSupabaseConfigured } from "../config";
-import { checkpointDigest, openApprovedRing, parseVaultRing } from "./vault-envelope";
-import { readCheckpoint } from "./vault-checkpoint";
-import { approvedVault, type VaultRelease } from "./vault-policy";
 
 export function readSecret(name: "AUTH_SESSION_SECRET" | "VAULT_ENCRYPTION_KEY" | "CRON_SECRET") {
   const value = process.env[name]?.trim();
@@ -20,50 +17,30 @@ export function getActiveKeyId(): string {
   return process.env.VAULT_ENCRYPTION_KEY_ID?.trim() || "v1-local-master";
 }
 
-let opened: { envelope: string; recipient: string; approval: VaultRelease; context: string; json: string } | undefined;
-
-function configuredRing() {
-  const envelope = process.env.VAULT_SEALED_RING;
-  const recipient = process.env.VAULT_MLKEM_PRIVATE_KEY;
-  if (process.env.VAULT_REQUIRE_SEALED !== undefined && process.env.VAULT_REQUIRE_SEALED !== "true") {
-    throw new Error("VAULT_REQUIRE_SEALED must be true or unset.");
-  }
-  const approval = approvedVault();
-  const generation = process.env.VAULT_GENERATION;
-  const scope = process.env.VERCEL_ENV || process.env.NODE_ENV || "unknown";
-  if (!process.env.VAULT_REQUIRE_SEALED) {
-    opened = undefined;
-    if (envelope !== undefined || recipient !== undefined || generation !== undefined || approval || readCheckpoint() !== null) {
-      throw new Error("Sealed configuration requires explicit VAULT_REQUIRE_SEALED=true.");
+export function parseVaultRing(raw: string, activeId: string): Map<string, string> {
+  if (Buffer.byteLength(raw) > 65536) throw new Error("Oversized vault key ring.");
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { throw new Error("Invalid vault key ring JSON."); }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid vault key ring.");
+  const keys = new Map<string, string>();
+  for (const [id, key] of Object.entries(parsed)) {
+    if (!id || id.trim() !== id || id.includes("\0") || Buffer.from(id).toString() !== id ||
+        Buffer.byteLength(id) > 128 || keys.size >= 128 ||
+        typeof key !== "string" || !/^[0-9a-f]{64}$/i.test(key) || new Set(key.toLowerCase()).size < 8) {
+      throw new Error("Invalid vault key ring entry.");
     }
-    return process.env.VAULT_ENCRYPTION_KEYS;
+    keys.set(id, key.toLowerCase());
   }
-  if (!envelope || !recipient || process.env.VAULT_ENCRYPTION_KEY !== undefined || process.env.VAULT_ENCRYPTION_KEYS !== undefined) {
-    throw new Error("Configure both sealed vault variables and remove plaintext vault keys.");
-  }
-  if (!approval) throw new Error("No approved sealed vault release.");
-  // This build cannot authorize a production release, even with a matching pin.
-  if (scope === "production" || approval.scope === "production") {
-    opened = undefined;
-    throw new Error("Production sealed vault activation is on hold.");
-  }
-  if (readCheckpoint() !== checkpointDigest(approval)) {
-    opened = undefined;
-    throw new Error("Missing or mismatched vault release checkpoint.");
-  }
-  const active = getActiveKeyId();
-  const context = JSON.stringify([scope, generation, active]);
-  if (opened?.envelope !== envelope || opened.recipient !== recipient ||
-      opened.approval !== approval || opened.context !== context) {
-    opened = undefined;
-    const json = openApprovedRing(envelope, recipient, active, scope, generation, approval);
-    opened = { envelope, recipient, approval, context, json };
-  }
-  return opened.json;
+  // A validated flat string map has exactly one structural colon per decoded ID.
+  // Count before accepting JSON.parse's last-wins result, including escaped aliases.
+  const separators = raw.replace(/"(?:[^"\\]|\\.)*"/g, "").match(/:/g);
+  if ((separators?.length ?? 0) !== keys.size) throw new Error("Duplicate vault key ring ID.");
+  if (!keys.has(activeId)) throw new Error("Active vault key is missing from the ring.");
+  return keys;
 }
 
 export function readVaultKeys(): Map<string, string | undefined> {
-  const raw = configuredRing();
+  const raw = process.env.VAULT_ENCRYPTION_KEYS;
   if (raw === undefined) return new Map([[getActiveKeyId(), readSecret("VAULT_ENCRYPTION_KEY")]]);
   return parseVaultRing(raw, getActiveKeyId());
 }

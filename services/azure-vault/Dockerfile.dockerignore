@@ -1,5 +1,0 @@
-*
-!services/azure-vault/package*.json
-!services/azure-vault/*.mjs
-!src/lib/security/vault-envelope.ts
-!scripts/vault-release-validation.mjs

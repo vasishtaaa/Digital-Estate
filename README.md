@@ -182,8 +182,7 @@ $job$);
 
 ## Security & Operational Architecture
 
-- **Server-Side Encryption & Key Custody:** `VAULT_ENCRYPTION_KEY` stays strictly outside PostgreSQL/SQLite and client bundles. Historical keys can remain readable via `VAULT_ENCRYPTION_KEYS` while rotating writes with `npm run db:rotate-keys` and auditing restores with `npm run db:verify-recovery` (see [`docs/05-security-testing-and-conclusions.md`](docs/05-security-testing-and-conclusions.md#rotating-vault-keys)).
-- **Post-Quantum Sealed Key Ring Status (Hold):** Experimental `ML-KEM-768` envelope wrapping (`npm run vault:pqc`, [`docs/sealed-vault.md`](docs/sealed-vault.md)) and offline dependency signature verification (`npm run vault:verify-dependencies`) remain on **security hold** in [`src/lib/security/vault-policy.ts`](src/lib/security/vault-policy.ts) and are blocked in production pending independent review (details in [`docs/pqc-security-review.md`](docs/pqc-security-review.md)).
+- **Server-Side Encryption & Key Custody:** `VAULT_ENCRYPTION_KEY` stays strictly outside PostgreSQL/SQLite and client bundles. Historical keys can remain readable via `VAULT_ENCRYPTION_KEYS` while rotating writes with `npm run db:rotate-keys` and auditing restores with `npm run db:verify-recovery` (see [`docs/05-security-testing-and-conclusions.md`](docs/05-security-testing-and-conclusions.md#rotating-vault-keys)). Offline dependency signature verification runs via `npm run vault:verify-dependencies`.
 - **Credential Hygiene:** Store asset references, masked account identifiers, policy numbers, and location instructions — never raw banking passwords, PINs, OTPs, or cryptocurrency seed phrases.
 - **Role, MFA & Release Enforcement:** Email verification is required prior to invitation acceptance, emergency claims, evidence upload, or voting. TOTP MFA codes are single-use and disabling MFA requires both current password and fresh code. Emergency approvals lock voting into a waiting period cleanly, rejections close review only when remaining verifiers cannot reach quorum, and owner cancellation cannot race against grant release.
 - **Trust Boundary Transparency:** The Next.js server decrypts authorized files to stream time-limited previews/downloads; revoking a grant stops all future access but cannot delete files already saved locally by a recipient.
@@ -240,5 +239,5 @@ GitHub Actions ([`verify.yml`](.github/workflows/verify.yml)) runs linting, type
 - [03 — Database Design & ER Diagram](docs/03-database-design.md)
 - [04 — Modules & Implementation Details](docs/04-modules-and-implementation.md)
 - [05 — Security, Testing, Limitations & References](docs/05-security-testing-and-conclusions.md)
-- [Deployment Recovery Runbook](docs/deployment-recovery.md) · [Sealed Vault Guide](docs/sealed-vault.md) · [PQC Security Review](docs/pqc-security-review.md)
+- [Deployment Recovery Runbook](docs/deployment-recovery.md)
 - [Project Status Summary](PROJECT_STATUS.md)

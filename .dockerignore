@@ -7,6 +7,5 @@
 !src/
 !public/
 !scripts/evaluate.mjs
-!scripts/check-vault-host.mjs
 **/.env*
 **/*.db

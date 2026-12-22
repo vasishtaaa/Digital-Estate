@@ -1,0 +1,8 @@
+{
+  "name": "digital-estate",
+  "deploy": {
+    "install": "npm ci --no-audit",
+    "build": "npx --yes @aws-amplifygen3/adapter-nextjs@1.1.1",
+    "output_directory": ".amplify"
+  }
+}

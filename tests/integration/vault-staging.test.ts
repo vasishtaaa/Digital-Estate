@@ -1,9 +1,7 @@
-import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { encryptBuffer, packMfaSecret } from "@/lib/security/crypto";
-import { sealVaultRing } from "@/lib/security/vault-envelope";
 import { verifyRecovery } from "@/scripts/rotate-keys";
-import { approveFixture } from "../vault-fixture";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -16,15 +14,10 @@ it("checks paginated Supabase recovery and storage locally without network or wr
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", origin);
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "fixture");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "fixture");
-  const { publicKey, privateKey } = generateKeyPairSync("ml-kem-768");
   const ring = JSON.stringify({ stage: randomBytes(32).toString("hex") });
   vi.stubEnv("VAULT_ENCRYPTION_KEY_ID", "stage");
   vi.stubEnv("VAULT_ENCRYPTION_KEY", undefined);
-  vi.stubEnv("VAULT_ENCRYPTION_KEYS", undefined);
-  vi.stubEnv("VAULT_SEALED_RING", sealVaultRing(ring, publicKey));
-  vi.stubEnv("VAULT_MLKEM_PRIVATE_KEY", privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"));
-  vi.stubEnv("VAULT_REQUIRE_SEALED", "true");
-  approveFixture(publicKey, ring, "stage");
+  vi.stubEnv("VAULT_ENCRYPTION_KEYS", ring);
 
   const profiles = Array.from({ length: 101 }, (_, index) => {
     const id = String(index + 1).padStart(3, "0");
@@ -32,7 +25,8 @@ it("checks paginated Supabase recovery and storage locally without network or wr
   });
   const file = encryptBuffer(Buffer.from("synthetic estate"), "vault:e:a", "f");
   const files = [{ id: "f", asset_id: "a", estate_id: "e", storage_bucket: "fixture", storage_path: "f.enc",
-    encryption_iv: file.iv, encryption_auth_tag: file.authTag, encryption_key_id: file.keyId }];
+    encryption_iv: file.iv, encryption_auth_tag: file.authTag, encryption_key_id: file.keyId,
+    sha256_checksum: file.checksum }];
   let missing = false;
   const requests: Request[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -53,10 +47,15 @@ it("checks paginated Supabase recovery and storage locally without network or wr
   });
   const inventory = await verifyRecovery();
   expect(inventory.records).toBe(102);
+  expect(inventory.signed).toBe(0);
   expect(requests.some(request => request.url.includes("id=gt.100"))).toBe(true);
+  await expect(verifyRecovery(inventory.digest, { requireAudit: true })).rejects.toThrow(/no signed audit records/);
   const last = profiles.pop()!;
   await expect(verifyRecovery(inventory.digest)).rejects.toThrow(/inventory mismatch/);
   profiles.push(last);
+  files[0].sha256_checksum = "0".repeat(64);
+  await expect(verifyRecovery(inventory.digest)).rejects.toThrow(/checksum mismatch/);
+  files[0].sha256_checksum = file.checksum;
   missing = true;
   await expect(verifyRecovery(inventory.digest)).rejects.toThrow(/storage download failed/);
   missing = false;

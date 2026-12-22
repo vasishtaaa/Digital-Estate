@@ -1,6 +1,5 @@
 # dependencies
 /node_modules
-/services/azure-vault/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -15,6 +14,7 @@
 /test-results
 
 # next.js
+/.amplify/
 /.next/
 /.next-e2e/
 /out/
@@ -48,7 +48,5 @@ next-env.d.ts
 /supabase/.temp/
 
 # Local test and agent state directories
-VAULT_MLKEM_PRIVATE_KEY
-VAULT_SEALED_RING
 /.vitest/
 /.code-in/

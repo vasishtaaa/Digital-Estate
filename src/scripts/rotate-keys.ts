@@ -1,5 +1,5 @@
 import { encryptMetadata, decryptMetadata, metadataFields } from "@/lib/security/asset-metadata";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, hkdfSync, randomUUID, timingSafeEqual } from "node:crypto";
 import { getStorageBuckets, isSupabaseConfigured } from "@/lib/config";
 import { DatabaseSync } from "node:sqlite";
 import { getLocalDb, resolveSqliteDbPath } from "@/lib/db/local-db";
@@ -14,8 +14,8 @@ type Row = Record<string, string | null> & { id: string };
 const columns = {
   audit_logs: "id,estate_id,actor_id,actor_email,actor_role,action,resource_type,resource_id,status,metadata_json,ip_address,created_at",
   assets: "id,estate_id,description,institution_name,masked_reference,metadata_encrypted,updated_at",
-  asset_files: "id,estate_id,asset_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id",
-  verification_evidence: "id,estate_id,access_request_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id",
+  asset_files: "id,estate_id,asset_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id,sha256_checksum",
+  verification_evidence: "id,estate_id,access_request_id,storage_bucket,storage_path,encryption_iv,encryption_auth_tag,encryption_key_id,sha256_checksum",
   legacy_messages: "id,estate_id,encrypted_body,body_iv,body_auth_tag,body_key_id,attachment_storage_path,attachment_iv,attachment_auth_tag,attachment_key_id",
   profiles: "id,mfa_secret_encrypted,mfa_pending_secret_encrypted",
 };
@@ -49,6 +49,32 @@ async function save(table: Table, row: Row, patch: Record<string, string>) {
     if (result.changes === 1) return;
   }
   throw new Error("The record changed during rotation. Retry with writers paused.");
+}
+
+function equalHex(actualHex: string, expected: string): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(expected)) return false;
+  return timingSafeEqual(Buffer.from(actualHex, "hex"), Buffer.from(expected, "hex"));
+}
+
+function checksumMatches(plaintext: Buffer, stored: string, keyId: string, allowLegacySha256: boolean): boolean {
+  const configured = readVaultKeys().get(keyId);
+  const master = configured
+    ? Buffer.from(configured, "hex")
+    : createHash("sha256").update(`digitalestate-dev-key:${process.cwd()}`).digest();
+  const checksumKey = Buffer.from(hkdfSync(
+    "sha256",
+    master,
+    Buffer.from("DigitalEstate-HKDF-Salt-v1", "utf8"),
+    Buffer.from("digitalestate:checksum", "utf8"),
+    32
+  ));
+  const hmac = createHmac("sha256", checksumKey).update(plaintext).digest("hex");
+  if (equalHex(hmac, stored)) return true;
+  if (allowLegacySha256) {
+    const sha256 = createHash("sha256").update(plaintext).digest("hex");
+    return equalHex(sha256, stored);
+  }
+  return false;
 }
 
 async function rotateRow(table: Table, row: Row, verifyOnly: boolean) {
@@ -97,11 +123,17 @@ async function rotateRow(table: Table, row: Row, verifyOnly: boolean) {
         ? `vault:${row.estate_id}:${row.asset_id}` : `evidence:${row.estate_id}:${row.access_request_id}`;
       const old = await getEncryptedBlob(bucket, oldPath);
       const plain = decryptBuffer(old, iv!, row[prefix + "auth_tag"]!, context, key!, row.id);
-      if (verifyOnly) {
+      let enc;
+      try {
+        // Bound (r1:) records always store HMAC-SHA256; pre-rotation unbound records may store raw SHA-256.
+        if (!legacy && row.sha256_checksum != null && !checksumMatches(plain, row.sha256_checksum, key!, !iv!.startsWith("r1:"))) {
+          throw new Error("Encrypted file checksum mismatch.");
+        }
+        if (verifyOnly) return false;
+        enc = encryptBuffer(plain, context, row.id);
+      } finally {
         plain.fill(0);
-        return false;
       }
-      const enc = encryptBuffer(plain, context, row.id);
       const nextPath = `${row.estate_id}/${row.id}/${randomUUID()}.enc`;
       await putEncryptedBlob(bucket, nextPath, enc.ciphertext);
       patch[path] = nextPath;
@@ -117,7 +149,7 @@ async function rotateRow(table: Table, row: Row, verifyOnly: boolean) {
 }
 
 async function scan(verifyOnly: boolean, reader?: DatabaseSync) {
-  if (!process.env.VAULT_ENCRYPTION_KEYS && !process.env.VAULT_SEALED_RING) {
+  if (!process.env.VAULT_ENCRYPTION_KEYS) {
     throw new Error("Configure the full key ring before rotation.");
   }
   readVaultKeys();
@@ -147,11 +179,12 @@ async function scan(verifyOnly: boolean, reader?: DatabaseSync) {
   return { changed, records, signed, digest: hash.digest("hex") };
 }
 
-export async function verifyRecovery(expectedDigest?: string) {
+export async function verifyRecovery(expectedDigest?: string, options?: { requireAudit?: boolean }) {
   // The ordinary SQLite connection runs migrations and creates missing databases.
   const reader = isSupabaseConfigured() ? undefined : new DatabaseSync(resolveSqliteDbPath(), { readOnly: true });
   try {
     const { records, signed, digest } = await scan(true, reader);
+    if (options?.requireAudit && signed === 0) throw new Error("Recovery contains no signed audit records.");
     if (expectedDigest !== undefined && expectedDigest !== digest) throw new Error("Recovery inventory mismatch.");
     return { records, signed, digest };
   } finally {
