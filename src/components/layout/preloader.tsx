@@ -2,77 +2,72 @@
 
 import { useEffect, useRef, useState } from "react";
 import { VaultMarkPaths } from "@/components/brand/logo";
+import { drawGlass } from "./glass";
 import styles from "./preloader.module.css";
 
 export function Preloader() {
   const [done, setDone] = useState(false);
-  const overlay = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const layer = overlay.current;
-    if (!layer || done) return;
-
-    // The server-rendered sequence can finish before hydration. Never replay it.
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const surface = canvas.current;
+    const layer = surface?.closest<HTMLElement>("[data-intro]");
+    if (done || !surface || !layer?.offsetWidth) return;
     const dismiss = () => setDone(true);
-    if (motion.matches || window.scrollY > 0 || window.location.hash ||
-        getComputedStyle(layer).visibility === "hidden" || !layer.offsetWidth) {
+    if (window.scrollY > 0 || window.location.hash || getComputedStyle(layer).visibility === "hidden") {
       const frame = requestAnimationFrame(dismiss);
       return () => cancelAnimationFrame(frame);
     }
+    // The canvas must have layout before WebGL creates its drawing buffer.
+    const resolution = Math.min(480, Math.ceil((surface.clientWidth || 360) * 1.35));
+    surface.width = surface.height = resolution;
     const events = new AbortController();
     const options = { signal: events.signal, passive: true };
     window.addEventListener("scroll", dismiss, options);
-    window.addEventListener("keydown", dismiss, options);
     window.addEventListener("wheel", dismiss, options);
-    motion.addEventListener("change", dismiss, options);
-    return () => events.abort();
+    window.addEventListener("keydown", dismiss, options);
+    window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", dismiss, options);
+
+    // Start the original CSS choreography and the shader on the same frame.
+    const begin = () => {
+      if (!layer.offsetWidth || getComputedStyle(layer).visibility === "hidden") return;
+      layer.setAttribute("data-playing", "");
+      return layer.getAnimations()[0];
+    };
+    const release = drawGlass(surface, begin);
+    if (!release) begin(); // Preserve the existing vector fallback without WebGL.
+    return () => {
+      events.abort();
+      layer.removeAttribute("data-playing");
+      release?.();
+    };
   }, [done]);
 
   if (done) return null;
   return (
     <div
-      ref={overlay}
       data-intro=""
-      data-playing=""
       aria-hidden="true"
       className={styles.overlay}
       onPointerDown={() => setDone(true)}
-      onAnimationEnd={event => {
-        if (event.target === event.currentTarget) setDone(true);
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && !event.pseudoElement) setDone(true);
       }}
     >
-      <div className={styles.brand}>
-        <div className={styles.emblem}>
-          <svg className={styles.mark} viewBox="0 0 64 64" fill="url(#intro-gold)">
-            <defs>
-              <linearGradient id="intro-gold" x1="0" y1="0" x2=".85" y2="1" gradientUnits="objectBoundingBox">
-                <stop stopColor="#9c6129" />
-                <stop offset=".24" stopColor="#ffe9b7" />
-                <stop offset=".42" stopColor="#ba8146" />
-                <stop offset=".57" stopColor="#fff3d8" />
-                <stop offset=".82" stopColor="#dbae72" />
-                <stop offset="1" stopColor="#976339" />
-              </linearGradient>
-            </defs>
-            <VaultMarkPaths />
-          </svg>
-          <svg className={styles.rim} viewBox="-64 -64 128 128" fill="none" stroke="url(#intro-gold)">
-            <circle r="61" strokeWidth=".7" />
-            <circle r="57" strokeWidth="3" />
-            <circle r="51" pathLength="60" strokeDasharray=".18 .82" strokeWidth="4" />
-            <circle r="45" strokeWidth=".7" />
-          </svg>
-          <svg className={styles.wheel} viewBox="-64 -64 128 128" fill="none" stroke="url(#intro-gold)">
-            <circle r="34" strokeWidth="5" />
-            <circle r="39" strokeWidth=".75" />
-            <path d="M0 -34V0L29.45 17M0 0L-29.45 17" strokeWidth="6" strokeLinecap="round" />
-            <circle r="9" fill="#1e1611" strokeWidth="3" />
-            <circle r="5" fill="url(#intro-gold)" />
-          </svg>
-        </div>
-        <div className={styles.name} dir="ltr">DigitalEstate</div>
+      <div className={styles.carrier}>
+        <canvas ref={canvas} width="480" height="480" />
+        <div className={styles.fallback} />
+        <svg className={styles.mark} viewBox="0 0 64 64" fill="currentColor">
+          <VaultMarkPaths />
+        </svg>
+        <svg className={styles.door} viewBox="-32 -32 64 64" fill="none" stroke="currentColor">
+          <circle r="28" strokeWidth="6" />
+          <circle r="18" strokeWidth="3" />
+          <circle r="6" fill="currentColor" />
+          <path d="M0 0V-18M0 0L15.6 9M0 0L-15.6 9" strokeWidth="4" />
+        </svg>
       </div>
+      <div className={styles.name} dir="ltr">DigitalEstate</div>
     </div>
   );
 }

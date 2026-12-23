@@ -42,6 +42,25 @@ test("the landing preloader plays, dismisses and respects reduced motion", async
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
   await expect(page.locator("[data-intro][data-playing]")).toBeVisible();
+  const canvas = page.locator("[data-intro] canvas");
+  if (await canvas.evaluate(el => !!(el as HTMLCanvasElement).getContext("webgl"))) {
+    await expect(canvas).toHaveAttribute("data-ready", "true");
+    await expect(canvas).toBeVisible();
+    // A one-pixel drawing buffer still reports WebGL ready and can fill the
+    // screen with a single colour. Check the buffer and the painted silhouette.
+    expect(await canvas.evaluate(el => (el as HTMLCanvasElement).width)).toBeGreaterThan(160);
+    await expect.poll(() => canvas.evaluate(async el => {
+      // Read in the draw frame, before the browser clears the WebGL buffer.
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const source = el as HTMLCanvasElement;
+      const sample = document.createElement("canvas");
+      sample.width = sample.height = 32;
+      const ctx = sample.getContext("2d")!;
+      ctx.drawImage(source, 0, 0, 32, 32);
+      const pixels = ctx.getImageData(0, 0, 32, 32).data;
+      return pixels[3] === 0 && pixels.some((v, i) => i % 4 === 3 && v > 200);
+    })).toBe(true);
+  }
   await expect(page.locator("[data-intro]")).toHaveCount(0, { timeout: 9000 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
@@ -66,7 +85,7 @@ test("the complete mobile wordmark stays visible when scrolling past the intro",
   }
 });
 
-test("the intro starts and clears before delayed hydration without replaying", async ({ page }) => {
+test("the overlay clears without replaying if scripts arrive after the safety timeout", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   let resume!: () => void;
   const blocked = new Promise<void>(resolve => { resume = resolve; });
@@ -78,8 +97,8 @@ test("the intro starts and clears before delayed hydration without replaying", a
     await page.goto("/", { waitUntil: "commit" });
     const intro = page.locator("[data-intro]");
     await expect(intro).toBeVisible();
-    await expect(intro.locator("svg").first()).toBeVisible();
-    await expect(intro).toHaveCSS("visibility", "hidden", { timeout: 4500 });
+    await expect(intro.locator("canvas")).toHaveCount(1);
+    await expect(intro).toHaveCSS("visibility", "hidden", { timeout: 7500 });
     await expect(page.locator("main h1")).toBeInViewport();
   } finally {
     resume();
