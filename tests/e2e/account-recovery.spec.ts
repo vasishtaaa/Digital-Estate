@@ -80,6 +80,9 @@ test("invited users keep the inbox destination without forwarding the token", as
   await page.locator("#fullName").fill("Invited Owner");
   await page.locator("#email").fill("invite." + Date.now() + "@test.digitalestate.local");
   await page.locator("#password").fill("ExamplePassword123");
+  await page.locator('input[name="adult"]').check();
+  await page.locator('input[name="termsAccepted"]').check();
+  await page.locator('input[name="privacyConsent"]').check();
   await page.getByRole("button", { name: "Create Estate Account" }).click();
   await expect(page).toHaveURL(/\/invitations\/accept$/);
   await expect(page.getByText("Verify your email to see invitations")).toBeVisible();

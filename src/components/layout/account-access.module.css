@@ -228,3 +228,16 @@
   .layout[data-mode="register"] .intro { margin-top: .4rem; }
   .layout[data-mode="register"] .form label { margin-bottom: .25rem; }
 }
+
+.demoNotice { color: var(--ink-muted); font-size: .9rem; line-height: 1.45; }
+.demoNotice strong { color: var(--ink); }
+.declarations { display: grid; gap: .65rem; min-width: 0; }
+.declarations label { display: flex; align-items: flex-start; gap: .75rem; cursor: pointer; font-size: .9rem; line-height: 1.45; }
+.declarations input { width: 1.2rem; height: 1.2rem; flex-shrink: 0; margin-top: .08rem; accent-color: var(--accent); }
+.declarations a { text-decoration: underline; text-underline-offset: .18em; color: var(--accent); }
+.layout[data-mode="register"] .medallion { display: none; }
+@media (min-width: 800px) {
+  .layout[data-mode="register"] .panel { width: min(100%, 44rem); }
+  .layout[data-mode="register"] .form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .layout[data-mode="register"] .form > :is(p, fieldset, button, [role=alert]) { grid-column: 1 / -1; }
+}

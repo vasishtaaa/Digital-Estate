@@ -27,6 +27,9 @@ test.describe("DigitalEstate Full UI & Security E2E", () => {
       .getByLabel("Estate vault name (optional)")
       .fill("Kulkarni Legacy Vault");
     await page.getByLabel(/Password/).fill("VaultSecure2026");
+    await page.locator('input[name="adult"]').check();
+    await page.locator('input[name="termsAccepted"]').check();
+    await page.locator('input[name="privacyConsent"]').check();
     await page.getByRole("button", { name: /Create Estate Account/i }).click();
     await page.waitForURL("**/dashboard");
     await expect(

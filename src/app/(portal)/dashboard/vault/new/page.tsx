@@ -306,7 +306,7 @@ export default function AddNewAssetPage() {
                   Validated by file signature and encrypted with AES-256-GCM before saving.
                 </p>
                 <label className="mt-3 block text-sm">
-                  <span className="sr-only">Choose encrypted attachment</span>
+                  <span className="sr-only">Choose encrypted attachment</span><span className="block text-ink-muted" aria-hidden>Demo only · Use a fictional document.</span>
                   <input
                     type="file"
                     className="max-w-full rounded-lg text-sm file:mr-2 file:rounded-lg file:border file:border-line-strong file:bg-surface file:px-3 file:py-2 file:text-ink"

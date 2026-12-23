@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { DEMO_NOTICE } from "@/lib/demo-notice";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LockKeyhole, Mail, ShieldPlus, UserRound, Vault } from "lucide-react";
@@ -27,8 +28,9 @@ export default function RegisterPage() {
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
     setLoading(true);
     setError(null);
 
@@ -36,6 +38,10 @@ export default function RegisterPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        adult: form.has("adult"),
+        termsAccepted: form.has("termsAccepted"),
+        privacyConsent: form.has("privacyConsent"),
+        noticeVersion: DEMO_NOTICE,
         fullName,
         email,
         password,
@@ -88,6 +94,7 @@ export default function RegisterPage() {
     <AccountAccess mode="register" heading={t("createYourVault")}
       description={invited ? "Use the email address that received the invitation. Verify it to see your invitations." : t("createEstateDescription")}>
       <form onSubmit={handleSubmit} className={styles.form}>
+        <p className={styles.demoNotice}><strong>Private college demo · 18+ only</strong><br />Use fictional records and a test email you control. Never upload real documents or anyone else’s personal data.</p>
         {error && (
           <Callout tone="danger" role="alert">
             {error}
@@ -156,6 +163,12 @@ export default function RegisterPage() {
           <p id="password-help" className={styles.hint}>{language === "en" ? "Use at least 10 characters with uppercase and lowercase letters and a number." : t("passwordRequirements")}</p>
         </div>
 
+        <fieldset className={styles.declarations}>
+          <legend className="sr-only">Eligibility and permissions</legend>
+          <label><input name="adult" type="checkbox" required /><span>I confirm I am 18 or older and can enter an agreement in India.</span></label>
+          <label><input name="termsAccepted" type="checkbox" required /><span>I accept the <Link href="/terms" target="_blank" rel="noopener">demo terms</Link>.</span></label>
+          <label><input name="privacyConsent" type="checkbox" required /><span>I consent to the use of my account details and activity to run and secure the demo as described in the <Link href="/privacy" target="_blank" rel="noopener">privacy notice</Link>. I can <Link href="/contact" target="_blank" rel="noopener">withdraw consent</Link>.</span></label>
+        </fieldset>
         <Button type="submit" className={styles.submit} loading={loading}>
           {!loading && <ShieldPlus size={18} aria-hidden />}
           {loading ? "Creating your vault…" : language === "en" ? "Create Estate Account" : t("createEstateAccount")}

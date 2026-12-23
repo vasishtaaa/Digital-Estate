@@ -175,6 +175,10 @@ export async function requestSignupConfirmation(email: string) {
 }
 
 export async function registerUser(input: {
+  noticeVersion?: string;
+  adult?: boolean;
+  termsAccepted?: boolean;
+  privacyConsent?: boolean;
   fullName: string;
   email: string;
   password: string;
@@ -184,6 +188,9 @@ export async function registerUser(input: {
   confirmation?: Awaited<ReturnType<typeof requestSignupConfirmation>>;
   verificationUrlPreview?: string;
 }> {
+  const declarations = input.noticeVersion && input.adult && input.termsAccepted && input.privacyConsent
+    ? { noticeVersion: input.noticeVersion, adultDeclared: true, termsAccepted: true, privacyConsent: true }
+    : undefined;
   const email = input.email.toLowerCase();
   const repo = getDbRepo();
   if (process.env.NODE_ENV === "production" && !isSupabaseConfigured() &&
@@ -207,7 +214,11 @@ export async function registerUser(input: {
       // A database rejection confirms rollback. Transport errors have an unknown commit outcome.
       if (!/^[A-Z0-9]{5}$/.test(provisioned.error.code ?? "") && !provisioned.error.code?.startsWith("PGRST")) {
         const saved = await repo.getProfileById(id);
-        if (saved) return { profile: saved, confirmation: await requestSignupConfirmation(email) };
+        if (saved) {
+          await recordAuditEvent({ actorId: id, actorEmail: email, actorRole: "owner", metadata: declarations,
+            action: "auth.register", resourceType: "profile", resourceId: id, status: "success", ipAddress: await getRequestClientIp() });
+          return { profile: saved, confirmation: await requestSignupConfirmation(email) };
+        }
         console.error("Hosted registration needs reconciliation", { userId: id });
         throw new Error("Hosted registration could not be confirmed.");
       }
@@ -219,7 +230,7 @@ export async function registerUser(input: {
     const profile = await repo.getProfileById(id);
     if (!profile) throw new Error("Registered profile unavailable.");
     await recordAuditEvent({ actorId: id, actorEmail: email, actorRole: "owner", estateId: provisioned.data,
-      action: "auth.register", resourceType: "profile", resourceId: id, status: "success", ipAddress: await getRequestClientIp() });
+      action: "auth.register", metadata: declarations, resourceType: "profile", resourceId: id, status: "success", ipAddress: await getRequestClientIp() });
     return { profile, confirmation: await requestSignupConfirmation(email) };
   }
 
@@ -283,6 +294,7 @@ export async function registerUser(input: {
     actorEmail: email,
     actorRole: "owner",
     action: "auth.register",
+    metadata: declarations,
     resourceType: "profile",
     resourceId: userId,
     status: "success",

@@ -12,7 +12,7 @@ const DialFace = memo(function DialFace() {
   return (
     <g fill="var(--surface)" stroke="var(--ink-muted)" strokeWidth=".85" strokeLinejoin="round">
       {[50, 23, 11].map(offset => (
-        <g key={offset} transform={`translate(0 ${offset})`}>
+        <g key={offset} className={s.plate} transform={`translate(0 ${offset})`}>
           <path d="M-151 0 Q-151 -6 -140 -11 L-21 -71 Q0 -81 21 -71 L140 -11 Q151 -6 151 0 V12 Q151 18 140 23 L21 83 Q0 93 -21 83 L-140 23 Q-151 18 -151 12Z" />
           <path fill="none" d="M-148 0 Q-148 6 -138 11 L-20 70 Q0 80 20 70 L138 11 Q148 6 148 0" />
         </g>
@@ -130,7 +130,7 @@ export function VaultDial() {
       <div>
         <div className={s.kicker}>Try it yourself</div>
         <h2 id="plan-heading">Who could open this file?</h2>
-        <p className={s.planHint}>Choose a file and someone you trust. Turn the dial to see when they could open it. Nothing is saved.</p>
+        <p className={s.planHint}>This example covers a request for one file. Choose the file and recipient, then turn the dial to see when access changes. Your choices aren’t saved.</p>
         <div className={s.steps}>
           {choices.map(({ label, options, icons }, i) => {
             const Icon = icons[answers[i]];

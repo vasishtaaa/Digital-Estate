@@ -491,7 +491,7 @@ export default function BeneficiaryPortalPage() {
                   <FieldLabel htmlFor="evFile">Choose a private PDF, image, or text file</FieldLabel>
                   <input id="evFile" key={selectedEstateId} type="file" accept=".pdf,.png,.jpg,.jpeg,.txt"
                     onChange={(event) => setEvidenceFile(event.currentTarget.files?.[0] ?? null)} className="block w-full text-sm text-ink-muted" />
-                  <p className="text-sm text-ink-muted">The estate’s trusted verifiers review the supporting document.</p>
+                  <p className="text-sm text-ink-muted">Demo only. Use fictional evidence. Trusted verifiers can review this document.</p>
                 </fieldset>
                 {requestStep === 3 && <section tabIndex={-1} aria-label="Review request" className="space-y-2 rounded-lg bg-surface-muted p-4">
                   <h3 className="font-semibold">Review your request</h3>

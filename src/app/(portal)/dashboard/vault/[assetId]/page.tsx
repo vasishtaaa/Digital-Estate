@@ -254,7 +254,7 @@ export default function AssetDetailsPage() {
               if (file) void handleUpload(file);
             }}>
             <label className="space-y-2">
-              <span className="flex items-center gap-1.5 text-sm font-medium"><UploadCloud aria-hidden className="size-4" />Choose a file or drop it here</span>
+              <span className="flex items-center gap-1.5 text-sm font-medium"><UploadCloud aria-hidden className="size-4" />Choose a file or drop it here</span><span className="block text-sm text-ink-muted">Demo only · Use a fictional document.</span>
               <input
                 type="file"
                 disabled={uploading}

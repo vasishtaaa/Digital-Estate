@@ -134,9 +134,6 @@ html:has(.de-island) .estate-route-progress { display: none; }
 .de-island-name {
   gap: .4rem;
   align-items: center;
-  font-family: var(--de-editorial);
-  font-size: 1.35rem;
-  letter-spacing: -.035em;
   white-space: nowrap;
   line-height: 1;
 }
@@ -219,7 +216,7 @@ html:has(.de-island) .estate-route-progress { display: none; }
 @keyframes sheet-out { to { translate: var(--drawer-offset); } }
 
 @media (max-width: 639px) {
-  .de-island-name { font-size: 1.1rem; gap: .25rem; }
+  .de-island-name { gap: .25rem; }
   .de-public-bar > div:first-child { padding-inline: .65rem .35rem; }
   .de-public-bar a[href="/login"] { padding-inline: .55rem; }
   .de-public-bar .de-island-name { flex-shrink: 0; }
@@ -229,13 +226,5 @@ html:has(.de-island) .estate-route-progress { display: none; }
   .de-mobile-drawer .de-nav-item { min-height: 48px; }
 }
 @media (max-width: 359px) {
-  .de-island-name { font-size: 1rem; }
   .de-island-name > :first-child { display: none; }
-}
-
-/* Hide the dynamic-island Vault Mark only while the preloader mark is in flight. */
-@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-preloader-active="true"]:not(:has(:focus-visible)) [data-de-logo-mark="true"] {
-    opacity: 0;
-  }
 }

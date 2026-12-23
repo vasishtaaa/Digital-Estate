@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("administrator sign-in is separate and rejects a regular estate owner", async ({ page }) => {
   const email = "admin-portal-test-" + Date.now() + "@example.com";
   const password = "TestEstatePortal123!";
-  const created = await page.request.post("/api/auth/register", { data: { fullName: "Portal Test Owner", email, password } });
+  const created = await page.request.post("/api/auth/register", { data: { adult: true, termsAccepted: true, privacyConsent: true, noticeVersion: "india-demo-v1", fullName: "Portal Test Owner", email, password } });
   expect(created.ok()).toBeTruthy();
   await page.context().clearCookies();
   await page.goto("/admin");

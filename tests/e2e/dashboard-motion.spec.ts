@@ -113,7 +113,7 @@ test("sign-in feedback, dashboard shortcuts and mobile navigation", async ({ pag
   const email = `motion.${Date.now()}@test.digitalestate.local`;
   const password = "EstateTests2026";
   const registration = await page.request.post("/api/auth/register", {
-    data: { fullName: "Mira Roy", email, password },
+    data: { adult: true, termsAccepted: true, privacyConsent: true, noticeVersion: "india-demo-v1", fullName: "Mira Roy", email, password },
   });
   expect(registration.ok()).toBeTruthy();
   await page.context().clearCookies();

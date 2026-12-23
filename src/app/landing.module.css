@@ -1,9 +1,11 @@
 .main {
+  margin-top: -69px;
+  overflow: clip;
+  background: #100d0a;
   --gutter: clamp(1rem, 4vw, 4rem);
   width: 100%;
   padding-inline: var(--gutter);
 }
-
 
 .skip {
   position: fixed;
@@ -48,22 +50,13 @@
 .signIn { margin-top: .9rem; color: var(--ink-muted); font-size: .875rem; }
 .signIn a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 650; }
 
-.hero, .example, .chapters, .questions {
+.chapters, .questions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   align-items: center;
   gap: clamp(2rem, 7vw, 7rem);
 }
-.hero {
-  isolation: isolate;
-  position: relative;
-  /* Keep the enlarged envelope's soft edges inside the page gutters. */
-  margin-inline: calc(-1 * var(--gutter));
-  padding-inline: var(--gutter);
-  overflow: clip;
-  gap: 2%;
-  padding-block: clamp(2rem, 4vw, 4rem);
-}
+
 .main h1, .main h2 {
   font-family: var(--de-editorial);
   font-weight: 440;
@@ -85,26 +78,13 @@
 .kicker::before { content: ""; width: 2.5rem; height: 1px; background: currentColor; }
 .heroCopy { min-width: 0; overflow-wrap: anywhere; }
 .main h1 { font-size: var(--type-display); letter-spacing: -.048em; }
-.heroAccent { display: block; color: var(--accent); }
+.heroAccent { display: block; color: var(--accent); font-style: italic; }
 .heroCopy > p, .example p, .questionList p {
   color: var(--ink-muted);
   line-height: 1.6;
   text-wrap: pretty;
 }
 .heroCopy > p { max-width: 39ch; margin-top: 1rem; font-size: clamp(1rem, 1.42vw, 1.2rem); text-wrap: balance; }
-.art {
-  position: relative;
-  aspect-ratio: 1.1;
-  border-radius: var(--radius-card);
-  overflow: hidden;
-  background: black;
-}
-.art img { object-fit: cover; object-position: 99% 50%; }
-:global([data-theme="dark"]) .art { --art-scale: 1.12; --fade: linear-gradient(to right, transparent, black 12% 94%, transparent), linear-gradient(to bottom, transparent, black 14% 86%, transparent); }
-@media (prefers-color-scheme: dark) {
-  :global(html:not([data-theme])) .art { --art-scale: 1.12; --fade: linear-gradient(to right, transparent, black 12% 94%, transparent), linear-gradient(to bottom, transparent, black 14% 86%, transparent); }
-}
-.art { transform: scale(var(--art-scale, 1)); mask-image: var(--fade, none); mask-composite: intersect; }
 .secondary svg, .trust svg, .storyText h3 { color: var(--accent); }
 .trust {
   display: grid;
@@ -116,10 +96,9 @@
 .trust li + li { border-inline-start: 1px solid var(--line); }
 .trust strong { font-size: clamp(1rem, 1.25vw, 1.35rem); font-weight: 600; }
 .trust span { display: block; color: var(--ink-muted); font-size: .9rem; margin-top: .15rem; }
-.example, .chapters, .questions { padding-block: clamp(3.5rem, 7vw, 7rem); }
+.chapters, .questions { padding-block: clamp(3.5rem, 7vw, 7rem); }
 .main h2 { font-size: clamp(2.35rem, 4.5vw, 4.4rem); }
-.memory { position: relative; aspect-ratio: 1.08; overflow: hidden; border-radius: 50% 50% 6px 6px; }
-.memory img { object-fit: cover; object-position: center 46%; }
+
 .example h2 { margin-bottom: 1.4rem; }
 .example p { max-width: 52ch; }
 .story { margin-top: 1.35rem; }
@@ -141,7 +120,7 @@
 .storyActions a:hover { text-decoration: underline; }
 .next { color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding-inline: 1.25rem; min-height: 48px; }
 .next:hover, .stages button:hover, .dialControls button:hover { background: var(--accent-soft); }
-.chapters, .questions, .start { border-top: 1px solid var(--line); }
+
 .chapters { grid-template-columns: 1fr 1fr; }
 
 .planHint { margin-top: 1rem; color: var(--ink-muted); line-height: 1.55; max-width: 48ch; }
@@ -227,23 +206,15 @@
 .questionList details[open] summary::after { background-size: 100% 2px, 0 0; }
 .questionList summary:hover, .questionList details[open] summary { color: var(--accent); }
 .questionList p { padding-bottom: .4rem; }
-.start { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: clamp(3rem, 6vw, 6rem); }
 .start a { flex-shrink: 0; }
 
 @media (min-width: 1024px) {
-  /* Leave room for the sticky header and the safeguards on the first screen. */
-  .hero {
-    min-height: calc(100svh - 11rem - 1px);
-    padding-block: clamp(2rem, 5vh, 5rem);
-  }
-  .main h1 { font-size: clamp(4.25rem, min(7vw, 11.5vh), 10rem); max-width: 12ch; }
+
+  .main h1 { font-size: clamp(4rem, min(7.6vw, 12svh), 11rem); max-width: 12ch; }
   .primary, .secondary { font-size: clamp(.95rem, 1.1vw, 1.15rem); min-height: 52px; }
   .primary { padding-inline: 1.35rem; }
   .heroCopy > p { font-size: clamp(1.1rem, 1.35vw, 1.55rem); }
-  .art {
-    width: 100%;
-    max-height: max(35vw, calc(90svh - 11rem - 1px));
-  }
+
   .trust {
     display: flex;
     justify-content: space-between;
@@ -257,7 +228,7 @@
   .main h2 { font-size: clamp(3rem, 4.5vw, 6.75rem); }
 }
 @media (max-width: 920px) {
-  .example, .chapters, .questions { gap: 2rem; }
+  .chapters, .questions { gap: 2rem; }
   .trust li { gap: .6rem; }
   .trust span { font-size: .8rem; }
   .actions { gap: .3rem; }
@@ -265,8 +236,8 @@
   .primary { padding-inline: .7rem; }
 }
 @media (max-width: 760px) {
-  .hero, .example, .chapters, .questions { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
-  .hero { padding-block: 2rem 1.5rem; gap: 1rem; }
+  .chapters, .questions { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
+
   .kicker { margin-bottom: 1rem; font-size: .7rem; }
   .main h1 { font-size: clamp(2.95rem, 11.7vw, 5.25rem); max-width: 13ch; }
   .heroCopy > p { margin-top: .95rem; }
@@ -274,24 +245,22 @@
   .primary, .secondary { font-size: .8rem; gap: .4rem; }
   .primary { padding-inline: .68rem; }
   .signIn { margin-top: .2rem; }
-  .art { transform: none; aspect-ratio: 1.07; }
+
   .trust { grid-template-columns: 1fr; gap: 1.35rem; }
   .trust li { justify-content: start; gap: 1.1rem; }
   .trust li + li { border: none; }
-  .memory { aspect-ratio: 1.8; border-radius: .6rem; }
-  .memory img { object-position: center 44%; }
+
   .instrument { max-width: 18rem; }
   .stages button { font-size: .8rem; }
-  .start { align-items: start; flex-direction: column; }
 }
 @media (max-width: 355px) {
   .stages { grid-template-columns: repeat(2, 1fr); }
   .dialControls { gap: .15rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .heroCopy > *, .art { animation: arrival 400ms var(--ease) backwards; }
+  .heroCopy > * { animation: arrival 400ms var(--ease) backwards; }
   .heroCopy h1 { animation-delay: 45ms; }
-  .heroCopy > p, .art { animation-delay: 90ms; }
+  .heroCopy > p { animation-delay: 90ms; }
   .actions, .signIn { animation-delay: 135ms; }
   .questionList summary::after { transition: background-size 180ms var(--ease); }
   .questionList details[open] p { animation: arrival 200ms var(--ease); }
@@ -313,9 +282,284 @@
 @keyframes arrival { from { opacity: .76; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
-  .heroCopy > *, .art { animation-duration: 310ms; }
+  .heroCopy > * { animation-duration: 310ms; }
   .heroCopy h1 { animation-delay: 30ms; }
-  .heroCopy > p, .art { animation-delay: 55ms; }
+  .heroCopy > p { animation-delay: 55ms; }
   .actions, .signIn { animation-delay: 85ms; }
   .questionList details::details-content { transition-duration: 190ms; }
+}
+
+/* Keep the static layout as the fallback. Each scene reverses with the scroll. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+    .main::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      height: 2px;
+      z-index: 41;
+      pointer-events: none;
+      background: var(--accent);
+      transform-origin: left;
+      animation: draw-line linear both;
+      animation-timeline: scroll(root);
+    }
+
+    .main .kicker::before {
+      transform-origin: left;
+      animation: draw-line ease-out both;
+      animation-timeline: view();
+      animation-range: cover 5% cover 38%;
+    }
+
+    .main h2, .archive li, .questionList details {
+      animation: lift ease-out both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 26%;
+    }
+    .questionList details:nth-child(2) { animation-range-end: cover 30%; }
+    .questionList details:nth-child(3) { animation-range-end: cover 34%; }
+    .questionList details:focus-within { animation: none; }
+
+    /* Assemble the chassis before the dial reaches the centre of the screen.
+       The grip remains entirely under pointer and keyboard control. */
+    .instrument { view-timeline-name: --assembly; }
+    .instrument > svg { overflow: visible; }
+    .plate {
+      animation: assemble ease-out both;
+      animation-timeline: --assembly;
+      animation-range: cover 0% cover 38%;
+    }
+    .plate:first-child { --offset: 76px; }
+    .plate:nth-child(2) { --offset: 38px; }
+    .plate:nth-child(3) { --offset: 12px; }
+  }
+}
+
+@keyframes draw-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes lift { from { translate: 0 2rem; } }
+@keyframes assemble { from { translate: 0 var(--offset); } to { translate: 0 0; } }
+
+.example .scope { margin-top: 1rem; font-size: .9rem; }
+
+/* The photo shares both rows. Only the surrounding text determines scroll distance. */
+.main, .masthead:global(.de-glass) {
+  --ink: #fff9ee;
+  --text-primary: var(--ink);
+  --ink-muted: #e1d7c9;
+  --surface-muted: #3b3027;
+  --surface: #1b1510;
+  --accent: #f3d398;
+  --accent-hover: #ffe3ae;
+  --accent-soft: #f3d39814;
+  --on-accent: #23190c;
+  --border: #fff2d740;
+  --line: #efcf9736;
+  --line-strong: #ae9773;
+  --focus: #f7cb82;
+  --glass-edge: #f9deac47;
+  --glass-tint: #100c09eb;
+  color: var(--ink);
+}
+.masthead:global(.de-island.de-glass) {
+  --island-width: calc(100% - 6vw);
+  --glass-tint: #100c09db;
+  box-shadow: 0 5px 24px #120c031a;
+}
+.opening, .archive, .start { margin-inline: calc(-1 * var(--gutter)); }
+.opening {
+  display: grid;
+  grid-template-columns: 49% 51%;
+  position: relative;
+  isolation: isolate;
+}
+.hero, .example {
+  padding: 6rem 0 4rem var(--gutter);
+  display: grid;
+  align-content: center;
+  min-width: 0;
+}
+.hero { min-height: 100svh; }
+.example { grid-area: 2 / 1; min-height: 88svh; padding-block: 4rem 7rem; }
+.memory {
+  grid-area: 1 / 2 / 3;
+  margin-left: -43%;
+  height: 100svh;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  overflow: clip;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent, #0003 26%, #000 55%),
+              linear-gradient(0deg, transparent, #000 21%);
+  mask-composite: intersect;
+}
+.memory img { object-fit: cover; object-position: 33% 50%; }
+.hero h1 { line-height: .98; }
+.hero .kicker, .archive .kicker, .questions .kicker { letter-spacing: .2em; }
+.primary {
+  background: linear-gradient(115deg, #f9e4b9, #e6bc78);
+  box-shadow: inset 0 1px #fff2ce, 0 5px 24px #140e065c;
+}
+.primary:hover { background: #ffe3ae; }
+.trust { grid-column: 1 / -1; margin-inline: var(--gutter); }
+.archive {
+  display: grid;
+  grid-template-columns: 50% 1fr;
+  gap: 4vw;
+  padding: 6svh var(--gutter) 6svh 0;
+}
+.stationery {
+  align-self: start;
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+  mask-image: linear-gradient(transparent, black 27% 70%, transparent), linear-gradient(90deg, black 45%, transparent);
+  mask-composite: intersect;
+}
+.stationery::before, .start::before {
+  position: absolute;
+  content: "";
+  inset: -6% 0;
+  background: url("/brand/fountain-pen.webp") 12% center / cover;
+  pointer-events: none;
+}
+.archive > div:last-child { padding-block: 10svh; }
+.archive em { color: var(--accent); }
+.archive a {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  margin-top: 1.5rem;
+  min-height: 44px;
+  border-bottom: 1px solid;
+  color: var(--accent);
+}
+.archive ol { counter-reset: records; margin-top: 3rem; }
+.archive li {
+  position: relative;
+  counter-increment: records;
+  padding: clamp(2rem, 4vw, 5rem) 0 clamp(2rem, 4vw, 5rem) clamp(3rem, 5vw, 6rem);
+  border-top: 1px solid var(--line);
+}
+.archive li::before {
+  content: counter(records, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  font: italic 1.4rem var(--de-editorial);
+}
+.archive h3 { font: 440 clamp(1.8rem, 3vw, 3.4rem)/1.1 var(--de-editorial); letter-spacing: -.035em; }
+.archive p, .start p { color: var(--ink-muted); max-width: 43ch; margin-top: .9rem; line-height: 1.65; font-size: clamp(1rem, 1.2vw, 1.3rem); }
+.chapters {
+  position: relative;
+  min-height: 95svh;
+  isolation: isolate;
+}
+.chapters::before {
+  content: "";
+  position: absolute;
+  inset: -12% -8vw;
+  z-index: -1;
+  background: radial-gradient(ellipse at 74% 43%, #a6682c40, transparent 52%);
+}
+.instrument { position: relative; isolation: isolate; }
+.instrument::before {
+  content: "";
+  position: absolute;
+  inset: 0 2%;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  box-shadow: 0 0 0 1.3rem #d5aa5906, 0 0 0 3rem #e8b55505;
+  z-index: -1;
+}
+.dial .dialControls { background: #211a12; }
+.questions { padding-top: 12svh; }
+.start {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding: 24svh var(--gutter);
+}
+.start::before {
+  background: linear-gradient(90deg, #100d0a 2%, #100d0ac9 40%, transparent 80%),
+              url("/brand/writing-desk.webp") right center / cover;
+  mask-image: linear-gradient(transparent 5%, #000 40% 70%, transparent 95%);
+  z-index: -1;
+}
+.start h2 { max-width: 13ch; }
+.start p { margin: 1.25rem 0 2rem; }
+@media (min-width: 1024px) {
+  .hero .actions { gap: 1.65rem; margin-top: 2.1rem; }
+  .primary { min-height: 56px; padding-inline: 1.65rem; }
+  .heroCopy > p { margin-top: 1.5rem; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .hero { min-height: calc(100svh - 6.75rem); }
+  .memory { position: relative; height: calc(100svh - 6.75rem); grid-row: 1; }
+  .trust { grid-row: 2; }
+  .example { grid-area: 3 / 1 / 4 / -1; padding-right: var(--gutter); min-height: auto; }
+  .example > div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5vw; }
+  .example > div > :is(.kicker, h2, p) { grid-column: 1; }
+  .story { grid-area: 1 / 2 / 5; }
+  .stationery { position: relative; align-self: center; }
+}
+@media (max-width: 760px) {
+  .masthead:global(.de-island.de-glass) { --island-width: calc(100% - .85rem); }
+  .opening, .archive { display: block; }
+  .hero { padding: 6.5rem var(--gutter) 0; min-height: auto; }
+  .memory, .stationery {
+    position: relative;
+    margin: -1rem 0 0;
+    height: clamp(19rem, 98vw, 64svh);
+    mask-image: linear-gradient(transparent, black 24% 76%, transparent);
+  }
+  .memory img { object-position: 50% 50%; }
+  .example { min-height: auto; padding: 2rem var(--gutter) 3rem; }
+  .archive { padding: 0; }
+  .stationery { height: 72vw; margin-top: 1rem; }
+  .archive > div:last-child { padding: 1rem var(--gutter); }
+  .chapters::before { background: radial-gradient(ellipse at 50% 65%, #a6682c40, transparent 45%); }
+  .start { padding: 55vw var(--gutter) 4rem; }
+  .start::before {
+    background: linear-gradient(transparent 15%, #100d0a 54%), url("/brand/writing-desk.webp") right top / auto 62% no-repeat;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+    .opening { view-timeline-name: --family; }
+    .archive { view-timeline-name: --archive; }
+    .memory img {
+      animation: meadow linear both;
+      animation-timeline: --family;
+      animation-range: contain 0% contain 100%;
+    }
+    .stationery::before {
+      animation: paper linear both;
+      animation-timeline: --archive;
+    }
+    .start::before, .instrument::before {
+      animation: paper linear both;
+      animation-timeline: view();
+    }
+    .instrument::before { animation-name: halo; }
+    @media (max-width: 760px) {
+      .memory { view-timeline-name: --portrait; }
+      .memory img { animation-timeline: --portrait; animation-range: cover; }
+    }
+  }
+}
+@keyframes meadow {
+  from { transform: scale(1.025); }
+  to { transform: scale(1.15) translate(-1%, -2%); }
+}
+@keyframes paper {
+  from { transform: translateY(-5%) scale(1.09); }
+  to { transform: translateY(5%) scale(1); }
+}
+@keyframes halo {
+  from { transform: scale(.74); opacity: 0; }
+  50% { transform: scale(1); opacity: 1; }
+  to { transform: scale(1.12); opacity: 0; }
 }

@@ -4,180 +4,140 @@
 
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .overlay {
+    --size: clamp(160px, min(64vw, 43vh), 370px);
     position: fixed;
     inset: 0;
     z-index: 100;
-    display: block;
+    display: grid;
+    place-items: center;
     overflow: hidden;
-    pointer-events: none;
-    user-select: none;
-    background-color: transparent;
-    contain: layout paint style;
-    /* Safety dismissal if hydration or scripts stall on a degraded connection. */
-    animation: fallbackExit 500ms cubic-bezier(0.76, 0, 0.24, 1) 6400ms forwards;
+    color: #fff9ef;
+    animation: dismiss 6s both;
+  }
+
+  .overlay::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 38% 35%, #47332266, transparent 43%),
+      radial-gradient(ellipse at 63% 63%, #23304980, transparent 45%),
+      #07090e;
+  }
+
+  .overlay[data-playing] {
+    animation: intro 5020ms both;
+  }
+
+  .overlay[data-playing]::before {
+    animation: dissolve 1350ms 3670ms ease-in-out both;
+  }
+
+  .overlay:not([data-playing]) > * {
+    display: none;
   }
 
   :global(body:has(:focus-visible)) .overlay {
     display: none;
   }
-
-  /* Pure flat matte backdrop — color shifts #000000 -> --bg on light theme exit. */
-  .backdrop {
-    position: absolute;
-    inset: 0;
-    background-color: #000000;
-    will-change: opacity, background-color;
-  }
-
-  /* Centered lockup layout frame used to measure exact mark slot + mask wordmark. */
-  .lockupCenter {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding-inline: clamp(1rem, 4vw, 3rem);
-    pointer-events: none;
-  }
-
-  .lockupRow {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.28em;
-    font-family: var(--de-sans);
-    font-weight: 600;
-    font-size: clamp(28px, min(6.2vw, 9.5vh), 64px);
-    line-height: 1;
-    letter-spacing: -0.038em;
-  }
-
-  /* Invisible placeholder matching the exact flying mark dimensions. */
-  .markSpacer {
-    width: 1.12em;
-    height: 1.12em;
-    flex-shrink: 0;
-    visibility: hidden;
-  }
-
-  .wordmarkBlock {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: clamp(9px, 0.20em, 14px);
-    opacity: 0;
-    clip-path: inset(0 100% 0 0);
-    will-change: clip-path, transform, opacity;
-  }
-
-  .wordmark {
-    display: inline-flex;
-    align-items: baseline;
-    white-space: nowrap;
-    line-height: 1.08;
-  }
-
-  .brandPrimary {
-    color: #fffaf2;
-  }
-
-  .brandAccent {
-    margin-left: 0.015em;
-    color: #edcb8a;
-  }
-
-  .subRow {
-    display: flex;
-    align-items: center;
-    gap: 0.55em;
-    font-size: clamp(9px, 0.175em, 12px);
-    font-weight: 500;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: rgba(237, 203, 138, 0.84);
-    white-space: nowrap;
-    opacity: 0;
-    will-change: transform, opacity;
-  }
-
-  .subRule {
-    display: inline-block;
-    width: 1.75em;
-    height: 1px;
-    background-color: rgba(237, 203, 138, 0.65);
-    flex-shrink: 0;
-  }
-
-  /* Independent fixed carrier for the monumental Vault Mark (Acts 1–5 + FLIP). */
-  .markCarrier {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 68px;
-    height: 68px;
-    transform-origin: center center;
-    pointer-events: none;
-    overflow: visible;
-    opacity: 0;
-    will-change: transform, opacity;
-  }
-
-  .markSvg {
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  /* Separate fixed carrier for the pure solid sphere -> keyhole anchor (Acts 3–4). */
-  .coreCarrier {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 68px;
-    height: 68px;
-    transform-origin: center center;
-    pointer-events: none;
-    overflow: visible;
-    opacity: 0;
-    will-change: transform, opacity;
-  }
-
-  .archGroup,
-  .pillarRight,
-  .keystonePath,
-  .keyholePath {
-    transform-box: view-box;
-  }
-
-  .pillarRight {
-    transform-origin: 32px 31px;
-  }
-
-  .keystonePath {
-    transform-origin: 32px 8px;
-  }
-
-  @media (max-width: 639px) {
-    .lockupRow {
-      font-size: clamp(28px, 8.4vw, 40px);
-      gap: 0.28em;
-    }
-
-    .markSpacer {
-      width: 1.24em;
-      height: 1.24em;
-    }
-  }
 }
 
-@keyframes fallbackExit {
-  from {
-    clip-path: inset(0 0 0 0);
-    opacity: 1;
-  }
-  to {
-    clip-path: inset(0 0 100% 0);
-    opacity: 0;
-    visibility: hidden;
-  }
+.overlay > * {
+  position: absolute;
+  pointer-events: none;
+}
+
+.carrier {
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  aspect-ratio: 1;
+  animation: form 3400ms both, vanish 1120ms 3750ms ease-in-out both;
+}
+
+.carrier > * {
+  position: absolute;
+  width: 64%;
+  aspect-ratio: 1;
+}
+
+.carrier::before {
+  content: "";
+  position: absolute;
+  inset: -24%;
+  background: radial-gradient(circle, #ebbb741f 15%, #98b8e61c 34%, transparent 67%);
+  animation: halo 2100ms 2260ms ease-in-out both;
+}
+
+@keyframes halo {
+  from { opacity: 0; scale: .6; }
+  65% { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 1.24; }
+}
+
+.carrier canvas {
+  width: 100%;
+}
+
+.name {
+  top: calc(50% + var(--size) * .26);
+  font: 600 clamp(28px, min(9vw, 6vh), 54px)/1 var(--de-sans);
+  letter-spacing: -.035em;
+  animation: reveal 510ms 1260ms both, dissolve 310ms 2030ms forwards;
+}
+
+/* The vector sequence is only needed on devices without WebGL. */
+.carrier canvas[data-ready] ~ * {
+  display: none;
+}
+
+.fallback {
+  border-radius: 50%;
+  background: linear-gradient(150deg, #ffe7bfab, #ffe7bf0a 39%, #a4cfff22 62%, #a4cfffaa);
+  box-shadow: inset 0 0 2px 1px #fff, inset 0 -6px 18px #bfdfff7a;
+  animation: dissolve 480ms 1170ms both;
+}
+
+.mark {
+  animation: reveal 480ms 1170ms both, dissolve 430ms 2060ms forwards;
+}
+
+.door {
+  animation: reveal 450ms 2160ms both, spin 1940ms 2490ms ease-in-out forwards;
+}
+
+@keyframes form {
+  0% { opacity: 0; transform: scale(.68); }
+  11% { opacity: 1; }
+  27% { transform: scale(1.06); }
+  54%, 68% { transform: translateY(-14%) scale(.94); }
+  80%, 100% { transform: none; }
+}
+
+@keyframes spin {
+  to { transform: rotate(180deg); }
+}
+
+@keyframes reveal {
+  from { opacity: 0; filter: blur(9px); }
+  to { opacity: 1; filter: blur(0); }
+}
+
+@keyframes dissolve {
+  to { opacity: 0; }
+}
+
+@keyframes vanish {
+  0% { opacity: 1; filter: blur(0); scale: 1; }
+  45% { opacity: .72; filter: blur(1px); }
+  100% { opacity: 0; filter: blur(10px); scale: .88; }
+}
+
+@keyframes intro {
+  0%, 73% { backdrop-filter: blur(12px); }
+  100% { backdrop-filter: blur(0); visibility: hidden; }
+}
+
+@keyframes dismiss {
+  to { visibility: hidden; }
 }

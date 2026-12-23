@@ -1,3 +1,4 @@
+import { DEMO_NOTICE } from "@/lib/demo-notice";
 import { z } from "zod";
 
 export const assetCategoryEnum = z.enum([
@@ -23,6 +24,10 @@ export const permissionLevelEnum = z.enum([
 export const sensitivityLevelEnum = z.enum(["standard", "high", "critical"]);
 
 export const registerSchema = z.object({
+  adult: z.literal(true, { error: "Confirm that you are at least 18." }),
+  termsAccepted: z.literal(true, { error: "Accept the demo terms to register." }),
+  privacyConsent: z.literal(true, { error: "Confirm your consent to account data processing." }),
+  noticeVersion: z.literal(DEMO_NOTICE, { error: "Reload and review the current demo notices." }),
   fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
   email: z.string().trim().email("Enter a valid email address").toLowerCase(),
   password: z

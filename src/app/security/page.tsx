@@ -20,7 +20,7 @@ const CONTROLS = [
   {
     title: "Access Control & Isolation",
     area: "People, verifiers, and access requests",
-    body: "Every API route enforces session authentication, role membership, and active per-asset grants server-side. Beneficiaries cannot guess asset IDs to bypass isolation, verifiers cannot browse vault contents, and administrators cannot decrypt private user documents.",
+    body: "The app uses session and role checks for protected records and checks grants for recipient downloads. The server processes decrypted content during authorised access. Use only fictional documents in this demo.",
   },
   {
     title: "Upload & Injection Hardening",
@@ -81,7 +81,7 @@ export default function SecurityPage() {
             <TranslatedText name="securityHeading" />
           </h1>
           <p className="text-[var(--text-secondary)] leading-relaxed max-w-2xl">
-            Every security mechanism and its operational trust boundaries are documented
+            Selected demo safeguards and their limits are described
             plainly below.
           </p>
         </div>

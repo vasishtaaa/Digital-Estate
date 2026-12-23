@@ -1,62 +1,36 @@
-import React from "react";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { DigitalEstateLogo } from "@/components/brand/logo";
+import s from "./public-footer.module.css";
+
+const groups = [
+  { name: "Discover", links: [["About DigitalEstate", "/about"], ["How It Works", "/how-it-works"], ["Security & Privacy", "/security"]] },
+  { name: "Your access", links: [["Owner Vault", "/dashboard"], ["Beneficiary Portal", "/beneficiary"], ["Trusted Verifier Console", "/verifier"]] },
+  { name: "Policies & help", links: [["Privacy notice", "/privacy"], ["Demo terms", "/terms"], ["Contact & grievances", "/contact"]] },
+];
 
 export function PublicFooter({ fullWidth = false }: { fullWidth?: boolean }) {
   return (
-    <footer className="border-t border-[var(--border)] bg-[var(--bg)]">
-      <div className={fullWidth ? "px-[clamp(1rem,4vw,4rem)] py-12" : "mx-auto max-w-6xl px-4 sm:px-6 py-12"}>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="md:col-span-2 space-y-3">
-            <DigitalEstateLogo />
-            <p className="text-sm text-[var(--text-secondary)] max-w-md leading-relaxed">
-              A private archive for family records and instructions.
-            </p>
-            <p className="max-w-md text-xs text-ink-muted">
-              Legal ownership and inheritance follow your estate documents.
-            </p>
+    <footer className={s.footer}>
+      <div className={fullWidth ? undefined : s.contained}>
+        <div className={s.columns}>
+          <div>
+            <Link href="/"><DigitalEstateLogo size={40} /><span className="sr-only"> home</span></Link>
+            <p className={s.intro}>A private college project exploring how families can share important records.</p>
           </div>
-          <div className="space-y-2.5 text-sm">
-            <p className="font-medium text-[var(--text-primary)]">Platform</p>
-            <ul className="space-y-2 text-[var(--text-secondary)]">
-              <li>
-                <Link href="/about" className="hover:text-[var(--text-primary)]">
-                  About DigitalEstate
-                </Link>
-              </li>
-              <li>
-                <Link href="/how-it-works" className="hover:text-[var(--text-primary)]">
-                  How It Works
-                </Link>
-              </li>
-              <li>
-                <Link href="/security" className="hover:text-[var(--text-primary)]">
-                  Security &amp; Privacy
-                </Link>
-              </li>
-              
-            </ul>
-          </div>
-          <div className="space-y-2.5 text-sm">
-            <p className="font-medium text-[var(--text-primary)]">Portals</p>
-            <ul className="space-y-2 text-[var(--text-secondary)]">
-              <li>
-                <Link href="/dashboard" className="hover:text-[var(--text-primary)]">
-                  Owner Vault
-                </Link>
-              </li>
-              <li>
-                <Link href="/beneficiary" className="hover:text-[var(--text-primary)]">
-                  Beneficiary Portal
-                </Link>
-              </li>
-              <li>
-                <Link href="/verifier" className="hover:text-[var(--text-primary)]">
-                  Trusted Verifier Console
-                </Link>
-              </li>
-            </ul>
-          </div>
+          {groups.map(group => (
+            <nav key={group.name} aria-label={group.name}>
+              <h2>{group.name}</h2>
+              {group.links.map(([label, href]) => (
+                <Link key={href} href={href}>{label}<ArrowUpRight size={14} aria-hidden /></Link>
+              ))}
+            </nav>
+          ))}
+        </div>
+        <div className={s.fine}>
+          <strong>Private demo · India · 18+</strong>
+          <p>Use fictional records only. File access doesn’t create a will or transfer ownership.</p>
+          <a href="#main">Back to top ↑</a>
         </div>
       </div>
     </footer>

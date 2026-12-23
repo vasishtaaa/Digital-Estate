@@ -20,6 +20,14 @@ export function VaultMarkPaths() {
   );
 }
 
+export function DigitalEstateName() {
+  return (
+    <span className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
+      DigitalEstate
+    </span>
+  );
+}
+
 export function DigitalEstateLogo({
   className,
   showWordmark = true,
@@ -49,9 +57,7 @@ export function DigitalEstateLogo({
           data-de-logo-wordmark={anchor ? "true" : undefined}
           className="flex flex-col leading-none"
         >
-          <span className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
-            DigitalEstate
-          </span>
+          <DigitalEstateName />
           <span className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.14em] text-accent">
             Legacy Vault
           </span>

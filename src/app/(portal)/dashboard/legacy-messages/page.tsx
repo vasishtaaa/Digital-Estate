@@ -243,7 +243,7 @@ export default function LegacyMessagesPage() {
                     <span>{attachment.name}</span>
                     <Button type="button" variant="ghost" onClick={() => setAttachment(null)}>Remove file</Button>
                   </> : <label className={s.link}>
-                    <Paperclip size={16} aria-hidden />Attach a file
+                    <Paperclip size={16} aria-hidden />Attach a file (fictional records only)
                     <input className="sr-only" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt"
                       onChange={e => setAttachment(e.target.files?.[0] ?? null)} />
                   </label>}

@@ -37,7 +37,19 @@ it("returns only public invitation fields and rejects email-only memberships", a
 });
 it("omits verification secrets from registration outside development", async () => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
-  const response = await register(request({ email: profile.email, fullName: "Test User", password: "Passphrase123" }));
+  const response = await register(request({ adult: true, termsAccepted: true, privacyConsent: true, noticeVersion: "india-demo-v1", email: profile.email, fullName: "Test User", password: "Passphrase123" }));
   expect(response.status).toBe(201);
   expect(await response.json()).not.toHaveProperty("verificationUrlPreview");
+});
+
+it.each([
+  { adult: false }, { adult: undefined }, { adult: "true" },
+  { privacyConsent: false }, { termsAccepted: false }, { noticeVersion: "expired" },
+])("refuses registration with invalid declarations %j", async invalid => {
+  const response = await register(request({
+    email: profile.email, fullName: "Test User", password: "Passphrase123",
+    adult: true, termsAccepted: true, privacyConsent: true, noticeVersion: "india-demo-v1",
+    ...invalid,
+  }));
+  expect(response.status).toBe(400);
 });

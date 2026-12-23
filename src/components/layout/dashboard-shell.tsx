@@ -13,7 +13,7 @@ import {
   Lock, LogOut, Network, PanelLeftClose, PanelLeftOpen, Search, Settings,
   ShieldAlert, ShieldCheck, SlidersHorizontal, UserCheck, Users, Vault,
 } from "lucide-react";
-import { DigitalEstateLogo } from "@/components/brand/logo";
+import { DigitalEstateLogo, DigitalEstateName } from "@/components/brand/logo";
 import { OfflineNotice } from "@/components/layout/offline-notice";
 import { EstateSelection, type EstateContext, type EstateScope } from "@/components/layout/estate-context";
 import { PortalNotices, type PortalNotice } from "@/components/layout/portal-notices";
@@ -307,7 +307,7 @@ export function DashboardShell({
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1.5 sm:px-4">
               <Link href="/dashboard" aria-label="DigitalEstate home" className={cn("de-island-name inline-flex", !collapsed && "lg:hidden")}>
                 <DigitalEstateLogo size={24} showWordmark={false} />
-                <span>Digital Estate</span>
+                <DigitalEstateName />
               </Link>
               <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
                 <Breadcrumbs items={crumbs} className="text-xs uppercase tracking-[.12em]" />

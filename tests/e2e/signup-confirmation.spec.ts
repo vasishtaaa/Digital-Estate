@@ -13,6 +13,9 @@ test("hosted registration and unconfirmed sign-in offer confirmation recovery", 
   await page.locator("#fullName").fill("Test Owner");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill("ExamplePassword123");
+  await page.locator('input[name="adult"]').check();
+  await page.locator('input[name="termsAccepted"]').check();
+  await page.locator('input[name="privacyConsent"]').check();
   await page.getByRole("button", { name: "Create Estate Account" }).click();
   await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
