@@ -216,10 +216,11 @@ html:has(.de-island) .estate-route-progress { display: none; }
 @keyframes sheet-out { to { translate: var(--drawer-offset); } }
 
 @media (max-width: 639px) {
+  /* Compact the floating bar by scaling it without reflowing every child. */
+  .de-public-bar.de-island.de-glass { --compact-width: var(--island-width); }
   .de-island-name { gap: .25rem; }
   .de-public-bar > div:first-child { padding-inline: .65rem .35rem; }
   .de-public-bar a[href="/login"] { padding-inline: .55rem; }
-  .de-public-bar .de-island-name { flex-shrink: 0; }
   .de-workspace-bar .de-fast-check { width: 44px; height: 44px; padding: 0; }
   .de-workspace-bar > div { flex-wrap: nowrap; padding-inline: .35rem; }
   .de-workspace-bar button { min-width: 44px; }

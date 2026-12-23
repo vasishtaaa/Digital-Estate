@@ -4,7 +4,7 @@
 
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .overlay {
-    --size: clamp(160px, min(64vw, 43vh), 370px);
+    --size: clamp(160px, min(64vw, 43svh), 370px);
     position: fixed;
     inset: 0;
     z-index: 100;
@@ -12,7 +12,7 @@
     place-items: center;
     overflow: hidden;
     color: #fff9ef;
-    animation: dismiss 6s both;
+    animation: fallback-dismiss 6s both;
   }
 
   .overlay::before {
@@ -26,7 +26,7 @@
   }
 
   .overlay[data-playing] {
-    animation: intro 5020ms both;
+    animation: dismiss 5020ms both;
   }
 
   .overlay[data-playing]::before {
@@ -133,10 +133,8 @@
   100% { opacity: 0; filter: blur(10px); scale: .88; }
 }
 
-@keyframes intro {
-  0%, 73% { backdrop-filter: blur(12px); }
-  100% { backdrop-filter: blur(0); visibility: hidden; }
-}
+/* A separate name restarts the clock when React starts the glass sequence. */
+@keyframes fallback-dismiss { to { visibility: hidden; } }
 
 @keyframes dismiss {
   to { visibility: hidden; }

@@ -47,3 +47,21 @@ test("the landing preloader plays, dismisses and respects reduced motion", async
   await page.reload();
   await expect(page.locator("[data-intro]")).toBeHidden();
 });
+
+test("the complete mobile wordmark stays visible when scrolling past the intro", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("[data-playing]")).toBeVisible();
+  await page.mouse.wheel(0, 360);
+  await expect(page.locator("[data-intro]")).toHaveCount(0, { timeout: 1500 });
+  const header = page.getByRole("banner");
+  for (const width of [390, 320, 360, 430, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(header.getByText("Legacy Vault", { exact: true })).toBeInViewport();
+    const brand = await header.locator('a[href="/"]').boundingBox();
+    const login = await header.getByRole("link", { name: "Sign in" }).boundingBox();
+    expect(brand!.x + brand!.width).toBeLessThan(login!.x);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

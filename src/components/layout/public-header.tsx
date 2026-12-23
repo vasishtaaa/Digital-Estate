@@ -5,7 +5,7 @@ import { useAccessibility } from "@/components/providers/accessibility-provider"
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
-import { DigitalEstateLogo, DigitalEstateName } from "@/components/brand/logo";
+import { DigitalEstateLogo } from "@/components/brand/logo";
 import { ThemeControl } from "@/components/layout/theme-control";
 
 
@@ -35,11 +35,7 @@ export function PublicHeader({ showSkip = true, fullWidth = false, className = "
       className={`de-glass de-island de-public-bar sticky z-40 ${className}`}>
       <div className={`flex min-h-[3.625rem] items-center justify-between pl-3 pr-2 sm:pl-6 sm:pr-2 ${fullWidth ? "" : "mx-auto max-w-[84rem]"}`}>
         <Link href="/" className="inline-flex shrink-0 items-center whitespace-nowrap">
-          <DigitalEstateLogo anchor className="hidden sm:inline-flex" />
-          <span className="de-island-name inline-flex sm:hidden">
-            <DigitalEstateLogo anchor size={24} showWordmark={false} />
-            <span data-de-logo-wordmark="true"><DigitalEstateName /></span>
-          </span>
+          <DigitalEstateLogo anchor className="max-sm:gap-1.5 max-sm:[&>svg]:size-6 max-[359px]:[&>svg]:hidden" />
         </Link>
 
         <nav className="hidden xl:flex items-center gap-7">

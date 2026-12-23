@@ -47,7 +47,7 @@ export default function LandingPage() {
             </div>
           </section>
           <div className={s.memory}>
-            <Image src="/brand/meadow.webp" alt="Family photograph of a grandfather and child walking hand in hand at sunset" fill preload unoptimized />
+            <Image src="/brand/meadow.webp" alt="Family photograph of a grandfather and child walking hand in hand at sunset" width={1536} height={1024} preload unoptimized />
           </div>
           <section id="example" className={s.example} aria-labelledby="family-story">
             <div>

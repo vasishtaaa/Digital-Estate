@@ -13,10 +13,18 @@ export function Preloader() {
     const surface = canvas.current;
     const layer = surface?.closest<HTMLElement>("[data-intro]");
     if (done || !surface || !layer?.offsetWidth) return;
+    // Bound shader work on small screens, even with a high device pixel ratio.
+    const resolution = Math.min(480, Math.ceil(surface.clientWidth * 1.35));
+    surface.width = surface.height = resolution;
+    const dismiss = () => setDone(true);
+    window.addEventListener("scroll", dismiss, { once: true, passive: true });
+    window.addEventListener("keydown", dismiss, { once: true });
     layer.setAttribute("data-playing", "");
     const timeline = layer.getAnimations()[0];
     const release = timeline && drawGlass(surface, timeline);
     return () => {
+      window.removeEventListener("scroll", dismiss);
+      window.removeEventListener("keydown", dismiss);
       layer.removeAttribute("data-playing");
       release?.();
     };

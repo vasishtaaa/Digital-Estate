@@ -50,6 +50,8 @@ float door(vec2 p) {
 }
 
 float surface(vec2 p) {
+  if (time >= 2.62) return door(p);
+  if (time >= 1.74 && time <= 2.03) return emblem(p, 1.);
   float join = smoothstep(.12, 1.16, time);
   float spread = 1. - join;
   float angle = time * 1.65 - .39;
@@ -84,6 +86,7 @@ vec3 studio(vec2 p) {
 
 void main() {
   vec2 p = uv;
+  if (time >= 2.62 && dot(p,p) > .53) { gl_FragColor = vec4(0.); return; }
   float d = surface(p);
   float pixel = .006;
   float face = smoothstep(2.31,2.64,time) * (1.-smoothstep(.58,.59,length(p)));
