@@ -69,7 +69,13 @@
   content: "";
   position: absolute;
   inset: -24%;
-  background: radial-gradient(circle, #ebbb741f 15%, #98b8e61c 34%, transparent 67%);
+  /* End the gradient at its transparent edge to avoid compiling another
+     five-stop GPU shader mid-morph. The original radius is 67% of the
+     half-diagonal of this 148% square. Keep the 15% and 34% stops fixed. */
+  --halo-radius: calc(var(--size) * 1.48 * 0.70710678);
+  background: radial-gradient(circle calc(var(--halo-radius) * .67),
+    #ebbb741f calc(var(--halo-radius) * .15),
+    #98b8e61c calc(var(--halo-radius) * .34), transparent);
   animation: halo 2100ms 2260ms ease-in-out both;
 }
 
