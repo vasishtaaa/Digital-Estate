@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { VaultMarkPaths } from "@/components/brand/logo";
 import { drawGlass } from "./glass";
 import styles from "./preloader.module.css";
 
 export function Preloader() {
   const [done, setDone] = useState(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const surface = canvas.current;
-    const layer = surface?.closest<HTMLElement>("[data-intro]");
-    if (done || !surface || !layer?.offsetWidth) return;
+  // Submit shader compilation as soon as React attaches the canvas, before
+  // passive effects and hydration of the below-fold interactive sections.
+  const canvas = useCallback((surface: HTMLCanvasElement | null) => {
+    if (!surface) return;
+    const layer = surface.closest<HTMLElement>("[data-intro]");
+    if (!layer?.offsetWidth) return;
     const dismiss = () => setDone(true);
     if (window.scrollY > 0 || window.location.hash || getComputedStyle(layer).visibility === "hidden") {
       const frame = requestAnimationFrame(dismiss);
@@ -41,7 +41,7 @@ export function Preloader() {
       layer.removeAttribute("data-playing");
       release?.();
     };
-  }, [done]);
+  }, []);
 
   if (done) return null;
   return (

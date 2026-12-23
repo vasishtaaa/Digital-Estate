@@ -1,5 +1,29 @@
 import { expect, test } from "@playwright/test";
 
+for (const width of [390, 1440]) {
+  test(`landing theme switches and survives reload at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.goto("/");
+    const main = page.getByRole("main");
+    const header = page.getByRole("banner");
+    const footer = page.getByRole("contentinfo");
+    const palette = () => Promise.all([main, header, footer].map(el =>
+      el.evaluate(node => getComputedStyle(node).backgroundColor)));
+    const dark = await palette();
+    await header.getByRole("button", { name: "Switch to light mode" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(main).toHaveCSS("background-color", "rgb(250, 247, 239)");
+    await expect(footer).toHaveCSS("background-color", "rgb(250, 247, 239)");
+    await expect(header).not.toHaveCSS("background-color", dark[1]);
+    const light = await palette();
+    await page.reload();
+    await expect.poll(palette).toEqual(light);
+    await header.getByRole("button", { name: "Switch to dark mode" }).click();
+    await expect.poll(palette).toEqual(dark);
+  });
+}
+
 test("one photograph stays beside the story without taking over the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });

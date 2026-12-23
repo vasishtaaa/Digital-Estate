@@ -1,7 +1,10 @@
 .main {
+  --canvas: #100d0a;
+  --photo-shade: #100d0acc;
+  --desk-shade: #100d0ac9;
   margin-top: -69px;
   overflow: clip;
-  background: #100d0a;
+  background: var(--canvas);
   --gutter: clamp(1rem, 4vw, 4rem);
   width: 100%;
   padding-inline: var(--gutter);
@@ -343,7 +346,15 @@
 .example .scope { margin-top: 1rem; font-size: .9rem; }
 
 /* The photo shares both rows. Only the surrounding text determines scroll distance. */
-.main, .masthead:global(.de-glass) {
+:global(html[data-theme="light"]) .main {
+  --canvas: var(--bg);
+  --photo-shade: #faf7efcc;
+  --desk-shade: #faf7efc9;
+}
+:global(html[data-theme="light"]) .primary { color: #23190c; }
+:global(html[data-theme="light"]) .dial .dialControls { background: var(--surface); }
+:global(:where(html:not([data-theme="light"]))) .main,
+:global(:where(html:not([data-theme="light"]))) .masthead:global(.de-glass) {
   --ink: #fff9ee;
   --text-primary: var(--ink);
   --ink-muted: #e1d7c9;
@@ -365,6 +376,9 @@
   --island-width: calc(100% - 6vw);
   --glass-tint: #100c09f5;
   box-shadow: 0 5px 24px #120c031a;
+}
+:global(html[data-theme="light"]) .masthead:global(.de-island.de-glass) {
+  --glass-tint: #faf7eff5;
 }
 /* The fixed chrome moves over large photographs. Avoid filtering each scroll frame. */
 .masthead:global(.de-island.de-glass),
@@ -400,8 +414,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, #100d0a, #100d0acc 26%, transparent 55%),
-              linear-gradient(0deg, #100d0a, transparent 21%);
+  background: linear-gradient(90deg, var(--canvas), var(--photo-shade) 26%, transparent 55%),
+              linear-gradient(0deg, var(--canvas), transparent 21%);
 }
 .memory img { width: 100%; height: 100%; object-fit: cover; object-position: 33% 50%; }
 .hero h1 { line-height: .98; }
@@ -426,8 +440,8 @@
   overflow: clip;
 }
 .stationery::after {
-  background: linear-gradient(#100d0a, transparent 27% 70%, #100d0a),
-              linear-gradient(90deg, transparent 45%, #100d0a);
+  background: linear-gradient(var(--canvas), transparent 27% 70%, var(--canvas)),
+              linear-gradient(90deg, transparent 45%, var(--canvas));
 }
 .stationery::before, .start::before {
   position: absolute;
@@ -494,7 +508,10 @@
   padding: 24svh var(--gutter);
 }
 .start::before {
-  background: linear-gradient(90deg, #100d0a 2%, #100d0ac9 40%, transparent 80%),
+  /* Split at 40% so the desktop GPU can reuse two-stop gradients.
+     5% of the left span is 2%, and 2/3 of the right span ends at 80%. */
+  background: linear-gradient(90deg, var(--canvas) 5%, var(--desk-shade)) left / 40% 100% no-repeat,
+              linear-gradient(90deg, var(--desk-shade), transparent 66.666667%) right / 60% 100% no-repeat,
               url("/brand/writing-desk.webp") right center / cover;
 
   z-index: -1;
@@ -503,7 +520,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(#100d0a, transparent 40% 70%, #100d0a);
+  background: linear-gradient(var(--canvas), transparent 40% 70%, var(--canvas));
   z-index: -1;
   pointer-events: none;
 }
@@ -534,7 +551,7 @@
     height: clamp(19rem, 98vw, 64svh);
   }
   .memory::after, .stationery::after {
-    background: linear-gradient(#100d0a, transparent 24% 76%, #100d0a);
+    background: linear-gradient(var(--canvas), transparent 24% 76%, var(--canvas));
   }
   .memory img { object-position: 50% 50%; }
   .example { min-height: auto; padding: 2rem var(--gutter) 3rem; }
@@ -543,9 +560,9 @@
   .archive > div:last-child { padding: 1rem var(--gutter); }
   .chapters::before { background: radial-gradient(ellipse at 50% 65%, #a6682c40, transparent 45%); }
   .start { padding: 55vw var(--gutter) 4rem; }
-  .start::after { background: linear-gradient(#100d0a, transparent 25%); }
+  .start::after { background: linear-gradient(var(--canvas), transparent 25%); }
   .start::before {
-    background: linear-gradient(transparent 15%, #100d0a 54%), url("/brand/writing-desk.webp") right top / auto 62% no-repeat;
+    background: linear-gradient(transparent 15%, var(--canvas) 54%), url("/brand/writing-desk.webp") right top / auto 62% no-repeat;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

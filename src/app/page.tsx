@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CirclePlay, LockKeyhole, ShieldCheck, Users } from "lucide-react";
 import { TranslatedText } from "@/components/ui/translated-text";
@@ -31,7 +32,7 @@ export default function LandingPage() {
     <>
       <Preloader />
       <a className={s.skip} href="#main"><TranslatedText name="landingSkip" /></a>
-      <PublicHeader showSkip={false} className={s.masthead} fullWidth />
+      <PublicHeader defaultDark showSkip={false} className={s.masthead} fullWidth />
       <main id="main" className={s.main}>
         <div className={s.opening}>
           <section className={s.hero}>
@@ -47,7 +48,7 @@ export default function LandingPage() {
             </div>
           </section>
           <div className={s.memory}>
-            <Image src="/brand/meadow.webp" alt="Family photograph of a grandfather and child walking hand in hand at sunset" width={1536} height={1024} preload unoptimized />
+            <Image src="/brand/meadow.webp" alt="Family photograph of a grandfather and child walking hand in hand at sunset" width={1536} height={1024} loading="eager" unoptimized />
           </div>
           <section id="example" className={s.example} aria-labelledby="family-story">
             <div>
@@ -81,7 +82,7 @@ export default function LandingPage() {
           </div>
         </section>
         <section id="access-preview" className={s.chapters} aria-labelledby="plan-heading">
-          <VaultDial />
+          <Suspense><VaultDial /></Suspense>
         </section>
         <section className={s.questions} aria-labelledby="landing-questions">
           <div><div className={s.kicker}>Before you begin</div><h2 id="landing-questions">Common questions</h2></div>

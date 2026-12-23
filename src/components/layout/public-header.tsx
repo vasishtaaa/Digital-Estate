@@ -16,7 +16,7 @@ const NAV_LINKS = [
 
 ] as const;
 
-export function PublicHeader({ showSkip = true, fullWidth = false, className = "" }: { showSkip?: boolean; fullWidth?: boolean; className?: string }) {
+export function PublicHeader({ defaultDark = false, showSkip = true, fullWidth = false, className = "" }: { defaultDark?: boolean; showSkip?: boolean; fullWidth?: boolean; className?: string }) {
   const { t } = useAccessibility();
   const menuButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -52,14 +52,14 @@ export function PublicHeader({ showSkip = true, fullWidth = false, className = "
 
         <div className="hidden xl:flex items-center gap-2.5">
           <AccessibilityMenu />
-          <ThemeControl />
+          <ThemeControl defaultDark={defaultDark} />
           <Link href="/login" className="inline-flex px-4 min-h-11 items-center justify-center rounded border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-semibold">{t("signIn")}</Link>
           <Link href="/register" className="de-filled inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover motion-safe:transition-colors motion-safe:duration-[var(--dur-1)]">{t("createYourVault")}</Link>
         </div>
 
         <div className="flex xl:hidden items-center gap-0.5 sm:gap-1.5">
           <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-[var(--border)] px-3 text-sm font-semibold hover:bg-[var(--surface-muted)]">{t("signIn")}</Link>
-          <ThemeControl />
+          <ThemeControl defaultDark={defaultDark} />
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}

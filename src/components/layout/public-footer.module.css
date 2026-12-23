@@ -5,6 +5,13 @@
   color: #e1d7c9;
   padding: 0 clamp(1rem, 4vw, 4rem);
 }
+:global(html[data-theme="light"]) .footer {
+  --accent: inherit;
+  --text-primary: var(--ink);
+  background: var(--bg);
+  color: var(--ink-muted);
+}
+:global(html[data-theme="light"]) .footer :is(.columns, .fine) { border-color: var(--line); }
 .contained { max-width: 80rem; margin: auto; }
 .columns, .fine { border-top: 1px solid #eed3a833; }
 .columns { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr; gap: 2rem; padding-block: clamp(3rem, 6vw, 7rem); }
