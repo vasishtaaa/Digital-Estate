@@ -363,9 +363,13 @@
 }
 .masthead:global(.de-island.de-glass) {
   --island-width: calc(100% - 6vw);
-  --glass-tint: #100c09db;
+  --glass-tint: #100c09f5;
   box-shadow: 0 5px 24px #120c031a;
 }
+/* The fixed chrome moves over large photographs. Avoid filtering each scroll frame. */
+.masthead:global(.de-island.de-glass),
+.masthead :global(.de-glass.de-lens),
+.dial .dialControls:global(.de-glass) { backdrop-filter: none; }
 .opening, .archive, .start { margin-inline: calc(-1 * var(--gutter)); }
 .opening {
   display: grid;
@@ -390,9 +394,14 @@
   top: 0;
   overflow: clip;
   z-index: -1;
-  mask-image: linear-gradient(90deg, transparent, #0003 26%, #000 55%),
-              linear-gradient(0deg, transparent, #000 21%);
-  mask-composite: intersect;
+}
+.memory::after, .stationery::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #100d0a, #100d0acc 26%, transparent 55%),
+              linear-gradient(0deg, #100d0a, transparent 21%);
 }
 .memory img { width: 100%; height: 100%; object-fit: cover; object-position: 33% 50%; }
 .hero h1 { line-height: .98; }
@@ -415,8 +424,10 @@
   top: 0;
   height: 100svh;
   overflow: clip;
-  mask-image: linear-gradient(transparent, black 27% 70%, transparent), linear-gradient(90deg, black 45%, transparent);
-  mask-composite: intersect;
+}
+.stationery::after {
+  background: linear-gradient(#100d0a, transparent 27% 70%, #100d0a),
+              linear-gradient(90deg, transparent 45%, #100d0a);
 }
 .stationery::before, .start::before {
   position: absolute;
@@ -485,8 +496,16 @@
 .start::before {
   background: linear-gradient(90deg, #100d0a 2%, #100d0ac9 40%, transparent 80%),
               url("/brand/writing-desk.webp") right center / cover;
-  mask-image: linear-gradient(transparent 5%, #000 40% 70%, transparent 95%);
+
   z-index: -1;
+}
+.start::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#100d0a, transparent 40% 70%, #100d0a);
+  z-index: -1;
+  pointer-events: none;
 }
 .start h2 { max-width: 13ch; }
 .start p { margin: 1.25rem 0 2rem; }
@@ -513,7 +532,9 @@
     position: relative;
     margin: -1rem 0 0;
     height: clamp(19rem, 98vw, 64svh);
-    mask-image: linear-gradient(transparent, black 24% 76%, transparent);
+  }
+  .memory::after, .stationery::after {
+    background: linear-gradient(#100d0a, transparent 24% 76%, #100d0a);
   }
   .memory img { object-position: 50% 50%; }
   .example { min-height: auto; padding: 2rem var(--gutter) 3rem; }
@@ -522,6 +543,7 @@
   .archive > div:last-child { padding: 1rem var(--gutter); }
   .chapters::before { background: radial-gradient(ellipse at 50% 65%, #a6682c40, transparent 45%); }
   .start { padding: 55vw var(--gutter) 4rem; }
+  .start::after { background: linear-gradient(#100d0a, transparent 25%); }
   .start::before {
     background: linear-gradient(transparent 15%, #100d0a 54%), url("/brand/writing-desk.webp") right top / auto 62% no-repeat;
   }

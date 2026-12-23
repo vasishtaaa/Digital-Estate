@@ -65,3 +65,31 @@ test("the complete mobile wordmark stays visible when scrolling past the intro",
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test("the intro starts and clears before delayed hydration without replaying", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  let resume!: () => void;
+  const blocked = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/_next/static/**/*.js*", async route => {
+    await blocked;
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    const intro = page.locator("[data-intro]");
+    await expect(intro).toBeVisible();
+    await expect(intro.locator("svg").first()).toBeVisible();
+    await expect(intro).toHaveCSS("visibility", "hidden", { timeout: 4500 });
+    await expect(page.locator("main h1")).toBeInViewport();
+  } finally {
+    resume();
+  }
+  await expect(page.locator("[data-intro]")).toHaveCount(0, { timeout: 12000 });
+});
+
+test("a deep link goes straight to the requested story", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/#example");
+  await expect(page.locator("[data-intro]")).toBeHidden();
+  await expect(page.locator("#family-story")).toBeInViewport();
+});
