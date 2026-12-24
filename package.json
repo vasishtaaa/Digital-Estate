@@ -37,7 +37,7 @@
     "animejs": "^5.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "framer-motion": "^15.0.2",
+    "framer-motion": "^15.0.3",
     "lucide-react": "^1.83.0",
     "motion": "^15.0.2",
     "next": "^16.4.6",
