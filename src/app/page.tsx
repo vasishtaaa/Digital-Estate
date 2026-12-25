@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -9,6 +10,12 @@ import { PublicFooter } from "@/components/layout/public-footer";
 import { PolicySpecimen } from "@/components/landing/policy-specimen";
 import { VaultDial } from "@/components/landing/vault-dial";
 import s from "./landing.module.css";
+
+export const metadata: Metadata = {
+  other: {
+    "strix-verification": "strix-verify-e65394d994f5ad2fd2226a27ed9bdaa3",
+  },
+};
 
 const trust = [
   { label: "Private by default", detail: "Choose which files to share", icon: LockKeyhole },
